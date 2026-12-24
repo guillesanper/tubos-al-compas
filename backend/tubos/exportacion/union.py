@@ -14,7 +14,9 @@ from tubos.rutas import buscar_programa
 from tubos.trabajos.contexto import ContextoTrabajo
 
 MUESTRAS_POR_SEGUNDO = 48_000
-_BITS_DE_AUDIO = "192k"
+# Siempre en estéreo: con un solo canal a 192 kb/s, FFmpeg 9.1 se queda bloqueado para
+# siempre al codificar un silencio, y aquí siempre hay uno al principio.
+_AUDIO = ("-c:a", "aac", "-ac", "2", "-b:a", "192k")
 _AVANCE = re.compile(r"(\w+)=(.*)")
 
 
@@ -26,7 +28,7 @@ def _orden(video: Path, audio: Path, anticipacion: float, salida: Path) -> list[
         *(buscar_programa("ffmpeg"), "-hide_banner", "-nostdin", "-y", "-v", "error"),
         *("-nostats", "-progress", "pipe:1"),
         *("-i", video, "-i", audio, "-map", "0:v:0", "-map", "1:a:0"),
-        *("-c:v", "copy", "-c:a", "aac", "-b:a", _BITS_DE_AUDIO),
+        *("-c:v", "copy", *_AUDIO),
         *("-af", f"aresample={MUESTRAS_POR_SEGUNDO},adelay={retraso}S:all=1"),
         # Sin -shortest: el vídeo dura hasta un fotograma más que el audio.
         *("-movflags", "+faststart", "-f", "mp4", salida),

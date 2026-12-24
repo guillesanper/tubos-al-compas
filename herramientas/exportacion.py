@@ -177,7 +177,7 @@ def exportar(
         servidor.detener()
 
 
-def unir(video: Path, audio: Path, destino: Path, duracion: float) -> Trabajo:
+def unir(video: Path, audio: Path, destino: Path, duracion: float, limite: float = 60) -> Trabajo:
     """Une el vídeo y el audio en un trabajo, como la aplicación, y espera a que termine."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporal:
         gestor = GestorTrabajos(Path(temporal) / "trabajos")
@@ -193,10 +193,13 @@ def unir(video: Path, audio: Path, destino: Path, duracion: float) -> Trabajo:
                     destino=destino,
                 ),
             )
+            fin = time.monotonic() + limite
             while (trabajo := gestor.consultar(job_id)).estado in (
                 EstadoTrabajo.PENDIENTE,
                 EstadoTrabajo.EN_CURSO,
             ):
+                if time.monotonic() > fin:
+                    raise TimeoutError("La unión no ha terminado a tiempo.")
                 time.sleep(0.02)
             return trabajo
         finally:
