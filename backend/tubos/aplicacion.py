@@ -5,7 +5,7 @@ import webview
 from tubos.api.puente import Puente
 from tubos.errores import ErrorTubos
 from tubos.rutas import ES_WINDOWS, carpeta_frontend, crear_temporales_de_sesion
-from tubos.servidor import RegistroArchivos, ServidorLocal
+from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
 from tubos.trabajos import GestorTrabajos
 
 _ESPERA_DE_ARRANQUE = 30
@@ -27,8 +27,9 @@ def abrir(solo_comprobar: bool = False) -> bool:
     archivos = RegistroArchivos()
     archivos.registrar_carpeta("app", frontend)
     servidor = ServidorLocal(archivos)
-    trabajos = GestorTrabajos(crear_temporales_de_sesion())
-    puente = Puente(trabajos)
+    temporales = crear_temporales_de_sesion()
+    trabajos = GestorTrabajos(temporales)
+    puente = Puente(trabajos, Medios(temporales / "medios", archivos, servidor))
     servidor.iniciar()
     try:
         ventana = webview.create_window(

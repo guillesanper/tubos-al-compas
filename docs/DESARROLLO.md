@@ -13,6 +13,7 @@
 | Pruebas de TypeScript | `npm --prefix frontend test` |
 | Estilo de Python | `uv run ruff check` y `uv run ruff format` |
 | Regenerar los tipos | `uv run python -m tubos.contratos.generar` |
+| Crear la demostración para escucharla | `uv run python herramientas/crear_demostracion.py` (la deja en `build/demostracion`) |
 | Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
@@ -28,6 +29,7 @@ rápida, pero no equivale a probar en WebView2.
   pequeños; el audio y el vídeo van por el servidor.
 - `backend/tubos/contratos`: modelos Pydantic, fuente de los tipos de TypeScript.
 - `backend/tubos/musica`: mapa de tempo, compases y construcción de la escena.
+- `backend/tubos/audio`: síntesis con NumPy y canción de demostración.
 - `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.
 - `frontend/src/puente`: llamadas al backend y tipos generados.
 - `frontend/src/motor-animacion`: dibujo de la escena en un instante, sin React ni DOM.
@@ -72,6 +74,7 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 | React, Zustand | Interfaz y estado | MIT |
 | Lexend (Fontsource) | Tipografía, incluida para funcionar sin conexión | OFL-1.1 |
 | hatchling | Construir el paquete de Python | MIT |
+| NumPy | Síntesis de la demostración | BSD-3-Clause, con partes 0BSD, MIT, Zlib y CC0-1.0 |
 | pytest, Ruff | Pruebas y estilo | MIT |
 | Vite, Vitest | Compilación y pruebas de la interfaz | MIT |
 | TypeScript | Lenguaje de la interfaz | Apache-2.0 |
@@ -79,4 +82,4 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 | FFmpeg (programa aparte) | Audio y vídeo | GPL-3.0 |
 | Rubber Band (programa aparte) | Transporte | GPL-2.0 o posterior |
 
-NumPy y Mediabunny se añadirán en el bloque que los use.
+Mediabunny se añadirá en el bloque que lo use.

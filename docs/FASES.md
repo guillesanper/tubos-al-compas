@@ -15,8 +15,8 @@ se entrega al autor el texto de relevo.
 |---|---|---|
 | 1 | Esqueleto | Hecha y aprobada |
 | 2A | Tiempo, tubos y escena | Hecha y aprobada |
-| 2B | Motor de dibujo | Hecha, pendiente de que el autor la apruebe |
-| 2C | Demostración sintetizada | Pendiente |
+| 2B | Motor de dibujo | Hecha y aprobada |
+| 2C | Demostración sintetizada | Hecha, pendiente de que el autor la apruebe |
 | 2D | Reproductor | Pendiente |
 | 3A | Exportación con WebCodecs | Pendiente |
 | 3B | Audio, unión y archivo final | Pendiente |
@@ -100,6 +100,31 @@ Leer: plan, sección 6 (bloque 2). Trabajo en: `herramientas`, `backend/tubos/au
 
 **Terminada si:** una prueba confirma que los ataques del audio coinciden con los
 golpes de la escena.
+
+**Medida:** los 62 ataques detectados en el audio coinciden con los 62 golpes. El
+error máximo es de 0,063 ms, con una tolerancia de 5 ms.
+
+Para las fases siguientes:
+
+- `preparar_demostracion()`, en el puente, inicia un trabajo. Su resultado es una
+  `Cancion`: `{ escena, audio }`. Se sigue con `seguirTrabajo`, igual que la
+  comprobación de programas.
+- `audio` es la dirección completa en el servidor local. Se puede pasar tal cual a
+  `fetch` y después a `decodeAudioData`. Vale hasta que se cierra la aplicación.
+- Cada llamada crea otro archivo, que dura toda la sesión. Hay que pedirla una vez
+  y guardar el resultado en el estado, no pedirla cada vez que se reproduce.
+- El audio es WAV de 16 bits, un canal y 48 000 Hz. Dura 38,4 segundos, lo mismo
+  que la escena.
+- El primer golpe cae en el segundo 0. Para verlo caer hay que empezar en
+  `t = -anticipacion`, con el audio en silencio hasta `t = 0`.
+- El audio suena un tono por encima de los golpes a propósito. No es un error.
+- Los archivos que crea un trabajo y deben durar más que él se entregan con
+  `Medios.publicar`, en `backend/tubos/servidor/medios.py`. También sirve para el
+  bloque 4.
+- `uv run python herramientas/crear_demostracion.py` deja el audio y la escena en
+  `build/demostracion`, para revisarlos sin abrir la aplicación.
+- La prueba compara la huella del audio. Si se cambian las notas, el tempo o el
+  sonido a propósito, hay que actualizarla en `pruebas/test_demostracion.py`.
 
 ### 2D. Reproductor
 

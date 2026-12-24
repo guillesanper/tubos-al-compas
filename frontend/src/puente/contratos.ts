@@ -5,6 +5,11 @@ export type Respuesta<T> =
   | { ok: true; datos: T; error: null }
   | { ok: false; datos: null; error: ErrorApi };
 
+export interface Cancion {
+  escena: Escena;
+  audio: string;
+}
+
 export interface Compas {
   t: number;
   numero: number;
@@ -77,4 +82,5 @@ export interface ApiPuente {
   comprobar_programas(): Promise<Respuesta<TrabajoIniciado>>;
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   estado_aplicacion(): Promise<Respuesta<EstadoAplicacion>>;
+  preparar_demostracion(): Promise<Respuesta<TrabajoIniciado>>;
 }

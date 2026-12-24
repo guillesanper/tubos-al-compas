@@ -1,1 +1,1 @@
-"""Decodificación, análisis y transporte del audio."""
+"""Audio: síntesis y canción de demostración."""

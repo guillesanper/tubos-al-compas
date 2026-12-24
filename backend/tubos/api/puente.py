@@ -15,10 +15,13 @@ from typing import Any
 from pydantic import BaseModel
 
 from tubos import __version__
-from tubos.contratos import ErrorApi, EstadoAplicacion, Trabajo, TrabajoIniciado
+from tubos.audio.demostracion import preparar_demostracion
+from tubos.contratos import Cancion, ErrorApi, EstadoAplicacion, Trabajo, TrabajoIniciado
 from tubos.errores import ErrorTubos
+from tubos.servidor import Medios
 from tubos.trabajos import GestorTrabajos
 from tubos.trabajos.comprobacion import comprobar_programas
+from tubos.trabajos.contexto import ContextoTrabajo
 
 registro = logging.getLogger(__name__)
 
@@ -48,8 +51,9 @@ def _expuesto(metodo: Callable[..., BaseModel]) -> Callable[..., dict[str, Any]]
 
 
 class Puente:
-    def __init__(self, trabajos: GestorTrabajos) -> None:
+    def __init__(self, trabajos: GestorTrabajos, medios: Medios) -> None:
         self._trabajos = trabajos
+        self._medios = medios
         self._interfaz_lista = threading.Event()
 
     @_expuesto
@@ -61,6 +65,15 @@ class Puente:
     @_expuesto
     def comprobar_programas(self) -> TrabajoIniciado:
         return TrabajoIniciado(job_id=self._trabajos.iniciar("comprobacion", comprobar_programas))
+
+    @_expuesto
+    def preparar_demostracion(self) -> TrabajoIniciado:
+        """El resultado del trabajo es una `Cancion`."""
+
+        def preparar(contexto: ContextoTrabajo) -> Cancion:
+            return preparar_demostracion(contexto, self._medios)
+
+        return TrabajoIniciado(job_id=self._trabajos.iniciar("demostracion", preparar))
 
     @_expuesto
     def consultar_trabajo(self, job_id: str) -> Trabajo:

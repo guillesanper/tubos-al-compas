@@ -60,3 +60,9 @@ class Escena(Contrato):
             if tiempos and tiempos[-1] > self.duracion:
                 raise ValueError(f"Hay {nombre} después del final.")
         return self
+
+
+class Cancion(Contrato):
+    escena: Escena
+    # Dirección completa en el servidor local, válida hasta cerrar la aplicación.
+    audio: str
