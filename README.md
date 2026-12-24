@@ -31,6 +31,7 @@ uv run tubos
 
 - [Desarrollo](docs/DESARROLLO.md): comandos, estructura, decisiones y reglas.
 - [Plan de la fase 0](docs/PLAN_FASE_0.md).
+- [Fases de trabajo](docs/FASES.md): reparto y estado.
 
 ## Licencia
 

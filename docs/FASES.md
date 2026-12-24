@@ -1,0 +1,166 @@
+# Fases de trabajo
+
+Los bloques del [plan](PLAN_FASE_0.md) divididos en fases pequeñas. Cada una se
+hace en una sesión nueva, deja `master` funcionando y con las pruebas en verde,
+y termina con la aprobación del autor.
+
+Para trabajar en una fase basta con leer [DESARROLLO.md](DESARROLLO.md), su
+apartado en este documento y las secciones del plan que se indican. No hace
+falta leer el resto del código.
+
+Al cerrar una fase se marca aquí, se anota lo que la siguiente necesita saber y
+se entrega al autor el texto de relevo.
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| 1 | Esqueleto | Hecha, pendiente de que el autor la apruebe |
+| 2A | Tiempo, tubos y escena | Pendiente |
+| 2B | Motor de dibujo | Pendiente |
+| 2C | Demostración sintetizada | Pendiente |
+| 2D | Reproductor | Pendiente |
+| 3A | Exportación con WebCodecs | Pendiente |
+| 3B | Audio, unión y archivo final | Pendiente |
+| 3C | Plan B con FFmpeg | Pendiente |
+| 3D | Verificador y medidas de 5 minutos | Pendiente |
+| 4A | Importar y decodificar | Pendiente |
+| 4B | Transporte y caché | Pendiente |
+| 4C | Pantalla de transporte | Pendiente |
+| 5A | Paquete con PyInstaller | Pendiente |
+| 5B | MSI | Pendiente |
+
+## Bloque 2. Animación y audio
+
+### 2A. Tiempo, tubos y escena
+
+Leer: plan, secciones 5 y 6 (bloque 2).
+Trabajo en: `backend/tubos/musica`, `backend/tubos/instrumentos`, `backend/tubos/contratos`.
+
+- Mapa de tempo: ticks a segundos y al revés, con cambios de tempo.
+- Compases y pulsos, incluidos 6/8, 9/8 y 12/8.
+- Ocho tubos de Do4 a Do5 con nota MIDI, nombre, color y longitud proporcional.
+- Contrato de la escena: tubos, golpes, pulsos, compases, título y duración.
+
+**Terminada si:** hay pruebas de las conversiones y de los pulsos compuestos, y
+los tipos de TypeScript están regenerados.
+
+### 2B. Motor de dibujo
+
+Leer: plan, sección 5. Trabajo en: `frontend/src/motor-animacion`.
+
+- `dibujar(contexto, escena, t)` como función pura, sin React.
+- Tubos, bloques que caen, destello, líneas de pulso y compás, progreso y título.
+- Distinguir Fa y Sol también sin color.
+
+**Terminada si:** hay pruebas de las fórmulas, el mismo `t` da la misma imagen
+sin importar el orden, y la mediana a 1080p es menor de 8 ms o se informa de la
+medida.
+
+### 2C. Demostración sintetizada
+
+Leer: plan, sección 6 (bloque 2). Trabajo en: `herramientas`, `backend/tubos/audio`.
+
+- *Himno de la alegría* sintetizado con NumPy: audio en Re mayor, golpes en Do mayor.
+- El audio se genera en el equipo y se entrega por el servidor. No se sube.
+
+**Terminada si:** una prueba confirma que los ataques del audio coinciden con los
+golpes de la escena.
+
+### 2D. Reproductor
+
+Leer: plan, sección 5. Trabajo en: `frontend/src/audio`, `estado` y `ui`.
+
+- Reproducir, pausar, detener y buscar, con `AudioContext` como reloj.
+- Ajuste de latencia, anticipación, y nombres y colores de los tubos.
+
+**Terminada si:** buscar un instante da la misma imagen que llegar reproduciendo
+y el autor confirma la sensación de sincronía en Windows.
+
+## Bloque 3. Exportación
+
+### 3A. Exportación con WebCodecs
+
+Leer: plan, sección 6 (bloque 3). Trabajo en: `frontend/src/exportador`.
+
+- Worker con `OffscreenCanvas`, H.264 y Mediabunny. Vídeo todavía sin audio.
+- Control de la cola del codificador, cancelación, 720p y 1080p a 30 y 60 fps.
+- Detección de la compatibilidad con H.264.
+- Forma de entregar el vídeo al backend sin Base64. El servidor solo admite hoy
+  lectura: la escritura necesita la misma clave y comprobación de `Host`.
+
+**Terminada si:** un vídeo corto tiene el número exacto de fotogramas y cancelar
+no deja restos. Si Chromium no trae H.264 en remoto, se dice y se prueba en Actions.
+
+### 3B. Audio, unión y archivo final
+
+Trabajo en: `backend/tubos/exportacion`, `frontend/src/ui`.
+
+- Audio AAC y unión con FFmpeg como trabajo cancelable.
+- Archivo con otro nombre hasta terminar y pantalla de exportación.
+
+**Terminada si:** se exporta la demostración completa con audio, y un fallo o
+una cancelación no dejan un MP4 a medias.
+
+### 3C. Plan B con FFmpeg
+
+Trabajo en: `frontend/src/exportador`, `backend/tubos/exportacion`.
+
+- Fotogramas enviados a FFmpeg con x264, y paso automático si falta H.264.
+
+**Terminada si:** las dos vías dan la misma duración y número de fotogramas.
+
+### 3D. Verificador y medidas
+
+Trabajo en: `herramientas/verificar_sincronia.py`.
+
+- Desfase inicial, final y máximo, y deriva, medidos en el MP4.
+
+**Terminada si:** un vídeo de 5 minutos a 1080p60 cumple los 16,7 ms sin deriva
+por ambas vías. Informar del tiempo de exportación y del pico de memoria.
+
+## Bloque 4. Transporte
+
+### 4A. Importar y decodificar
+
+Leer: plan, sección 6 (bloque 4). Trabajo en: `backend/tubos/audio`.
+
+- Elegir MP3, WAV, FLAC u OGG y decodificar una sola vez a WAV canónico.
+
+**Terminada si:** los cuatro formatos se importan, el original conserva su
+SHA-256 y un archivo dañado da un error claro.
+
+### 4B. Transporte y caché
+
+Trabajo en: `backend/tubos/audio`.
+
+- Variantes R2, R3 y R3 con formantes. Caché por contenido, semitonos y variante.
+
+**Terminada si:** duración a menos de 10 ms, dos canales y error menor de 5 cents.
+
+### 4C. Pantalla de transporte
+
+Trabajo en: `frontend/src/ui`, `estado` y `audio`.
+
+- Comparar original y resultado, restaurar y exportar el audio.
+
+**Terminada si:** el flujo completo funciona y el autor aprueba la calidad de oído.
+
+## Bloque 5. Instalador
+
+### 5A. Paquete con PyInstaller
+
+Leer: plan, sección 6 (bloque 5). Trabajo en: `instalador`.
+
+- Modo onedir con interfaz, FFmpeg, Rubber Band y licencias.
+- Mensaje claro si falta WebView2.
+
+**Terminada si:** Actions arranca el paquete con `--comprobar-arranque`.
+
+### 5B. MSI
+
+Trabajo en: `instalador`, `docs/PRUEBAS_MANUALES.md`.
+
+- MSI por usuario con WiX 5.0.2, acceso directo, actualización y desinstalación.
+- MSI como artefacto de Actions y guía de pruebas manuales.
+
+**Terminada si:** Actions instala, arranca y desinstala sin restos, y el autor lo
+confirma en un Windows sin Python ni Node.

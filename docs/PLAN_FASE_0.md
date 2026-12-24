@@ -94,7 +94,8 @@ La anticipación es el único control. La velocidad de caída se deriva de ella.
 
 ## 6. Bloques de trabajo
 
-Todos en la rama `master`, en este orden.
+Todos en la rama `master`, en este orden. El reparto en fases pequeñas y su
+estado están en [FASES.md](FASES.md).
 
 ### Bloque 1. Esqueleto
 
@@ -170,7 +171,7 @@ carpeta del programa, y el autor lo confirma en un Windows sin Python ni Node.
 
 ## 7. Reglas de trabajo
 
-- Un bloque cada vez. Al terminar, detenerse hasta que el autor lo apruebe.
+- Una fase cada vez. Al terminar, detenerse hasta que el autor la apruebe.
 - Todos los commits van a `master`, con el usuario del autor.
 - No publicar versiones.
 - No subir canciones comerciales, binarios externos, vídeos ni instaladores.
@@ -180,7 +181,7 @@ carpeta del programa, y el autor lo confirma en un Windows sin Python ni Node.
 - Si un criterio no se cumple, decirlo con las medidas. No rebajar el criterio
   ni ocultar pruebas que fallan.
 
-El informe de cada bloque debe incluir: qué cambia, pruebas ejecutadas y sus
+El informe de cada fase debe incluir: qué cambia, pruebas ejecutadas y sus
 resultados, qué queda sin probar en Windows y qué debe comprobar el autor.
 
 ## 8. Fuera de esta fase

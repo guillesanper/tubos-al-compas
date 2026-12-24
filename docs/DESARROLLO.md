@@ -46,8 +46,8 @@ No se cambian sin consultar al autor. El detalle está en el
 
 ## Reglas
 
-- Todo el trabajo va a la rama `master`, un bloque cada vez. Al terminar un
-  bloque, el autor lo aprueba antes de empezar el siguiente.
+- Todo el trabajo va a la rama `master`, una [fase](FASES.md) cada vez. Al
+  terminarla, el autor la aprueba antes de empezar la siguiente.
 - Commits, documentación e interfaz en español.
 - No subir canciones comerciales, binarios externos, vídeos ni instaladores.
 - No añadir dependencias sin anotar abajo para qué sirven y su licencia.
