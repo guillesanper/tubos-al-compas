@@ -1,0 +1,52 @@
+"""Modelos Pydantic de los contratos."""
+
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Contrato(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ErrorApi(Contrato):
+    codigo: str
+    mensaje: str
+    solucion: str
+
+
+class EstadoAplicacion(Contrato):
+    version: str
+    sistema: str
+
+
+class EstadoTrabajo(StrEnum):
+    PENDIENTE = "pendiente"
+    EN_CURSO = "en_curso"
+    COMPLETADO = "completado"
+    CANCELADO = "cancelado"
+    ERROR = "error"
+
+
+class TrabajoIniciado(Contrato):
+    job_id: str
+
+
+class Trabajo(Contrato):
+    job_id: str
+    tipo: str
+    estado: EstadoTrabajo
+    progreso: float = Field(ge=0, le=1)
+    mensaje: str
+    resultado: Any
+    error: ErrorApi | None
+
+
+class ProgramaExterno(Contrato):
+    nombre: str
+    version: str
+
+
+class ResultadoComprobacion(Contrato):
+    programas: list[ProgramaExterno]

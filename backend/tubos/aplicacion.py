@@ -1,0 +1,55 @@
+"""Ventana de la aplicación."""
+
+import webview
+
+from tubos.api.puente import Puente
+from tubos.errores import ErrorTubos
+from tubos.rutas import ES_WINDOWS, carpeta_frontend, crear_temporales_de_sesion
+from tubos.servidor import RegistroArchivos, ServidorLocal
+from tubos.trabajos import GestorTrabajos
+
+_ESPERA_DE_ARRANQUE = 30
+
+
+def abrir(solo_comprobar: bool = False) -> bool:
+    """Abre la ventana y espera a que se cierre.
+
+    Con `solo_comprobar`, la cierra en cuanto la interfaz ha cargado y ha
+    hablado con el backend. Devuelve si eso ha llegado a ocurrir.
+    """
+    frontend = carpeta_frontend()
+    if not (frontend / "index.html").is_file():
+        raise ErrorTubos(
+            "interfaz_sin_compilar",
+            "Falta la interfaz compilada.",
+            "Ejecuta: npm --prefix frontend run build",
+        )
+    archivos = RegistroArchivos()
+    archivos.registrar_carpeta("app", frontend)
+    servidor = ServidorLocal(archivos)
+    trabajos = GestorTrabajos(crear_temporales_de_sesion())
+    puente = Puente(trabajos)
+    servidor.iniciar()
+    try:
+        ventana = webview.create_window(
+            "Tubos al compás",
+            servidor.url("app/index.html"),
+            js_api=puente,
+            width=1280,
+            height=800,
+            min_size=(960, 640),
+        )
+
+        def cerrar_al_cargar() -> None:
+            puente._interfaz_lista.wait(_ESPERA_DE_ARRANQUE)
+            ventana.destroy()
+
+        # En Windows se exige WebView2: el motor antiguo no puede con la interfaz.
+        webview.start(
+            cerrar_al_cargar if solo_comprobar else None,
+            gui="edgechromium" if ES_WINDOWS else None,
+        )
+    finally:
+        trabajos.cerrar()
+        servidor.detener()
+    return puente._interfaz_lista.is_set()

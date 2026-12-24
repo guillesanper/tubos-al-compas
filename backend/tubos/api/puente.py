@@ -1,0 +1,71 @@
+"""Puente entre la ventana y el backend. Solo transporta datos pequeños.
+
+pywebview publica en JavaScript todos los métodos sin guion bajo. Cada uno
+declara el modelo que devuelve, y de ahí se generan los tipos de TypeScript.
+"""
+
+import functools
+import inspect
+import logging
+import platform
+import threading
+from collections.abc import Callable
+from typing import Any
+
+from pydantic import BaseModel
+
+from tubos import __version__
+from tubos.contratos import ErrorApi, EstadoAplicacion, Trabajo, TrabajoIniciado
+from tubos.errores import ErrorTubos
+from tubos.trabajos import GestorTrabajos
+from tubos.trabajos.comprobacion import comprobar_programas
+
+registro = logging.getLogger(__name__)
+
+
+def _expuesto(metodo: Callable[..., BaseModel]) -> Callable[..., dict[str, Any]]:
+    """Envuelve el resultado o el error en una respuesta uniforme."""
+
+    @functools.wraps(metodo)
+    def envoltorio(self, *argumentos):
+        try:
+            datos = metodo(self, *argumentos).model_dump(mode="json")
+            return {"ok": True, "datos": datos, "error": None}
+        except ErrorTubos as fallo:
+            error = ErrorApi(codigo=fallo.codigo, mensaje=fallo.mensaje, solucion=fallo.solucion)
+        except Exception:
+            registro.exception("Fallo inesperado en %s", metodo.__name__)
+            error = ErrorApi(
+                codigo="error_inesperado",
+                mensaje="Ha ocurrido un error inesperado.",
+                solucion="Inténtalo de nuevo. Si se repite, reinicia la aplicación.",
+            )
+        return {"ok": False, "datos": None, "error": error.model_dump(mode="json")}
+
+    # pywebview lee los parámetros de la firma, no de la función envuelta.
+    envoltorio.__signature__ = inspect.signature(metodo)
+    return envoltorio
+
+
+class Puente:
+    def __init__(self, trabajos: GestorTrabajos) -> None:
+        self._trabajos = trabajos
+        self._interfaz_lista = threading.Event()
+
+    @_expuesto
+    def estado_aplicacion(self) -> EstadoAplicacion:
+        """Primera llamada de la interfaz: indica que ha cargado bien."""
+        self._interfaz_lista.set()
+        return EstadoAplicacion(version=__version__, sistema=platform.system())
+
+    @_expuesto
+    def comprobar_programas(self) -> TrabajoIniciado:
+        return TrabajoIniciado(job_id=self._trabajos.iniciar("comprobacion", comprobar_programas))
+
+    @_expuesto
+    def consultar_trabajo(self, job_id: str) -> Trabajo:
+        return self._trabajos.consultar(job_id)
+
+    @_expuesto
+    def cancelar_trabajo(self, job_id: str) -> Trabajo:
+        return self._trabajos.cancelar(job_id)
