@@ -14,7 +14,7 @@
 | Estilo de Python | `uv run ruff check` y `uv run ruff format` |
 | Regenerar los tipos | `uv run python -m tubos.contratos.generar` |
 | Crear la demostración para escucharla | `uv run python herramientas/crear_demostracion.py` (la deja en `build/demostracion`) |
-| Exportar la demostración con audio y medirla | `uv run python herramientas/exportacion.py` (la deja en `build/exportacion`). Con `--alto 720`, `--fps 30` y `--navegador` se cambia el formato o se usa Chrome o Edge |
+| Exportar la demostración con audio y medirla | `uv run python herramientas/exportacion.py` (la deja en `build/exportacion`). Con `--alto 720` y `--fps 30` se cambia el formato, con `--navegador` se usa Chrome o Edge y con `--ffmpeg` se quita WebCodecs para usar el plan B |
 | Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
@@ -27,7 +27,8 @@ Chromium o Edge con H.264.
 
 - `backend/tubos/servidor`: servidor en 127.0.0.1 con puerto y clave nuevos en
   cada sesión. Solo entrega los archivos de su registro y solo escribe en las
-  recepciones abiertas, que es por donde llega el vídeo.
+  recepciones abiertas, que es por donde llega el vídeo, o en la entrada de FFmpeg, que
+  es por donde llegan los fotogramas del plan B.
 - `backend/tubos/trabajos`: tareas largas con `job_id`, progreso y cancelación.
   Cancelar termina también los programas externos y sus procesos hijos.
 - `backend/tubos/api`: funciones que la interfaz puede llamar. Solo datos
@@ -35,14 +36,15 @@ Chromium o Edge con H.264.
 - `backend/tubos/contratos`: modelos Pydantic, fuente de los tipos de TypeScript.
 - `backend/tubos/musica`: mapa de tempo, compases y construcción de la escena.
 - `backend/tubos/audio`: síntesis con NumPy y canción de demostración.
-- `backend/tubos/exportacion`: elección de la carpeta y unión del vídeo y el audio en el
-  archivo final.
+- `backend/tubos/exportacion`: elección de la carpeta, plan B con FFmpeg y unión del vídeo
+  y el audio en el archivo final.
 - `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.
 - `frontend/src/puente`: llamadas al backend y tipos generados.
 - `frontend/src/motor-animacion`: dibujo de la escena en un instante, sin React ni DOM.
 - `frontend/medida`: página para medir el motor. No forma parte de la aplicación.
 - `frontend/src/audio`: descarga y reproducción del audio, y el reloj de la vista previa.
-- `frontend/src/exportador`: creación del vídeo en un worker y su envío al servidor.
+- `frontend/src/exportador`: elección de la vía, y creación del vídeo o de sus
+  fotogramas en un worker y su envío al servidor.
 - `frontend/comprobacion`: página con la que las pruebas exportan un vídeo. No forma
   parte de la aplicación.
 - `frontend/src/estado` y `frontend/src/ui`: estado y pantallas.

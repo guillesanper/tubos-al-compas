@@ -19,8 +19,8 @@ se entrega al autor el texto de relevo.
 | 2C | Demostración sintetizada | Hecha y aprobada |
 | 2D | Reproductor | Hecha y aprobada |
 | 3A | Exportación con WebCodecs | Hecha y aprobada |
-| 3B | Audio, unión y archivo final | Hecha, pendiente de que el autor la apruebe |
-| 3C | Plan B con FFmpeg | Pendiente |
+| 3B | Audio, unión y archivo final | Hecha y aprobada |
+| 3C | Plan B con FFmpeg | Hecha, pendiente de que el autor la apruebe |
 | 3D | Verificador y medidas de 5 minutos | Pendiente |
 | 4A | Importar y decodificar | Pendiente |
 | 4B | Transporte y caché | Pendiente |
@@ -262,6 +262,44 @@ Trabajo en: `frontend/src/exportador`, `backend/tubos/exportacion`.
 - Fotogramas enviados a FFmpeg con x264, y paso automático si falta H.264.
 
 **Terminada si:** las dos vías dan la misma duración y número de fotogramas.
+
+**Medida:** la demostración completa, con audio, da por las dos vías los mismos fotogramas,
+tiempos y duración, y el primer golpe suena en 2,000 s. En Linux, sin GPU y con 4 núcleos,
+crear la imagen a 1080p60 (2425 fotogramas) tarda unos 14 s con WebCodecs y unos 50 s con
+FFmpeg. En WebView2, en Actions, la demostración a 720p30 (1213 fotogramas) tarda unos 4 s y
+35 s. Los colores llevan las mismas etiquetas (`yuvj420p`, `pc`, `bt709`,
+`iec61966-2-1`) y se diferencian de media en un nivel de 255 o menos. Cancelar, cerrar o que
+falle FFmpeg no deja restos. Falta probarla en un Windows 11 real y con vídeos largos (3D).
+
+Para las fases siguientes:
+
+- `exportarVideo` elige la vía. Usa WebCodecs si `admiteH264` dice que sí y, si no, FFmpeg.
+  **Si H.264 falla a medias, borra lo hecho y empieza de nuevo con FFmpeg**, sin preguntar.
+  Un fallo del envío, como un disco lleno, no cambia de vía: se repetiría. `alElegirVia`
+  avisa de la vía, y dos veces si ha cambiado. La pantalla lo dice durante la exportación.
+- Las dos vías dibujan con `dibujarFotogramas`, en `fotogramas.ts`. El plan B convierte cada
+  fotograma a YUV 4:2:0 en el worker (`yuv.ts`): ocupa 3 MB en vez de 8 a 1080p, y lo que
+  más tarda es enviarlo.
+- `codificar_video`, en `api/puente.py`, inicia el trabajo y devuelve la dirección en la que
+  espera los fotogramas, enteros y en orden. El servidor los pasa a la entrada de FFmpeg sin
+  guardarlos (`servidor/entradas.py`) y no responde hasta que los ha leído: eso frena al
+  dibujo. Hay dos fotogramas en espera como mucho.
+- El vídeo terminado queda en una recepción normal, así que la unión no distingue la vía.
+- x264 usa `veryfast`, CRF 18 y ningún fotograma B, para que el archivo empiece en cero sin
+  correcciones. El archivo ocupa menos que el de WebCodecs.
+- Para medir por la segunda vía: `exportar(..., sin_webcodecs=True)` o
+  `herramientas/exportacion.py --ffmpeg`. El informe trae `vias` y `segundos`. La página
+  llama al `Puente` de verdad: por pywebview en la ventana y por HTTP en un navegador.
+- **No medir tiempos con Playwright:** copia el cuerpo de cada petición, y el plan B va siete
+  veces más lento.
+- Memoria del plan B a 1080p60, solo como orientación: unos 85 MB Python, 280 MB FFmpeg y
+  490 MB el proceso de la página, este último medido con Playwright. Para el pico hay que
+  sumar los procesos hijos.
+- En Actions, en Windows, el plan B tarda unos 29 ms por fotograma a 720p, más que en Linux a
+  1080p (20 ms). No se ha buscado la causa: puede ser el equipo, sin tarjeta gráfica, o el
+  envío. Hay que medirlo en un Windows real antes de dar por buenos los tiempos.
+- `exportar` tiene un límite de 120 s por omisión. Un vídeo de 5 minutos a 1080p60 son unos
+  18 000 fotogramas: con FFmpeg, a este ritmo, más de 6 minutos.
 
 ### 3D. Verificador y medidas
 
