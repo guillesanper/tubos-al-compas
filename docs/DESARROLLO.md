@@ -15,13 +15,16 @@
 | Regenerar los tipos | `uv run python -m tubos.contratos.generar` |
 | Crear la demostración para escucharla | `uv run python herramientas/crear_demostracion.py` (la deja en `build/demostracion`) |
 | Exportar la demostración con audio y medirla | `uv run python herramientas/exportacion.py` (la deja en `build/exportacion`). Con `--alto 720` y `--fps 30` se cambia el formato, con `--navegador` se usa Chrome o Edge y con `--ffmpeg` se quita WebCodecs para usar el plan B |
+| Medir la sincronía de un vídeo | `uv run python herramientas/verificar_sincronia.py video.mp4`, con un vídeo exportado de la demostración o de la medida larga |
+| Exportar 5 minutos y medir sincronía, tiempo y memoria | `uv run python herramientas/medida_larga.py`, y otra vez con `--ffmpeg`. Admite `--navegador`, `--alto`, `--fps` y `--segundos`. Con `--ffmpeg --desglose` dice en qué se va el tiempo |
 | Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
 rápida, pero no equivale a probar en WebView2.
 
 `uv run pytest` exporta vídeos cortos de verdad: necesita FFmpeg, npm y Chrome,
-Chromium o Edge con H.264.
+Chromium o Edge con H.264. La medida de 5 minutos no está en las pruebas: en Actions es
+un flujo aparte, «Medida de 5 minutos», que se inicia a mano.
 
 ## Cómo está organizado
 
@@ -90,6 +93,7 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 | hatchling | Construir el paquete de Python | MIT |
 | NumPy | Síntesis de la demostración | BSD-3-Clause, con partes 0BSD, MIT, Zlib y CC0-1.0 |
 | pytest, Ruff | Pruebas y estilo | MIT |
+| psutil | Medir la memoria en las herramientas. No llega a la aplicación | BSD-3-Clause |
 | Vite, Vitest | Compilación y pruebas de la interfaz | MIT |
 | TypeScript | Lenguaje de la interfaz | Apache-2.0 |
 | uv | Entorno y archivo de bloqueo de Python | MIT o Apache-2.0 |

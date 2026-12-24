@@ -1,0 +1,51 @@
+name: Medida de 5 minutos
+
+# Tarda demasiado para cada envío: se inicia a mano desde la pestaña Actions.
+on:
+  workflow_dispatch:
+    inputs:
+      segundos:
+        description: Duración de la canción
+        default: "300"
+
+permissions:
+  contents: read
+
+jobs:
+  medir:
+    name: ${{ matrix.equipo }}, ${{ matrix.via }}
+    strategy:
+      fail-fast: false
+      matrix:
+        equipo: [ubuntu-24.04, windows-latest]
+        via: [webcodecs, ffmpeg]
+    runs-on: ${{ matrix.equipo }}
+    timeout-minutes: 60
+    env:
+      OPCIONES: >-
+        --segundos ${{ inputs.segundos }}
+        ${{ matrix.via == 'ffmpeg' && '--ffmpeg --desglose' || '' }}
+        ${{ matrix.equipo == 'ubuntu-24.04' && '--navegador' || '' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Preparar Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          uv sync --locked
+          npm --prefix frontend ci
+      - name: Preparar Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./preparar.ps1
+      - name: Exportar y medir
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: uv run python herramientas/medida_larga.py $OPCIONES
