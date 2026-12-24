@@ -16,7 +16,14 @@ from pydantic import BaseModel
 
 from tubos import __version__
 from tubos.audio.demostracion import preparar_demostracion
-from tubos.contratos import Cancion, ErrorApi, EstadoAplicacion, Trabajo, TrabajoIniciado
+from tubos.contratos import (
+    Cancion,
+    ErrorApi,
+    EstadoAplicacion,
+    RecepcionVideo,
+    Trabajo,
+    TrabajoIniciado,
+)
 from tubos.errores import ErrorTubos
 from tubos.servidor import Medios
 from tubos.trabajos import GestorTrabajos
@@ -74,6 +81,11 @@ class Puente:
             return preparar_demostracion(contexto, self._medios)
 
         return TrabajoIniciado(job_id=self._trabajos.iniciar("demostracion", preparar))
+
+    @_expuesto
+    def abrir_recepcion_video(self) -> RecepcionVideo:
+        """La interfaz envía el vídeo a la dirección devuelta, no por el puente."""
+        return self._medios.abrir_recepcion()
 
     @_expuesto
     def consultar_trabajo(self, job_id: str) -> Trabajo:

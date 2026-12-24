@@ -11,10 +11,12 @@
     "dev": "vite",
     "tipos": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "build:comprobacion": "vite build --mode comprobacion",
     "test": "vitest run"
   },
   "dependencies": {
     "@fontsource/lexend": "5.3.1",
+    "mediabunny": "1.66.8",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zustand": "5.1.1"

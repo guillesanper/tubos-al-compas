@@ -1,5 +1,6 @@
 """Servidor HTTP en 127.0.0.1, accesible solo con la clave de la sesión."""
 
+import re
 import secrets
 import socketserver
 import threading
@@ -9,9 +10,12 @@ from typing import BinaryIO
 from urllib.parse import unquote, urlsplit
 
 from tubos.servidor.rangos import RangoImposible, interpretar_rango
+from tubos.servidor.recepciones import RecepcionCerrada, TrozoMalSituado, interpretar_trozo
 from tubos.servidor.registro import RegistroArchivos
 
 _BLOQUE = 256 * 1024
+# Un trozo se guarda en memoria hasta que llega entero. La interfaz envía 1 MiB.
+_TROZO_MAXIMO = 16 * 1024 * 1024
 # pywebview necesita 'unsafe-eval' para comunicarse con la página. Los scripts
 # solo pueden venir de este servidor.
 _CSP = (
@@ -23,6 +27,12 @@ _CSP = (
 _MENSAJES = {
     HTTPStatus.FORBIDDEN: "Acceso denegado.",
     HTTPStatus.NOT_FOUND: "El archivo no está disponible.",
+    HTTPStatus.BAD_REQUEST: "El trozo no indica bien su posición.",
+    HTTPStatus.CONFLICT: "Falta un trozo anterior.",
+    HTTPStatus.LENGTH_REQUIRED: "El trozo no indica su tamaño.",
+    HTTPStatus.REQUEST_ENTITY_TOO_LARGE: "El trozo es demasiado grande.",
+    HTTPStatus.INTERNAL_SERVER_ERROR: "No se ha podido borrar el archivo.",
+    HTTPStatus.INSUFFICIENT_STORAGE: "No se ha podido escribir en el disco.",
     HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE: "El fragmento pedido no existe.",
 }
 
@@ -60,13 +70,83 @@ class _Peticion(BaseHTTPRequestHandler):
     def do_HEAD(self) -> None:
         self._atender(con_cuerpo=False)
 
-    def _atender(self, con_cuerpo: bool) -> None:
-        if self.headers.get_all("Host") != [f"127.0.0.1:{self.server.server_port}"]:
+    def do_PUT(self) -> None:
+        """Escribe un trozo en una recepción, en la posición que indica Content-Range."""
+        direccion = self._autorizar()
+        longitud = self._longitud()
+        if direccion is None:
+            return self._rechazar(HTTPStatus.FORBIDDEN)
+        if longitud is None:
+            return self.send_error(HTTPStatus.LENGTH_REQUIRED)
+        if longitud > _TROZO_MAXIMO:
+            return self.send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        recepcion = self.server.registro.buscar_recepcion(direccion)
+        if recepcion is None:
+            return self._rechazar(HTTPStatus.NOT_FOUND)
+        posicion = interpretar_trozo(self.headers.get("Content-Range"), longitud)
+        if posicion is None:
+            return self._rechazar(HTTPStatus.BAD_REQUEST)
+        datos = self.rfile.read(longitud)
+        if len(datos) != longitud:
+            # La interfaz ha cancelado a mitad del envío: no se escribe nada.
+            self.close_connection = True
+            return
+        try:
+            recepcion.escribir(posicion, datos)
+        except RecepcionCerrada:
+            return self.send_error(HTTPStatus.NOT_FOUND)
+        except TrozoMalSituado:
+            return self.send_error(HTTPStatus.CONFLICT)
+        except OSError:
+            return self.send_error(HTTPStatus.INSUFFICIENT_STORAGE)
+        self._confirmar()
+
+    def do_DELETE(self) -> None:
+        """Descarta una recepción y borra lo que haya llegado."""
+        direccion = self._autorizar()
+        if direccion is None:
             return self.send_error(HTTPStatus.FORBIDDEN)
+        recepcion = self.server.registro.retirar_recepcion(direccion)
+        if recepcion is None:
+            return self.send_error(HTTPStatus.NOT_FOUND)
+        try:
+            recepcion.descartar()
+        except OSError:
+            return self.send_error(HTTPStatus.INTERNAL_SERVER_ERROR)
+        self._confirmar()
+
+    def _autorizar(self) -> str | None:
+        """Comprueba el Host y la clave. Devuelve la dirección pedida, sin la clave."""
+        if self.headers.get_all("Host") != [f"127.0.0.1:{self.server.server_port}"]:
+            return None
         clave, _, direccion = urlsplit(self.path).path.lstrip("/").partition("/")
         if not secrets.compare_digest(clave.encode(), self.server.clave.encode()):
+            return None
+        return unquote(direccion)
+
+    def _longitud(self) -> int | None:
+        valores = self.headers.get_all("Content-Length") or []
+        if len(valores) != 1 or "Transfer-Encoding" in self.headers:
+            return None
+        return int(valores[0]) if re.fullmatch(r"[0-9]{1,15}", valores[0]) else None
+
+    def _rechazar(self, codigo: HTTPStatus) -> None:
+        """Lee el cuerpo sin guardarlo: si se cierra antes, la respuesta puede perderse."""
+        pendiente = self._longitud() or 0
+        if pendiente <= _TROZO_MAXIMO:
+            while pendiente and (bloque := self.rfile.read(min(_BLOQUE, pendiente))):
+                pendiente -= len(bloque)
+        self.send_error(codigo)
+
+    def _confirmar(self) -> None:
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.end_headers()
+
+    def _atender(self, con_cuerpo: bool) -> None:
+        direccion = self._autorizar()
+        if direccion is None:
             return self.send_error(HTTPStatus.FORBIDDEN)
-        archivo = self.server.registro.buscar(unquote(direccion))
+        archivo = self.server.registro.buscar(direccion)
         if archivo is None:
             return self.send_error(HTTPStatus.NOT_FOUND)
         try:

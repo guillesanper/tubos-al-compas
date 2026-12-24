@@ -14,15 +14,20 @@
 | Estilo de Python | `uv run ruff check` y `uv run ruff format` |
 | Regenerar los tipos | `uv run python -m tubos.contratos.generar` |
 | Crear la demostración para escucharla | `uv run python herramientas/crear_demostracion.py` (la deja en `build/demostracion`) |
+| Exportar la demostración, sin audio | `uv run python herramientas/exportacion.py` (la deja en `build/exportacion`). Con `--alto 720`, `--fps 30` y `--navegador` se cambia el formato o se usa Chrome o Edge |
 | Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
 rápida, pero no equivale a probar en WebView2.
 
+`uv run pytest` exporta vídeos cortos de verdad: necesita FFmpeg, npm y Chrome,
+Chromium o Edge con H.264.
+
 ## Cómo está organizado
 
 - `backend/tubos/servidor`: servidor en 127.0.0.1 con puerto y clave nuevos en
-  cada sesión. Solo entrega los archivos de su registro.
+  cada sesión. Solo entrega los archivos de su registro y solo escribe en las
+  recepciones abiertas, que es por donde llega el vídeo.
 - `backend/tubos/trabajos`: tareas largas con `job_id`, progreso y cancelación.
   Cancelar termina también los programas externos y sus procesos hijos.
 - `backend/tubos/api`: funciones que la interfaz puede llamar. Solo datos
@@ -35,6 +40,9 @@ rápida, pero no equivale a probar en WebView2.
 - `frontend/src/motor-animacion`: dibujo de la escena en un instante, sin React ni DOM.
 - `frontend/medida`: página para medir el motor. No forma parte de la aplicación.
 - `frontend/src/audio`: descarga y reproducción del audio, y el reloj de la vista previa.
+- `frontend/src/exportador`: creación del vídeo en un worker y su envío al servidor.
+- `frontend/comprobacion`: página con la que las pruebas exportan un vídeo. No forma
+  parte de la aplicación.
 - `frontend/src/estado` y `frontend/src/ui`: estado y pantallas.
 - `herramientas/externas.json`: versión, dirección y SHA-256 de FFmpeg y Rubber Band.
 
@@ -73,6 +81,7 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 | pywebview | Ventana de escritorio con WebView2 | BSD-3-Clause |
 | Pydantic | Contratos y validación | MIT |
 | React, Zustand | Interfaz y estado | MIT |
+| Mediabunny | Escribir el MP4 de la exportación | MPL-2.0 |
 | Lexend (Fontsource) | Tipografía, incluida para funcionar sin conexión | OFL-1.1 |
 | hatchling | Construir el paquete de Python | MIT |
 | NumPy | Síntesis de la demostración | BSD-3-Clause, con partes 0BSD, MIT, Zlib y CC0-1.0 |
@@ -83,4 +92,5 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 | FFmpeg (programa aparte) | Audio y vídeo | GPL-3.0 |
 | Rubber Band (programa aparte) | Transporte | GPL-2.0 o posterior |
 
-Mediabunny se añadirá en el bloque que lo use.
+Mediabunny trae los tipos `@types/dom-webcodecs` y
+`@types/dom-mediacapture-transform` (MIT), que no llegan a la aplicación.

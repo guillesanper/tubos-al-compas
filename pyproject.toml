@@ -29,6 +29,7 @@ packages = ["backend/tubos"]
 
 [tool.pytest.ini_options]
 testpaths = ["pruebas"]
+pythonpath = ["herramientas"]
 
 [tool.ruff]
 line-length = 100

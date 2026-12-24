@@ -29,7 +29,8 @@ def abrir(solo_comprobar: bool = False) -> bool:
     servidor = ServidorLocal(archivos)
     temporales = crear_temporales_de_sesion()
     trabajos = GestorTrabajos(temporales)
-    puente = Puente(trabajos, Medios(temporales / "medios", archivos, servidor))
+    medios = Medios(temporales / "medios", archivos, servidor)
+    puente = Puente(trabajos, medios)
     servidor.iniciar()
     try:
         ventana = webview.create_window(
@@ -51,6 +52,7 @@ def abrir(solo_comprobar: bool = False) -> bool:
             gui="edgechromium" if ES_WINDOWS else None,
         )
     finally:
+        medios.descartar_recepciones()
         trabajos.cerrar()
         servidor.detener()
     return puente._interfaz_lista.is_set()

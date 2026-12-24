@@ -58,3 +58,16 @@ def test_la_demostracion_llega_por_el_servidor(puente, tmp_path):
         recibido = respuesta.read()
     crear_audio(tmp_path / "esperado.wav")
     assert recibido == (tmp_path / "esperado.wav").read_bytes()
+
+
+def test_el_video_se_envia_al_servidor_no_al_puente(puente):
+    recepcion = puente.abrir_recepcion_video()["datos"]
+    assert recepcion["direccion"].endswith(recepcion["id"])
+    peticion = urllib.request.Request(
+        recepcion["direccion"],
+        data=b"video",
+        method="PUT",
+        headers={"Content-Range": "bytes 0-4/*"},
+    )
+    with urllib.request.urlopen(peticion, timeout=5) as respuesta:
+        assert respuesta.status == 204

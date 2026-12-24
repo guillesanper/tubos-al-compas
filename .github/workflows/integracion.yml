@@ -56,3 +56,6 @@ jobs:
       - name: Arrancar la ventana en WebView2
         timeout-minutes: 3
         run: uv run tubos --comprobar-arranque
+      - name: Exportar la demostración en WebView2
+        timeout-minutes: 5
+        run: uv run python herramientas/exportacion.py --alto 720 --fps 30

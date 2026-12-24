@@ -52,6 +52,11 @@ export interface Pulso {
   numero: number;
 }
 
+export interface RecepcionVideo {
+  id: string;
+  direccion: string;
+}
+
 export interface ResultadoComprobacion {
   programas: Array<ProgramaExterno>;
 }
@@ -78,6 +83,7 @@ export interface Tubo {
 }
 
 export interface ApiPuente {
+  abrir_recepcion_video(): Promise<Respuesta<RecepcionVideo>>;
   cancelar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   comprobar_programas(): Promise<Respuesta<TrabajoIniciado>>;
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;

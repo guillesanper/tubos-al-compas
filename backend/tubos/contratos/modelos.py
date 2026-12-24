@@ -50,3 +50,12 @@ class ProgramaExterno(Contrato):
 
 class ResultadoComprobacion(Contrato):
     programas: list[ProgramaExterno]
+
+
+class RecepcionVideo(Contrato):
+    """Dónde envía la interfaz un vídeo, por trozos."""
+
+    # Para pedir después al backend que use el vídeo recibido.
+    id: str
+    # Dirección completa: PUT añade un trozo y DELETE descarta lo recibido.
+    direccion: str

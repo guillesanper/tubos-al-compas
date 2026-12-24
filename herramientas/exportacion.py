@@ -1,0 +1,242 @@
+"""Exporta un vídeo con el código de la aplicación, en un navegador o en su ventana.
+
+Exporta la demostración y la deja en build/exportacion:
+
+    uv run python herramientas/exportacion.py
+    uv run python herramientas/exportacion.py --alto 720 --fps 30 --navegador
+
+Las pruebas usan `exportar` y `analizar_video`.
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from fractions import Fraction
+from pathlib import Path
+
+import webview
+from tubos.audio.demostracion import crear_escena
+from tubos.contratos import Escena
+from tubos.errores import ErrorTubos
+from tubos.rutas import ES_WINDOWS, buscar_programa, raiz
+from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
+from tubos.trabajos.procesos import ejecutar_proceso
+
+DESTINO = Path("build/exportacion")
+ANTICIPACION = 2.0
+_ANCHOS = {720: 1280, 1080: 1920}
+_NAVEGADORES = ("google-chrome", "chromium", "chrome", "msedge")
+
+
+@dataclass
+class Resultado:
+    informe: dict
+    video: Path | None
+    restos: list[Path]
+    """Lo que queda en la carpeta de medios, aparte del vídeo."""
+    maximo_recibido: int
+    """Bytes que han llegado a ocupar los archivos durante la exportación."""
+
+
+@dataclass
+class _Vigilante:
+    """Espera el informe de la página y mira cuánto va llegando."""
+
+    medios: Path
+    informe: Path
+    maximo: int = 0
+    datos: dict | None = None
+
+    def esperar(self, limite: float) -> None:
+        fin = time.monotonic() + limite
+        while time.monotonic() < fin:
+            for archivo in self.medios.glob("*"):
+                try:
+                    self.maximo = max(self.maximo, archivo.stat().st_size)
+                except FileNotFoundError:
+                    continue
+            try:
+                self.datos = json.loads(self.informe.read_text(encoding="utf-8"))
+                return
+            except (json.JSONDecodeError, FileNotFoundError):
+                time.sleep(0.02)
+
+
+def compilar_pagina() -> Path:
+    """Compila la página de comprobación con el código actual."""
+    npm = shutil.which("npm")
+    if not npm:
+        raise ErrorTubos("falta_npm", "No se encuentra npm.", "Instala Node.js 22 o posterior.")
+    orden = [npm, "--prefix", str(raiz() / "frontend"), "run", "build:comprobacion"]
+    subprocess.run(orden, check=True, stdout=subprocess.DEVNULL)
+    return raiz() / "build" / "comprobacion"
+
+
+def _buscar_navegador() -> str:
+    candidatos = [shutil.which(nombre) for nombre in _NAVEGADORES]
+    if ES_WINDOWS:
+        # Edge viene con Windows y usa el mismo motor que WebView2.
+        for variable in ("ProgramFiles(x86)", "ProgramFiles"):
+            edge = Path(os.environ.get(variable, "")) / "Microsoft/Edge/Application/msedge.exe"
+            candidatos.append(str(edge) if edge.is_file() else None)
+    encontrado = next(filter(None, candidatos), None)
+    if not encontrado:
+        raise ErrorTubos(
+            "falta_navegador", "No se encuentra Chrome, Chromium ni Edge.", "Instala uno de ellos."
+        )
+    return encontrado
+
+
+def abrir_navegador(direccion: str, esperar: Callable[[], None]) -> None:
+    """Abre la página en un navegador sin ventana mientras dura la espera."""
+    cerrar = threading.Event()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
+        orden = [_buscar_navegador(), "--headless", "--no-first-run", f"--user-data-dir={perfil}"]
+        # Chromium se niega a usar su aislamiento con el usuario root.
+        if not ES_WINDOWS and os.geteuid() == 0:
+            orden.append("--no-sandbox")
+        hilo = threading.Thread(target=ejecutar_proceso, args=([*orden, direccion], cerrar))
+        hilo.start()
+        try:
+            esperar()
+        finally:
+            cerrar.set()
+            hilo.join()
+
+
+def abrir_ventana(direccion: str, esperar: Callable[[], None]) -> None:
+    """Abre la página en la misma ventana que usa la aplicación: WebView2 en Windows."""
+    ventana = webview.create_window("Comprobación de la exportación", direccion)
+
+    def cerrar_al_terminar() -> None:
+        try:
+            esperar()
+        finally:
+            ventana.destroy()
+
+    webview.start(cerrar_al_terminar, gui="edgechromium" if ES_WINDOWS else None)
+
+
+def exportar(
+    pagina: Path,
+    escena: Escena,
+    alto: int,
+    fps: int,
+    carpeta: Path,
+    *,
+    abrir: Callable[[str, Callable[[], None]], None] = abrir_navegador,
+    cancelar_en: int | None = None,
+    limite: float = 120,
+) -> Resultado:
+    """Exporta la escena en `carpeta` y espera a que termine."""
+    archivos = RegistroArchivos()
+    servidor = ServidorLocal(archivos)
+    medios = Medios(carpeta / "medios", archivos, servidor)
+    informes = Medios(carpeta / "informes", archivos, servidor)
+    recepcion = medios.abrir_recepcion()
+    prueba = {
+        "escena": escena.model_dump(mode="json"),
+        "anticipacion": ANTICIPACION,
+        "formato": {"ancho": _ANCHOS[alto], "alto": alto, "fps": fps},
+        "recepcion": recepcion.model_dump(mode="json"),
+        "informe": informes.abrir_recepcion().direccion,
+        "cancelar_en": cancelar_en,
+    }
+    datos = carpeta / "datos"
+    datos.mkdir()
+    (datos / "prueba.json").write_text(json.dumps(prueba), encoding="utf-8")
+    archivos.registrar_carpeta("app", pagina)
+    archivos.registrar_carpeta("app", datos)
+
+    informe = next((carpeta / "informes").iterdir())
+    vigilante = _Vigilante(carpeta / "medios", informe)
+    servidor.iniciar()
+    try:
+        direccion = servidor.url("app/comprobacion/index.html")
+        abrir(direccion, lambda: vigilante.esperar(limite))
+        if vigilante.datos is None:
+            raise TimeoutError("La página no ha enviado su informe a tiempo.")
+        video = None
+        if vigilante.datos["fin"] == "terminado":
+            tamano = vigilante.datos["video"]["tamano"]
+            video = medios.completar_recepcion(recepcion.id, tamano)
+        restos = [ruta for ruta in (carpeta / "medios").iterdir() if ruta != video]
+        return Resultado(vigilante.datos, video, restos, vigilante.maximo)
+    finally:
+        servidor.detener()
+
+
+def analizar_video(video: Path) -> dict:
+    """Lo que FFprobe encuentra al decodificar el vídeo entero."""
+    ffmpeg = buscar_programa("ffmpeg")
+    ffprobe = ffmpeg.with_name("ffprobe.exe" if ES_WINDOWS else "ffprobe")
+    orden = [ffprobe, "-v", "error", "-count_frames", "-show_streams", "-show_frames"]
+    salida = subprocess.run(
+        [*orden, "-of", "json", video], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
+    datos = json.loads(salida.stdout)
+    [pista] = datos["streams"]
+    base = Fraction(pista["time_base"])
+    return {
+        "codec": pista["codec_name"],
+        "perfil": pista["profile"],
+        "ancho": pista["width"],
+        "alto": pista["height"],
+        "color": [pista.get(k) for k in ("pix_fmt", "color_range", "color_space")],
+        "fps": Fraction(pista["avg_frame_rate"]),
+        "duracion": Fraction(pista["duration_ts"]) * base,
+        "fotogramas": int(pista["nb_read_frames"]),
+        "tiempos": [f["pts"] * base for f in datos["frames"]],
+        "errores": salida.stderr,
+    }
+
+
+def main() -> int:
+    opciones = argparse.ArgumentParser(description="Exporta la demostración, sin audio.")
+    opciones.add_argument("--alto", type=int, choices=_ANCHOS, default=1080)
+    opciones.add_argument("--fps", type=int, choices=(30, 60), default=60)
+    opciones.add_argument(
+        "--navegador", action="store_true", help="usa Chrome o Edge en lugar de la ventana"
+    )
+    elegido = opciones.parse_args()
+
+    abrir = abrir_navegador if elegido.navegador else abrir_ventana
+    escena = crear_escena()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporal:
+        resultado = exportar(
+            compilar_pagina(),
+            escena,
+            elegido.alto,
+            elegido.fps,
+            Path(temporal),
+            abrir=abrir,
+            limite=600,
+        )
+        print(json.dumps(resultado.informe, ensure_ascii=False, indent=2))
+        if not resultado.video:
+            return 1
+        DESTINO.mkdir(parents=True, exist_ok=True)
+        destino = DESTINO / f"demostracion-{elegido.alto}p{elegido.fps}.mp4"
+        shutil.move(resultado.video, destino)
+
+    analisis = analizar_video(destino)
+    tiempos = analisis.pop("tiempos")
+    esperados = int((escena.duracion + ANTICIPACION) * elegido.fps + 1e-6) + 1
+    exacto = tiempos == [Fraction(n, elegido.fps) for n in range(esperados)]
+    for nombre, valor in analisis.items():
+        print(f"{nombre}: {valor}")
+    print(f"Fotogramas esperados: {esperados}. {'Correcto' if exacto else 'NO COINCIDEN'}.")
+    print(f"Vídeo en {destino.resolve()}")
+    return 0 if exacto else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
