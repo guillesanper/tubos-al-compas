@@ -20,8 +20,8 @@ se entrega al autor el texto de relevo.
 | 2D | Reproductor | Hecha y aprobada |
 | 3A | Exportación con WebCodecs | Hecha y aprobada |
 | 3B | Audio, unión y archivo final | Hecha y aprobada |
-| 3C | Plan B con FFmpeg | Hecha, pendiente de que el autor la apruebe |
-| 3D | Verificador y medidas de 5 minutos | Pendiente |
+| 3C | Plan B con FFmpeg | Hecha y aprobada |
+| 3D | Verificador y medidas de 5 minutos | Hecha, pendiente de que el autor la apruebe |
 | 4A | Importar y decodificar | Pendiente |
 | 4B | Transporte y caché | Pendiente |
 | 4C | Pantalla de transporte | Pendiente |
@@ -296,9 +296,8 @@ Para las fases siguientes:
 - Memoria del plan B a 1080p60, solo como orientación: unos 85 MB Python, 280 MB FFmpeg y
   490 MB el proceso de la página, este último medido con Playwright. Para el pico hay que
   sumar los procesos hijos.
-- En Actions, en Windows, el plan B tarda unos 29 ms por fotograma a 720p, más que en Linux a
-  1080p (20 ms). No se ha buscado la causa: puede ser el equipo, sin tarjeta gráfica, o el
-  envío. Hay que medirlo en un Windows real antes de dar por buenos los tiempos.
+- En Actions, en Windows, el plan B tardaba unos 29 ms por fotograma a 720p, más que en Linux a
+  1080p (20 ms). Era el envío, no el equipo. Se corrigió en la 3D.
 - `exportar` tiene un límite de 120 s por omisión. Un vídeo de 5 minutos a 1080p60 son unos
   18 000 fotogramas: con FFmpeg, a este ritmo, más de 6 minutos.
 
@@ -310,6 +309,66 @@ Trabajo en: `herramientas/verificar_sincronia.py`.
 
 **Terminada si:** un vídeo de 5 minutos a 1080p60 cumple los 16,7 ms sin deriva
 por ambas vías. Informar del tiempo de exportación y del pico de memoria.
+
+**Medida:** se cumple por las dos vías, en Linux y en WebView2 en Actions. El vídeo dura 303 s
+y tiene 18 181 fotogramas, con los tiempos exactos. Se miden 264 golpes a lo largo de 300 s y
+los desfases salen iguales en los cuatro casos: inicial 0,0 ms, final 12,6 ms, máximo 16,3 ms
+y deriva de -0,1 ms, que no se distingue del redondeo (margen de 3,0 ms).
+
+| 1080p60, 5 minutos | Crear el vídeo | Por fotograma | Unir el audio | Pico de memoria |
+|---|---|---|---|---|
+| Linux, WebCodecs | 124 s | 6,8 ms | 11 s | 567 MB |
+| Linux, FFmpeg | 412 s | 22,7 ms | 10 s | 867 MB |
+| Windows en Actions, WebCodecs | 111 s | 6,1 ms | 4 s | 477 MB |
+| Windows en Actions, FFmpeg | 273 s | 15,0 ms | 3 s | 594 MB |
+
+El pico suma todos los procesos y es el de crear el vídeo; unir el audio no pasa de 120 MB.
+En Linux es PSS y en Windows, USS, que no cuenta lo compartido: no se comparan entre sí. Ningún
+equipo tenía tarjeta gráfica y los de Actions varían de una vez a otra: el plan B en Windows ha
+dado entre 15 y 24 ms por fotograma. Falta medirlo en un Windows 11 real.
+
+La medida encontró dos fallos, ya corregidos:
+
+- **Golpes un fotograma tarde.** Si un golpe caía justo en un fotograma, a veces se veía en el
+  siguiente, porque `n / fps - anticipacion` daba una pizca menos que su instante. Pasaba en
+  14 de los 62 golpes de la demostración. `instanteDelFotograma` lleva ahora una tolerancia.
+- **WebView2 copiaba a la aplicación cada fotograma del plan B.** Con 20 s de canción a
+  1080p60, `python.exe` llegaba a 4,3 GB y cada fotograma tardaba 61 ms; ahora son 80 MB y 24 ms.
+  Lo causaba un aviso de pywebview que aquí no se usa. Lo quita `backend/tubos/webview2.py`, que
+  cambia una función interna de pywebview: **hay que revisarlo al actualizarlo**. Si deja de
+  funcionar, falla en Actions la medida corta con FFmpeg, que tiene un límite de 2000 MB.
+
+Cómo se mide:
+
+- El verificador decodifica la imagen y el sonido y busca los golpes en cada uno, sin la
+  escena. En la imagen, el cambio brusco de color de un tubo. En el sonido, la forma del
+  impacto, que localiza con un error de 0,01 ms aunque el audio esté en AAC.
+- **Redondeo:** un golpe se ve en el primer fotograma que no es anterior a él. Un vídeo
+  perfecto tiene desfases de 0 a 16,7 ms, según dónde caiga cada golpe, y nunca antes del
+  sonido. No se descuenta nada: el máximo se compara tal cual con un fotograma.
+- La deriva es la pendiente de los desfases por la duración. Es apreciable si pasa de tres veces
+  su error típico, que sale del redondeo, y de 1 ms.
+- Solo se miden los golpes a medio segundo o más de los demás. Un destello sin su sonido
+  también es un fallo. Las pruebas lo comprueban con un retraso de 100 ms, antes y después, y
+  con una deriva del 0,5 %.
+- La medida larga no va en cada envío: son hasta 10 minutos por vía. Es el flujo «Medida de 5
+  minutos», que se inicia a mano en Actions. En cada envío se hace una de 20 s en WebView2.
+
+Para las fases siguientes:
+
+- **El verificador solo sirve con el sonido sintetizado de la aplicación.** Con una canción
+  importada no encuentra los golpes.
+- `crear_cancion(segundos)`, en `herramientas/escena_larga.py`, da una escena y su WAV de la
+  duración que se pida. Sirve para probar la importación de archivos largos sin subir canciones:
+  FFmpeg lo convierte a MP3, FLAC u OGG en la propia prueba.
+- El audio importado sustituye al de la demostración como `Cancion.audio`, y la unión lo lee
+  con FFmpeg: lo pasa a 48 kHz y estéreo. El instante 0 del WAV canónico tiene que ser el
+  instante 0 de la escena. MP3 y OGG pueden traer un relleno al principio: hay que comprobar que
+  la decodificación no añade ni quita muestras con la 6.1 y con la 9.1.
+- `ejecutar_ffmpeg` y `orden_ffmpeg`, en `exportacion/ffmpeg.py`, ya dan el progreso, la
+  cancelación y el motivo de un fallo. Sirven también para decodificar.
+- El archivo elegido se abre desde Python con su ruta. No hay que enviarlo desde la interfaz.
+- `MedidorMemoria`, en `herramientas/memoria.py`, mide el pico de cualquier operación.
 
 ## Bloque 4. Transporte
 

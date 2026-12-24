@@ -291,7 +291,7 @@ def main() -> int:
         return 1
     try:
         medida = verificar(video)
-    except NoSePuedeMedir as fallo:
+    except (NoSePuedeMedir, RuntimeError) as fallo:
         print(fallo, file=sys.stderr)
         return 1
     print(describir(medida))
