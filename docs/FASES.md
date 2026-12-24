@@ -14,8 +14,8 @@ se entrega al autor el texto de relevo.
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Esqueleto | Hecha y aprobada |
-| 2A | Tiempo, tubos y escena | Hecha, pendiente de que el autor la apruebe |
-| 2B | Motor de dibujo | Pendiente |
+| 2A | Tiempo, tubos y escena | Hecha y aprobada |
+| 2B | Motor de dibujo | Hecha, pendiente de que el autor la apruebe |
 | 2C | Demostración sintetizada | Pendiente |
 | 2D | Reproductor | Pendiente |
 | 3A | Exportación con WebCodecs | Pendiente |
@@ -60,13 +60,36 @@ Para las fases siguientes:
 
 Leer: plan, sección 5. Trabajo en: `frontend/src/motor-animacion`.
 
-- `dibujar(contexto, escena, t)` como función pura, sin React.
+- `dibujar(contexto, escena, t, ajustes)` como función pura, sin React.
 - Tubos, bloques que caen, destello, líneas de pulso y compás, progreso y título.
 - Distinguir Fa y Sol también sin color.
 
 **Terminada si:** hay pruebas de las fórmulas, el mismo `t` da la misma imagen
 sin importar el orden, y la mediana a 1080p es menor de 8 ms o se informa de la
 medida.
+
+**Medida:** a 1080p y sin GPU (Chromium 159 en Linux, dibujo por software), la
+mediana es de unos 2 ms por fotograma y el percentil 95 de unos 3 ms, con el
+dibujo terminado. Falta medir en Windows con WebView2.
+
+Para las fases siguientes:
+
+- La anticipación llega en el cuarto argumento: `dibujar(contexto, escena, t,
+  { anticipacion })`. Es obligatorio, para que la vista previa y el vídeo no usen
+  valores distintos sin querer. El valor de partida está en `AJUSTES_INICIALES`:
+  2 segundos.
+- El tamaño sale de `contexto.canvas` y se dibuja en todo el lienzo. `dibujar`
+  llama a `reset()`: no sirve de nada aplicar antes una escala o un recorte. En
+  pantallas de alta densidad se aumenta el tamaño del lienzo.
+- La letra Lexend tiene que estar cargada antes del primer fotograma, en los
+  pesos de `PESOS_LEXEND`. En la página, con `document.fonts.load`; en un worker,
+  con `FontFace` y `self.fonts.add`. Si falta, se dibuja con otra letra.
+- `t` puede ser negativo. Un golpe en el segundo 0 solo se ve caer si la
+  reproducción empieza en `t = -anticipacion`. Lo deciden las fases 2D y 3A.
+- El mismo `t` da la misma imagen, píxel a píxel, en el mismo lienzo. Entre un
+  worker y la página hay diferencias mínimas, de hasta 7 niveles de 255.
+- Para medir: `npm --prefix frontend run dev` y abrir `/medida/`. La escena de
+  esa página se crea con `herramientas/escena_de_medida.py`.
 
 ### 2C. Demostración sintetizada
 

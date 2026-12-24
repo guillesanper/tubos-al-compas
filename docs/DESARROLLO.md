@@ -13,6 +13,7 @@
 | Pruebas de TypeScript | `npm --prefix frontend test` |
 | Estilo de Python | `uv run ruff check` y `uv run ruff format` |
 | Regenerar los tipos | `uv run python -m tubos.contratos.generar` |
+| Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
 rápida, pero no equivale a probar en WebView2.
@@ -29,6 +30,8 @@ rápida, pero no equivale a probar en WebView2.
 - `backend/tubos/musica`: mapa de tempo, compases y construcción de la escena.
 - `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.
 - `frontend/src/puente`: llamadas al backend y tipos generados.
+- `frontend/src/motor-animacion`: dibujo de la escena en un instante, sin React ni DOM.
+- `frontend/medida`: página para medir el motor. No forma parte de la aplicación.
 - `frontend/src/estado` y `frontend/src/ui`: estado y pantallas.
 - `herramientas/externas.json`: versión, dirección y SHA-256 de FFmpeg y Rubber Band.
 
