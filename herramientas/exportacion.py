@@ -143,9 +143,9 @@ def abrir_navegador(direccion: str, esperar: Callable[[], None]) -> None:
             hilo.join()
 
 
-def abrir_ventana(direccion: str, esperar: Callable[[], None]) -> None:
+def abrir_ventana(direccion: str, esperar: Callable[[], None], puente: Puente) -> None:
     """Abre la página en la misma ventana que usa la aplicación: WebView2 en Windows."""
-    ventana = webview.create_window("Comprobación de la exportación", direccion)
+    ventana = webview.create_window("Comprobación de la exportación", direccion, js_api=puente)
 
     def cerrar_al_terminar() -> None:
         try:
@@ -163,13 +163,14 @@ def exportar(
     fps: int,
     carpeta: Path,
     *,
-    abrir: Callable[[str, Callable[[], None]], None] = abrir_navegador,
+    en_ventana: bool = False,
     cancelar_en: int | None = None,
     sin_webcodecs: bool = False,
     limite: float = 120,
 ) -> Resultado:
     """Exporta la escena en `carpeta` y espera a que termine.
 
+    Se abre en un navegador o, con `en_ventana`, en la ventana de escritorio y con su puente.
     Con `sin_webcodecs`, la página no tiene `VideoEncoder` y la aplicación pasa sola a FFmpeg.
     """
     archivos = RegistroArchivos()
@@ -178,12 +179,14 @@ def exportar(
     informes = Medios(carpeta / "informes", archivos, servidor)
     carpetas = [carpeta / "medios", carpeta / "trabajos"]
     trabajos = GestorTrabajos(carpeta / "trabajos")
-    _atender_puente(servidor, Puente(trabajos, medios, Destinos(lambda carpeta, nombre: None)))
+    puente = Puente(trabajos, medios, Destinos(lambda carpeta, nombre: None))
+    _atender_puente(servidor, puente)
     prueba = {
         "escena": escena.model_dump(mode="json"),
         "anticipacion": ANTICIPACION,
         "formato": {"ancho": _ANCHOS[alto], "alto": alto, "fps": fps},
         "informe": informes.abrir_recepcion().direccion,
+        "puente_por_http": not en_ventana,
         "sin_webcodecs": sin_webcodecs,
         "cancelar_en": cancelar_en,
     }
@@ -198,7 +201,10 @@ def exportar(
     servidor.iniciar()
     try:
         direccion = servidor.url("app/comprobacion/index.html")
-        abrir(direccion, lambda: vigilante.esperar(limite))
+        if en_ventana:
+            abrir_ventana(direccion, lambda: vigilante.esperar(limite), puente)
+        else:
+            abrir_navegador(direccion, lambda: vigilante.esperar(limite))
         if vigilante.datos is None:
             raise TimeoutError("La página no ha enviado su informe a tiempo.")
         video = None
@@ -314,7 +320,6 @@ def main() -> int:
     )
     elegido = opciones.parse_args()
 
-    abrir = abrir_navegador if elegido.navegador else abrir_ventana
     escena = crear_escena()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporal:
         resultado = exportar(
@@ -323,7 +328,7 @@ def main() -> int:
             elegido.alto,
             elegido.fps,
             Path(temporal),
-            abrir=abrir,
+            en_ventana=not elegido.navegador,
             sin_webcodecs=elegido.ffmpeg,
             limite=600,
         )

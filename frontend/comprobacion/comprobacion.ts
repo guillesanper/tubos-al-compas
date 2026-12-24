@@ -17,6 +17,8 @@ interface Prueba {
   formato: Formato;
   /** Donde se envía el informe. */
   informe: string;
+  /** En la ventana de escritorio es falso: allí pywebview publica el puente. */
+  puente_por_http: boolean;
   /** Quita WebCodecs de la página, como en un navegador que no lo tiene. */
   sin_webcodecs: boolean;
   /** Fotograma en el que se cancela, o `null` para llegar al final. */
@@ -31,7 +33,7 @@ const METODOS = [
   "cancelar_trabajo",
 ] as const satisfies ReadonlyArray<keyof ApiPuente>;
 
-/** Fuera de la aplicación no hay puente: la herramienta atiende las llamadas por HTTP. */
+/** En un navegador no hay puente: la herramienta atiende las llamadas por HTTP. */
 const llamarPorHttp =
   (metodo: string) =>
   async (...argumentos: unknown[]) =>
@@ -42,8 +44,9 @@ const llamarPorHttp =
 const estado = document.querySelector("#estado")!;
 
 async function ejecutar(prueba: Prueba): Promise<object> {
-  const { escena, anticipacion, formato, sin_webcodecs, cancelar_en } = prueba;
-  window.pywebview = { api: Object.fromEntries(METODOS.map((m) => [m, llamarPorHttp(m)])) };
+  const { escena, anticipacion, formato, puente_por_http, sin_webcodecs, cancelar_en } = prueba;
+  if (puente_por_http)
+    window.pywebview = { api: Object.fromEntries(METODOS.map((m) => [m, llamarPorHttp(m)])) };
   if (sin_webcodecs) Object.assign(window, { VideoEncoder: undefined });
 
   const vias: Via[] = [];
