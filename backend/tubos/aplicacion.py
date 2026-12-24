@@ -10,6 +10,7 @@ from tubos.exportacion.destinos import Destinos
 from tubos.rutas import ES_WINDOWS, carpeta_frontend, crear_temporales_de_sesion
 from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
 from tubos.trabajos import GestorTrabajos
+from tubos.webview2 import evitar_copia_de_peticiones
 
 _ESPERA_DE_ARRANQUE = 30
 
@@ -54,6 +55,7 @@ def abrir(solo_comprobar: bool = False) -> bool:
             height=800,
             min_size=(960, 640),
         )
+        evitar_copia_de_peticiones(ventana)
 
         def cerrar_al_cargar() -> None:
             puente._interfaz_lista.wait(_ESPERA_DE_ARRANQUE)

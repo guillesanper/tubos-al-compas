@@ -62,3 +62,6 @@ jobs:
       - name: Exportarla también con FFmpeg, sin WebCodecs
         timeout-minutes: 5
         run: uv run python herramientas/exportacion.py --alto 720 --fps 30 --ffmpeg
+      - name: Medir sincronía y memoria con FFmpeg en WebView2
+        timeout-minutes: 5
+        run: uv run python herramientas/medida_larga.py --segundos 20 --ffmpeg --desglose

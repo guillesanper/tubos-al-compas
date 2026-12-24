@@ -38,6 +38,7 @@ from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
 from tubos.servidor.servidor import _Peticion
 from tubos.trabajos import GestorTrabajos
 from tubos.trabajos.procesos import ejecutar_proceso
+from tubos.webview2 import evitar_copia_de_peticiones
 
 DESTINO = Path("build/exportacion")
 ANTICIPACION = 2.0
@@ -146,6 +147,7 @@ def abrir_navegador(direccion: str, esperar: Callable[[], None]) -> None:
 def abrir_ventana(direccion: str, esperar: Callable[[], None], puente: Puente) -> None:
     """Abre la página en la misma ventana que usa la aplicación: WebView2 en Windows."""
     ventana = webview.create_window("Comprobación de la exportación", direccion, js_api=puente)
+    evitar_copia_de_peticiones(ventana)
 
     def cerrar_al_terminar() -> None:
         try:

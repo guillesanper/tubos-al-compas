@@ -38,6 +38,9 @@ def main() -> int:
     opciones.add_argument(
         "--desglose", action="store_true", help="con --ffmpeg, dice en qué se va el tiempo"
     )
+    opciones.add_argument(
+        "--memoria-maxima", type=int, default=2000, help="MB a partir de los que se da por fallida"
+    )
     elegido = opciones.parse_args()
     if elegido.desglose and not elegido.ffmpeg:
         opciones.error("--desglose solo sirve con --ffmpeg")
@@ -71,6 +74,9 @@ def main() -> int:
         print(f"Vía: {via}. Navegador: {resultado.informe['navegador']}")
         print(f"Crear el vídeo: {segundos:.1f} s, {segundos / esperados * 1000:.1f} ms/fotograma")
         print(f"Pico de memoria al crearlo: {memoria}")
+        demasiada = memoria.pico > elegido.memoria_maxima * 1e6
+        if demasiada:
+            print(f"NO CUMPLE: usa más de {elegido.memoria_maxima} MB")
         if desglose:
             print(f"Milisegundos por fotograma: {desglose}")
 
@@ -96,7 +102,7 @@ def main() -> int:
     medida = verificar(destino)
     print(describir(medida))
     print(f"Vídeo en {destino} ({destino.stat().st_size / 1e6:.0f} MB)")
-    return 0 if exacto and not medida.fallos else 1
+    return 0 if exacto and not medida.fallos and not demasiada else 1
 
 
 if __name__ == "__main__":
