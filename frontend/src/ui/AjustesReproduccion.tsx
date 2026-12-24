@@ -1,0 +1,44 @@
+import { usarReproduccion } from "../estado/reproduccion";
+
+const enSegundos = new Intl.NumberFormat("es", { minimumFractionDigits: 2 });
+
+export function AjustesReproduccion() {
+  const { anticipacion, latencia } = usarReproduccion((estado) => estado.ajustes);
+  const ajustar = usarReproduccion((estado) => estado.ajustar);
+
+  return (
+    <section className="panel">
+      <h2>Ajustes</h2>
+      <label className="ajuste">
+        <span>Anticipación</span>
+        <output>{enSegundos.format(anticipacion)} s</output>
+        <input
+          type="range"
+          min={1}
+          max={5}
+          step={0.25}
+          value={anticipacion}
+          aria-describedby="ayuda-anticipacion"
+          onChange={(evento) => ajustar({ anticipacion: evento.target.valueAsNumber })}
+        />
+        <small id="ayuda-anticipacion">Lo que tarda en caer cada bloque.</small>
+      </label>
+      <label className="ajuste">
+        <span>Latencia</span>
+        <output>{Math.round(latencia * 1000)} ms</output>
+        <input
+          type="range"
+          min={-200}
+          max={500}
+          step={10}
+          value={Math.round(latencia * 1000)}
+          aria-describedby="ayuda-latencia"
+          onChange={(evento) => ajustar({ latencia: evento.target.valueAsNumber / 1000 })}
+        />
+        <small id="ayuda-latencia">
+          Súbela si los bloques llegan antes que el sonido. Bájala si llegan después.
+        </small>
+      </label>
+    </section>
+  );
+}

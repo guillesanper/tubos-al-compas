@@ -16,8 +16,8 @@ se entrega al autor el texto de relevo.
 | 1 | Esqueleto | Hecha y aprobada |
 | 2A | Tiempo, tubos y escena | Hecha y aprobada |
 | 2B | Motor de dibujo | Hecha y aprobada |
-| 2C | Demostración sintetizada | Hecha, pendiente de que el autor la apruebe |
-| 2D | Reproductor | Pendiente |
+| 2C | Demostración sintetizada | Hecha y aprobada |
+| 2D | Reproductor | Hecha, pendiente de que el autor la apruebe |
 | 3A | Exportación con WebCodecs | Pendiente |
 | 3B | Audio, unión y archivo final | Pendiente |
 | 3C | Plan B con FFmpeg | Pendiente |
@@ -135,6 +135,30 @@ Leer: plan, sección 5. Trabajo en: `frontend/src/audio`, `estado` y `ui`.
 
 **Terminada si:** buscar un instante da la misma imagen que llegar reproduciendo
 y el autor confirma la sensación de sincronía en Windows.
+
+**Medida:** en Chromium en Linux, sin tarjeta de sonido, seis fotogramas tomados
+en marcha son idénticos, píxel a píxel, a los que salen al buscar su instante. La
+imagen no retrocede y se aparta del reloj del equipo entre 1 y 4 ms, según la
+prueba. Falta valorar la sincronía en Windows, con sonido real.
+
+Para las fases siguientes:
+
+- Lo que se ve está en `usarReproduccion`, en `frontend/src/estado/reproduccion.ts`.
+  Para exportar hacen falta `escena`, que ya lleva los nombres y colores elegidos,
+  y `ajustes.anticipacion`. `cancion.escena` es la original, sin esos cambios.
+- `ajustes.latencia` corrige los altavoces de este equipo. No se aplica al vídeo.
+- La vista previa va de `t = -anticipacion` a `t = escena.duracion`. La exportación
+  usa `t = n / fps`, que empieza en 0: el primer golpe no se vería caer. Si el vídeo
+  lleva esa entrada, `t = n / fps - anticipacion` y el audio se retrasa lo mismo en
+  la 3B. La 3A tiene que decidirlo con el autor.
+- La letra se carga en la página con `usarLetra`, en `Reproductor.tsx`. Un worker
+  no la hereda: tiene que cargarla él.
+- El `AudioContext` da por oído lo que marca `getOutputTimestamp`, que ya cuenta la
+  latencia que declara el sistema. La latencia de los ajustes se suma a esa.
+- Los ajustes, nombres y colores se pierden al cerrar. El puerto cambia en cada
+  sesión, así que `localStorage` no sirve: habría que guardarlos desde el backend.
+- Los archivos `*.prueba.ts` son ayudas de las pruebas: un lienzo que apunta lo que
+  se dibuja, un `AudioContext` con el reloj a mano y un backend simulado.
 
 ## Bloque 3. Exportación
 

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { usarAplicacion } from "../estado/aplicacion";
 import { AvisoError } from "./AvisoError";
 import { PanelProgramas } from "./PanelProgramas";
+import { PanelReproductor } from "./PanelReproductor";
 
 export function Aplicacion() {
   const aplicacion = usarAplicacion((estado) => estado.aplicacion);
@@ -21,6 +22,7 @@ export function Aplicacion() {
         </p>
       </header>
       {error && <AvisoError error={error} />}
+      {aplicacion && <PanelReproductor />}
       {aplicacion && <PanelProgramas />}
     </main>
   );

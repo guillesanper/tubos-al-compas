@@ -1,27 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import type { ApiPuente, Respuesta, Trabajo } from "../puente/contratos";
+import { bien, publicar, trabajo } from "../puente/puente.prueba";
 import { usarAplicacion } from "./aplicacion";
-
-const bien = <T>(datos: T): Promise<Respuesta<T>> =>
-  Promise.resolve({ ok: true, datos, error: null });
-
-const trabajo = (cambios: Partial<Trabajo>): Trabajo => ({
-  job_id: "1",
-  tipo: "comprobacion",
-  estado: "en_curso",
-  progreso: 0,
-  mensaje: "",
-  resultado: null,
-  error: null,
-  ...cambios,
-});
-
-function publicar(api: Partial<ApiPuente>) {
-  const ventana = Object.assign(new EventTarget(), {
-    pywebview: { api: { estado_aplicacion: () => bien({ version: "1", sistema: "x" }), ...api } },
-  });
-  vi.stubGlobal("window", ventana);
-}
 
 beforeEach(() => usarAplicacion.setState(usarAplicacion.getInitialState(), true));
 

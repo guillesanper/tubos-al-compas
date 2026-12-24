@@ -34,6 +34,7 @@ rápida, pero no equivale a probar en WebView2.
 - `frontend/src/puente`: llamadas al backend y tipos generados.
 - `frontend/src/motor-animacion`: dibujo de la escena en un instante, sin React ni DOM.
 - `frontend/medida`: página para medir el motor. No forma parte de la aplicación.
+- `frontend/src/audio`: descarga y reproducción del audio, y el reloj de la vista previa.
 - `frontend/src/estado` y `frontend/src/ui`: estado y pantallas.
 - `herramientas/externas.json`: versión, dirección y SHA-256 de FFmpeg y Rubber Band.
 
