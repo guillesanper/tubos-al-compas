@@ -278,8 +278,9 @@ Para las fases siguientes:
   Un fallo del envío, como un disco lleno, no cambia de vía: se repetiría. `alElegirVia`
   avisa de la vía, y dos veces si ha cambiado. La pantalla lo dice durante la exportación.
 - Las dos vías dibujan con `dibujarFotogramas`, en `fotogramas.ts`. El plan B convierte cada
-  fotograma a YUV 4:2:0 en el worker (`yuv.ts`): ocupa 3 MB en vez de 8 a 1080p, y lo que
-  más tarda es enviarlo.
+  fotograma a YUV 4:2:0 en el worker (`yuv.ts`): ocupa 3 MB en vez de 8 a 1080p. En
+  Linux, de los 20 ms de cada fotograma, unos 14 son dibujarlo, leerlo y convertirlo, y el
+  resto, esperar al envío y a FFmpeg.
 - `codificar_video`, en `api/puente.py`, inicia el trabajo y devuelve la dirección en la que
   espera los fotogramas, enteros y en orden. El servidor los pasa a la entrada de FFmpeg sin
   guardarlos (`servidor/entradas.py`) y no responde hasta que los ha leído: eso frena al
