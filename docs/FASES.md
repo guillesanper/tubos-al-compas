@@ -18,8 +18,8 @@ se entrega al autor el texto de relevo.
 | 2B | Motor de dibujo | Hecha y aprobada |
 | 2C | Demostración sintetizada | Hecha y aprobada |
 | 2D | Reproductor | Hecha y aprobada |
-| 3A | Exportación con WebCodecs | Hecha, pendiente de que el autor la apruebe |
-| 3B | Audio, unión y archivo final | Pendiente |
+| 3A | Exportación con WebCodecs | Hecha y aprobada |
+| 3B | Audio, unión y archivo final | Hecha, pendiente de que el autor la apruebe |
 | 3C | Plan B con FFmpeg | Pendiente |
 | 3D | Verificador y medidas de 5 minutos | Pendiente |
 | 4A | Importar y decodificar | Pendiente |
@@ -186,7 +186,7 @@ Para las fases siguientes:
 
 - La función es `exportarVideo`, en `frontend/src/exportador/exportar.ts`. Recibe
   `escena`, `anticipacion`, `formato`, `senal` (un `AbortSignal`) y `alAvanzar`, y
-  devuelve `{ id, fotogramas, tamano }`. Todavía no la llama ninguna pantalla.
+  devuelve `{ id, fotogramas, tamano }`.
 - Si falla lanza `ErrorPuente`, que `comoErrorApi` ya sabe leer. Si se cancela lanza
   `senal.reason`: no hay que mostrarlo como un error. En los dos casos ya ha borrado
   lo recibido.
@@ -220,6 +220,40 @@ Trabajo en: `backend/tubos/exportacion`, `frontend/src/ui`.
 
 **Terminada si:** se exporta la demostración completa con audio, y un fallo o
 una cancelación no dejan un MP4 a medias.
+
+**Medida:** la demostración a 1080p60 conserva sus 2425 fotogramas y sus tiempos exactos,
+lleva las dos pistas y el primer golpe suena en 2,000 s, igual que la anticipación. Unir
+el audio tarda unos 2 s en Linux. Actions exporta también la demostración completa en
+Windows, con WebView2, a 720p30. Cancelar en cualquiera de las dos partes, cerrar durante
+la unión o que falle FFmpeg no deja restos ni toca el archivo anterior. Falta probar en un
+Windows real el diálogo para guardar, que ninguna prueba automática abre.
+
+Para las fases siguientes:
+
+- El orden está en `exportar`, en `frontend/src/estado/exportacion.ts`: `elegir_destino`,
+  `exportarVideo` y `unir_video`. El plan B sustituye solo al segundo paso. Si entrega
+  también `{ id, fotogramas, tamano }`, no hay que tocar ni la unión ni el resto.
+- `unir_video` (en `api/puente.py`) espera el identificador de una recepción con un MP4 de
+  H.264. Lo primero que hace el trabajo es moverlo a su carpeta. Si el plan B crea el MP4
+  en el backend, tendrá que dejarlo en una recepción o ampliar esa función.
+- La unión copia la primera pista de vídeo sin mirarla: los fotogramas, los tiempos y los
+  colores tienen que venir ya bien. El audio pasa a AAC estéreo de 192 kb/s y 48 kHz, y el
+  retraso es silencio grabado, contado en muestras.
+- **No codificar el audio en un solo canal a 192 kb/s:** FFmpeg 9.1, el de Windows, se
+  bloquea para siempre con un silencio. La 6.1 de Linux no, así que solo se ve en Actions.
+- Hoy, si `admiteH264` dice que no, `PanelExportacion.tsx` muestra `SIN_H264` y desactiva
+  el botón. Con el plan B esos formatos deben poder exportarse. `admitidos`, en el estado,
+  dice cuáles van por WebCodecs. Falta decidir qué hacer si H.264 falla a medias.
+- Cancelar es activar la señal que recibe `exportarVideo`. El plan B debe aceptar la
+  misma y lanzar `senal.reason`, sin dejar nada en el servidor.
+- Un trabajo se ejecuta aunque se cancele antes de empezar, para que recoja sus archivos.
+  Debe llamar pronto a `contexto.avanzar`, que es donde se entera.
+- `contexto.ejecutar` no deja escribir en la entrada del programa: cierra `stdin`. Para
+  enviar fotogramas a FFmpeg hay que ampliar `procesos.py` o usar archivos.
+- Mientras se une, en la carpeta elegida hay un `.tubos-*.parcial`. Solo puede quedar ahí
+  si el equipo se apaga o el proceso se termina a la fuerza.
+- En `herramientas/exportacion.py`, `unir` y `medir_retraso` sirven para comparar las dos
+  vías. La demostración empieza con un golpe en `t = 0`.
 
 ### 3C. Plan B con FFmpeg
 

@@ -14,7 +14,7 @@
 | Estilo de Python | `uv run ruff check` y `uv run ruff format` |
 | Regenerar los tipos | `uv run python -m tubos.contratos.generar` |
 | Crear la demostración para escucharla | `uv run python herramientas/crear_demostracion.py` (la deja en `build/demostracion`) |
-| Exportar la demostración, sin audio | `uv run python herramientas/exportacion.py` (la deja en `build/exportacion`). Con `--alto 720`, `--fps 30` y `--navegador` se cambia el formato o se usa Chrome o Edge |
+| Exportar la demostración con audio y medirla | `uv run python herramientas/exportacion.py` (la deja en `build/exportacion`). Con `--alto 720`, `--fps 30` y `--navegador` se cambia el formato o se usa Chrome o Edge |
 | Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
@@ -35,6 +35,8 @@ Chromium o Edge con H.264.
 - `backend/tubos/contratos`: modelos Pydantic, fuente de los tipos de TypeScript.
 - `backend/tubos/musica`: mapa de tempo, compases y construcción de la escena.
 - `backend/tubos/audio`: síntesis con NumPy y canción de demostración.
+- `backend/tubos/exportacion`: elección de la carpeta y unión del vídeo y el audio en el
+  archivo final.
 - `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.
 - `frontend/src/puente`: llamadas al backend y tipos generados.
 - `frontend/src/motor-animacion`: dibujo de la escena en un instante, sin React ni DOM.
