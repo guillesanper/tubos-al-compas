@@ -17,8 +17,8 @@ se entrega al autor el texto de relevo.
 | 2A | Tiempo, tubos y escena | Hecha y aprobada |
 | 2B | Motor de dibujo | Hecha y aprobada |
 | 2C | Demostración sintetizada | Hecha y aprobada |
-| 2D | Reproductor | Hecha, pendiente de que el autor la apruebe |
-| 3A | Exportación con WebCodecs | Pendiente |
+| 2D | Reproductor | Hecha y aprobada |
+| 3A | Exportación con WebCodecs | Hecha, pendiente de que el autor la apruebe |
 | 3B | Audio, unión y archivo final | Pendiente |
 | 3C | Plan B con FFmpeg | Pendiente |
 | 3D | Verificador y medidas de 5 minutos | Pendiente |
@@ -174,6 +174,42 @@ Leer: plan, sección 6 (bloque 3). Trabajo en: `frontend/src/exportador`.
 
 **Terminada si:** un vídeo corto tiene el número exacto de fotogramas y cancelar
 no deja restos. Si Chromium no trae H.264 en remoto, se dice y se prueba en Actions.
+
+**Medida:** Chromium trae H.264 en remoto y en GitHub Actions, en Linux y en
+Windows. Un vídeo de 3,01 s tiene los fotogramas y los tiempos exactos en los cuatro
+formatos, y cancelar con parte del vídeo ya en el disco no deja nada. La demostración
+(40,4 s de vídeo) tiene 2425 fotogramas a 1080p60 y tarda unos 15 s en Linux sin GPU; en
+WebView2, en Actions, tiene 1213 a 720p30 y tarda unos 4 s. Falta probarla en un
+Windows 11 real, con tarjeta gráfica, y con vídeos largos (fase 3D).
+
+Para las fases siguientes:
+
+- La función es `exportarVideo`, en `frontend/src/exportador/exportar.ts`. Recibe
+  `escena`, `anticipacion`, `formato`, `senal` (un `AbortSignal`) y `alAvanzar`, y
+  devuelve `{ id, fotogramas, tamano }`. Todavía no la llama ninguna pantalla.
+- Si falla lanza `ErrorPuente`, que `comoErrorApi` ya sabe leer. Si se cancela lanza
+  `senal.reason`: no hay que mostrarlo como un error. En los dos casos ya ha borrado
+  lo recibido.
+- En el backend, `Medios.completar_recepcion(id, tamano)` devuelve la ruta del MP4 sin
+  audio, o un error si no ha llegado entero. Desde ese momento lo borra quien lo usa:
+  conviene moverlo a la carpeta del trabajo, que se borra sola.
+- **El vídeo empieza en `t = -anticipacion`, así que el audio se retrasa exactamente
+  esa anticipación**, en segundos, con el mismo valor que se pasó a `exportarVideo`.
+  Los ajustes pueden cambiar mientras se exporta. `ajustes.latencia` no se aplica.
+- El vídeo tiene `floor((duracion + anticipacion) * fps) + 1` fotogramas y dura
+  `fotogramas / fps`: hasta un fotograma más que el audio retrasado. No debe recortarse
+  al unirlo (cuidado con `-shortest`).
+- El MP4 lleva el índice al final. Al unir, copiar el vídeo sin recodificarlo y añadir
+  `-movflags +faststart`.
+- Chromium codifica con el rango de color completo (`yuvj420p`, bt709) y lo indica en el
+  archivo. La 3C debe comparar sus colores con estos.
+- `contarFotogramas` e `instanteDelFotograma`, en `formato.ts`, sirven también para el
+  plan B. `admiteH264(formato)` dice si hace falta. Si no hay H.264, `exportarVideo`
+  falla con el código `h264_no_disponible`.
+- La cola del codificador es propia (`codificador.ts`) y no la de Mediabunny, que se
+  queda esperando para siempre si el codificador falla con la cola llena.
+- `herramientas/exportacion.py` exporta la demostración en la ventana de escritorio o,
+  con `--navegador`, en Chrome o Edge. Las pruebas usan sus funciones.
 
 ### 3B. Audio, unión y archivo final
 
