@@ -1,0 +1,37 @@
+[project]
+name = "tubos-al-compas"
+version = "0.1.0"
+description = "Vídeos play along para Boomwhackers"
+readme = "README.md"
+license = "GPL-3.0-only"
+requires-python = "==3.12.*"
+dependencies = [
+    "pydantic==2.14.4",
+    "pywebview==6.2.1",
+]
+
+[project.scripts]
+tubos = "tubos.__main__:principal"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend/tubos"]
+
+[tool.pytest.ini_options]
+testpaths = ["pruebas"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

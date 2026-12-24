@@ -1,0 +1,77 @@
+# Desarrollo
+
+## Comandos
+
+| Para | Orden |
+|---|---|
+| Preparar Windows | `powershell -ExecutionPolicy Bypass -File preparar.ps1` |
+| Preparar Linux | `sudo apt install ffmpeg rubberband-cli`, `uv sync`, `npm --prefix frontend ci` |
+| Compilar la interfaz | `npm --prefix frontend run build` |
+| Abrir la aplicación | `uv run tubos` |
+| Comprobar que arranca | `uv run tubos --comprobar-arranque` |
+| Pruebas de Python | `uv run pytest` |
+| Pruebas de TypeScript | `npm --prefix frontend test` |
+| Estilo de Python | `uv run ruff check` y `uv run ruff format` |
+| Regenerar los tipos | `uv run python -m tubos.contratos.generar` |
+
+En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
+rápida, pero no equivale a probar en WebView2.
+
+## Cómo está organizado
+
+- `backend/tubos/servidor`: servidor en 127.0.0.1 con puerto y clave nuevos en
+  cada sesión. Solo entrega los archivos de su registro.
+- `backend/tubos/trabajos`: tareas largas con `job_id`, progreso y cancelación.
+  Cancelar termina también los programas externos y sus procesos hijos.
+- `backend/tubos/api`: funciones que la interfaz puede llamar. Solo datos
+  pequeños; el audio y el vídeo van por el servidor.
+- `backend/tubos/contratos`: modelos Pydantic, fuente de los tipos de TypeScript.
+- `frontend/src/puente`: llamadas al backend y tipos generados.
+- `frontend/src/estado` y `frontend/src/ui`: estado y pantallas.
+- `herramientas/externas.json`: versión, dirección y SHA-256 de FFmpeg y Rubber Band.
+
+Las demás carpetas están reservadas para los bloques siguientes.
+
+## Decisiones cerradas
+
+No se cambian sin consultar al autor. El detalle está en el
+[plan](PLAN_FASE_0.md), sección 2.
+
+- Python 3.12, pywebview y Pydantic. React, TypeScript, Vite y Zustand.
+- Un único motor de dibujo en TypeScript para vista previa, aula y vídeo.
+- Exportación con WebCodecs y, como plan B, FFmpeg con x264.
+- Transporte con Rubber Band, siempre desde el audio original.
+- Nada de Base64 por el puente.
+- PyInstaller en modo onedir y MSI por usuario con WiX 5.0.2.
+
+## Reglas
+
+- Todo el trabajo va a la rama `master`, un bloque cada vez. Al terminar un
+  bloque, el autor lo aprueba antes de empezar el siguiente.
+- Commits, documentación e interfaz en español.
+- No subir canciones comerciales, binarios externos, vídeos ni instaladores.
+- No añadir dependencias sin anotar abajo para qué sirven y su licencia.
+- Código por módulos, sin archivos que concentren toda la lógica.
+- Los errores dicen qué ha pasado y cómo resolverlo.
+- Si un criterio no se cumple, se dice con las medidas. No se rebaja.
+- Nada se da por probado en Windows si solo se ha probado en Linux.
+
+## Dependencias
+
+Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
+
+| Dependencia | Para qué | Licencia |
+|---|---|---|
+| pywebview | Ventana de escritorio con WebView2 | BSD-3-Clause |
+| Pydantic | Contratos y validación | MIT |
+| React, Zustand | Interfaz y estado | MIT |
+| Lexend (Fontsource) | Tipografía, incluida para funcionar sin conexión | OFL-1.1 |
+| hatchling | Construir el paquete de Python | MIT |
+| pytest, Ruff | Pruebas y estilo | MIT |
+| Vite, Vitest | Compilación y pruebas de la interfaz | MIT |
+| TypeScript | Lenguaje de la interfaz | Apache-2.0 |
+| uv | Entorno y archivo de bloqueo de Python | MIT o Apache-2.0 |
+| FFmpeg (programa aparte) | Audio y vídeo | GPL-3.0 |
+| Rubber Band (programa aparte) | Transporte | GPL-2.0 o posterior |
+
+NumPy y Mediabunny se añadirán en el bloque que los use.
