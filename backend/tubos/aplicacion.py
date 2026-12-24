@@ -1,9 +1,12 @@
 """Ventana de la aplicación."""
 
+from pathlib import Path
+
 import webview
 
 from tubos.api.puente import Puente
 from tubos.errores import ErrorTubos
+from tubos.exportacion.destinos import Destinos
 from tubos.rutas import ES_WINDOWS, carpeta_frontend, crear_temporales_de_sesion
 from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
 from tubos.trabajos import GestorTrabajos
@@ -30,7 +33,17 @@ def abrir(solo_comprobar: bool = False) -> bool:
     temporales = crear_temporales_de_sesion()
     trabajos = GestorTrabajos(temporales)
     medios = Medios(temporales / "medios", archivos, servidor)
-    puente = Puente(trabajos, medios)
+
+    def preguntar_destino(carpeta: Path, nombre: str) -> Path | None:
+        elegidas = ventana.create_file_dialog(
+            webview.FileDialog.SAVE,
+            directory=str(carpeta),
+            save_filename=nombre,
+            file_types=("Vídeo MP4 (*.mp4)",),
+        )
+        return Path(elegidas[0]) if elegidas else None
+
+    puente = Puente(trabajos, medios, Destinos(preguntar_destino))
     servidor.iniciar()
     try:
         ventana = webview.create_window(

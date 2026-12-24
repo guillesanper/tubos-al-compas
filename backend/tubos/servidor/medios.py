@@ -29,6 +29,18 @@ class Medios:
         ruta.replace(destino)
         return self._servidor.url(self._archivos.registrar(destino))
 
+    def buscar(self, direccion: str) -> Path:
+        """Devuelve el archivo de una dirección que ha dado `publicar`."""
+        relativa = direccion.removeprefix(self._servidor.url(""))
+        archivo = self._archivos.buscar(relativa) if relativa.startswith("medios/") else None
+        if archivo is None:
+            raise ErrorTubos(
+                "medio_desconocido",
+                "Ese audio ya no está disponible.",
+                "Reinicia la aplicación y vuelve a abrir la canción.",
+            )
+        return archivo.ruta
+
     def abrir_recepcion(self) -> RecepcionVideo:
         """Prepara un archivo vacío para que la interfaz envíe ahí un vídeo."""
         self._carpeta.mkdir(parents=True, exist_ok=True)

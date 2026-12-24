@@ -5,7 +5,7 @@ Exporta la demostración y la deja en build/exportacion:
     uv run python herramientas/exportacion.py
     uv run python herramientas/exportacion.py --alto 720 --fps 30 --navegador
 
-Las pruebas usan `exportar` y `analizar_video`.
+Las pruebas usan `exportar`, `unir`, `analizar_video` y `medir_retraso`.
 """
 
 import argparse
@@ -22,12 +22,15 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
+import numpy as np
 import webview
-from tubos.audio.demostracion import crear_escena
-from tubos.contratos import Escena
+from tubos.audio.demostracion import crear_audio, crear_escena
+from tubos.contratos import Escena, EstadoTrabajo, Trabajo
 from tubos.errores import ErrorTubos
+from tubos.exportacion.union import MUESTRAS_POR_SEGUNDO, unir_video
 from tubos.rutas import ES_WINDOWS, buscar_programa, raiz
 from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
+from tubos.trabajos import GestorTrabajos
 from tubos.trabajos.procesos import ejecutar_proceso
 
 DESTINO = Path("build/exportacion")
@@ -174,6 +177,65 @@ def exportar(
         servidor.detener()
 
 
+def unir(video: Path, audio: Path, destino: Path, duracion: float) -> Trabajo:
+    """Une el vídeo y el audio en un trabajo, como la aplicación, y espera a que termine."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporal:
+        gestor = GestorTrabajos(Path(temporal) / "trabajos")
+        try:
+            job_id = gestor.iniciar(
+                "union",
+                lambda contexto: unir_video(
+                    contexto,
+                    video,
+                    audio,
+                    anticipacion=ANTICIPACION,
+                    duracion=duracion,
+                    destino=destino,
+                ),
+            )
+            while (trabajo := gestor.consultar(job_id)).estado in (
+                EstadoTrabajo.PENDIENTE,
+                EstadoTrabajo.EN_CURSO,
+            ):
+                time.sleep(0.02)
+            return trabajo
+        finally:
+            gestor.cerrar()
+
+
+def _analizar_audio(pista: dict | None) -> dict | None:
+    if pista is None:
+        return None
+    return {
+        "codec": pista["codec_name"],
+        "muestras": int(pista["sample_rate"]),
+        "inicio": Fraction(pista["start_pts"]) * Fraction(pista["time_base"]),
+        "duracion": Fraction(pista["duration_ts"]) * Fraction(pista["time_base"]),
+    }
+
+
+def _decodificar(archivo: Path) -> np.ndarray:
+    """El audio como lo oye quien lo reproduce, en un solo canal."""
+    orden = [buscar_programa("ffmpeg"), "-v", "error", "-i", archivo, "-map", "0:a:0"]
+    formato = ["-ac", "1", "-ar", str(MUESTRAS_POR_SEGUNDO), "-f", "f32le", "-"]
+    salida = subprocess.run([*orden, *formato], check=True, capture_output=True)
+    return np.frombuffer(salida.stdout, dtype=np.float32)
+
+
+def medir_retraso(video: Path, audio: Path) -> tuple[float, float]:
+    """Segundos que se retrasa en el vídeo el audio original, y cuándo empieza a sonar.
+
+    El primero sale de comparar las dos ondas enteras. El segundo es el instante en
+    el que el vídeo supera por primera vez el 5 % de su volumen máximo.
+    """
+    final, original = _decodificar(video), _decodificar(audio)
+    largo = 2 ** (len(final) + len(original)).bit_length()
+    parecido = np.fft.irfft(np.fft.rfft(final, largo) * np.fft.rfft(original, largo).conj(), largo)
+    volumen = np.abs(final)
+    primero = int(np.argmax(volumen > volumen.max() * 0.05))
+    return int(np.argmax(parecido)) / MUESTRAS_POR_SEGUNDO, primero / MUESTRAS_POR_SEGUNDO
+
+
 def analizar_video(video: Path) -> dict:
     """Lo que FFprobe encuentra al decodificar el vídeo entero."""
     ffmpeg = buscar_programa("ffmpeg")
@@ -183,9 +245,11 @@ def analizar_video(video: Path) -> dict:
         [*orden, "-of", "json", video], check=True, capture_output=True, text=True, encoding="utf-8"
     )
     datos = json.loads(salida.stdout)
-    [pista] = datos["streams"]
+    pistas = {pista["codec_type"]: pista for pista in datos["streams"]}
+    pista = pistas["video"]
     base = Fraction(pista["time_base"])
     return {
+        "pistas": [p["codec_type"] for p in datos["streams"]],
         "codec": pista["codec_name"],
         "perfil": pista["profile"],
         "ancho": pista["width"],
@@ -194,13 +258,14 @@ def analizar_video(video: Path) -> dict:
         "fps": Fraction(pista["avg_frame_rate"]),
         "duracion": Fraction(pista["duration_ts"]) * base,
         "fotogramas": int(pista["nb_read_frames"]),
-        "tiempos": [f["pts"] * base for f in datos["frames"]],
+        "tiempos": [f["pts"] * base for f in datos["frames"] if f["media_type"] == "video"],
+        "audio": _analizar_audio(pistas.get("audio")),
         "errores": salida.stderr,
     }
 
 
 def main() -> int:
-    opciones = argparse.ArgumentParser(description="Exporta la demostración, sin audio.")
+    opciones = argparse.ArgumentParser(description="Exporta la demostración con su audio.")
     opciones.add_argument("--alto", type=int, choices=_ANCHOS, default=1080)
     opciones.add_argument("--fps", type=int, choices=(30, 60), default=60)
     opciones.add_argument(
@@ -223,19 +288,32 @@ def main() -> int:
         print(json.dumps(resultado.informe, ensure_ascii=False, indent=2))
         if not resultado.video:
             return 1
+        esperados = int((escena.duracion + ANTICIPACION) * elegido.fps + 1e-6) + 1
+        audio = Path(temporal) / "demostracion.wav"
+        crear_audio(audio)
         DESTINO.mkdir(parents=True, exist_ok=True)
-        destino = DESTINO / f"demostracion-{elegido.alto}p{elegido.fps}.mp4"
-        shutil.move(resultado.video, destino)
+        destino = (DESTINO / f"demostracion-{elegido.alto}p{elegido.fps}.mp4").resolve()
+        inicio = time.monotonic()
+        union = unir(resultado.video, audio, destino, esperados / elegido.fps)
+        if union.error:
+            print(union.error.mensaje, union.error.solucion, file=sys.stderr)
+            return 1
+        print(f"Segundos para unir el audio: {time.monotonic() - inicio:.1f}")
+        retraso, primer_golpe = medir_retraso(destino, audio)
 
     analisis = analizar_video(destino)
     tiempos = analisis.pop("tiempos")
-    esperados = int((escena.duracion + ANTICIPACION) * elegido.fps + 1e-6) + 1
     exacto = tiempos == [Fraction(n, elegido.fps) for n in range(esperados)]
+    a_tiempo = abs(retraso - ANTICIPACION) < 0.001 and abs(primer_golpe - ANTICIPACION) < 0.01
     for nombre, valor in analisis.items():
         print(f"{nombre}: {valor}")
     print(f"Fotogramas esperados: {esperados}. {'Correcto' if exacto else 'NO COINCIDEN'}.")
-    print(f"Vídeo en {destino.resolve()}")
-    return 0 if exacto else 1
+    print(
+        f"Retraso del audio: {retraso:.4f} s. Primer golpe: {primer_golpe:.4f} s. "
+        f"{'Correcto' if a_tiempo else f'DEBERÍAN SER {ANTICIPACION} s'}."
+    )
+    print(f"Vídeo en {destino}")
+    return 0 if exacto and a_tiempo and analisis["pistas"] == ["video", "audio"] else 1
 
 
 if __name__ == "__main__":

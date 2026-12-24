@@ -2,6 +2,7 @@ import { usarReproduccion } from "../estado/reproduccion";
 import { AjustesReproduccion } from "./AjustesReproduccion";
 import { AjustesTubos } from "./AjustesTubos";
 import { AvisoError } from "./AvisoError";
+import { PanelExportacion } from "./PanelExportacion";
 import { Reproductor } from "./Reproductor";
 
 export function PanelReproductor() {
@@ -10,7 +11,10 @@ export function PanelReproductor() {
   if (escena) {
     return (
       <div className="reproduccion">
-        <Reproductor escena={escena} />
+        <div className="principal">
+          <Reproductor escena={escena} />
+          <PanelExportacion />
+        </div>
         <div className="lateral">
           <AjustesReproduccion />
           <AjustesTubos tubos={escena.tubos} />

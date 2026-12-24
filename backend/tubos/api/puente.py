@@ -18,13 +18,17 @@ from tubos import __version__
 from tubos.audio.demostracion import preparar_demostracion
 from tubos.contratos import (
     Cancion,
+    EleccionDestino,
     ErrorApi,
     EstadoAplicacion,
     RecepcionVideo,
     Trabajo,
     TrabajoIniciado,
+    VideoGuardado,
 )
 from tubos.errores import ErrorTubos
+from tubos.exportacion.destinos import Destinos
+from tubos.exportacion.union import unir_video
 from tubos.servidor import Medios
 from tubos.trabajos import GestorTrabajos
 from tubos.trabajos.comprobacion import comprobar_programas
@@ -58,9 +62,10 @@ def _expuesto(metodo: Callable[..., BaseModel]) -> Callable[..., dict[str, Any]]
 
 
 class Puente:
-    def __init__(self, trabajos: GestorTrabajos, medios: Medios) -> None:
+    def __init__(self, trabajos: GestorTrabajos, medios: Medios, destinos: Destinos) -> None:
         self._trabajos = trabajos
         self._medios = medios
+        self._destinos = destinos
         self._interfaz_lista = threading.Event()
 
     @_expuesto
@@ -86,6 +91,42 @@ class Puente:
     def abrir_recepcion_video(self) -> RecepcionVideo:
         """La interfaz envía el vídeo a la dirección devuelta, no por el puente."""
         return self._medios.abrir_recepcion()
+
+    @_expuesto
+    def elegir_destino(self, titulo: str) -> EleccionDestino:
+        """Pregunta dónde guardar el vídeo. No responde hasta que se cierra el diálogo."""
+        return EleccionDestino(destino=self._destinos.elegir(titulo))
+
+    @_expuesto
+    def unir_video(
+        self,
+        video: str,
+        tamano: int,
+        audio: str,
+        anticipacion: float,
+        duracion: float,
+        destino: str,
+    ) -> TrabajoIniciado:
+        """Crea el archivo final. El resultado del trabajo es un `VideoGuardado`.
+
+        `video` y `destino` son identificadores y `audio`, la dirección de la canción.
+        `anticipacion` es la que se usó al crear el vídeo y `duracion`, la del vídeo.
+        """
+
+        def unir(contexto: ContextoTrabajo) -> VideoGuardado:
+            # Lo primero, para que el vídeo recibido se borre con el trabajo pase lo que pase.
+            propio = contexto.carpeta / "video.mp4"
+            self._medios.completar_recepcion(video, tamano).replace(propio)
+            return unir_video(
+                contexto,
+                propio,
+                self._medios.buscar(audio),
+                anticipacion=anticipacion,
+                duracion=duracion,
+                destino=self._destinos.retirar(destino),
+            )
+
+        return TrabajoIniciado(job_id=self._trabajos.iniciar("union", unir))
 
     @_expuesto
     def consultar_trabajo(self, job_id: str) -> Trabajo:

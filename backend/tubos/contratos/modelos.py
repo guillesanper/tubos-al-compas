@@ -59,3 +59,19 @@ class RecepcionVideo(Contrato):
     id: str
     # Dirección completa: PUT añade un trozo y DELETE descarta lo recibido.
     direccion: str
+
+
+class DestinoVideo(Contrato):
+    id: str
+    # Solo para mostrarla.
+    ruta: str
+
+
+class EleccionDestino(Contrato):
+    # Nulo si el usuario cierra el diálogo sin elegir.
+    destino: DestinoVideo | None
+
+
+class VideoGuardado(Contrato):
+    ruta: str
+    tamano: int

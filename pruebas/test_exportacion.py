@@ -7,9 +7,16 @@ import shutil
 from fractions import Fraction
 
 import pytest
-from exportacion import ANTICIPACION, analizar_video, compilar_pagina, exportar
-from tubos.audio.demostracion import crear_escena
-from tubos.contratos import Compas, Golpe, Pulso
+from exportacion import (
+    ANTICIPACION,
+    analizar_video,
+    compilar_pagina,
+    exportar,
+    medir_retraso,
+    unir,
+)
+from tubos.audio.demostracion import crear_audio, crear_escena
+from tubos.contratos import Compas, EstadoTrabajo, Golpe, Pulso
 
 
 @pytest.fixture(scope="module")
@@ -49,6 +56,30 @@ def test_el_video_tiene_los_fotogramas_exactos(pagina, escena_corta, tmp_path, a
     assert video["fps"] == fps
     assert video["duracion"] == Fraction(esperados, fps)
     assert video["tiempos"] == [Fraction(n, fps) for n in range(esperados)]
+
+
+def test_exporta_la_demostracion_completa_con_audio(pagina, tmp_path):
+    escena = crear_escena()
+    resultado = exportar(pagina, escena, 720, 30, tmp_path)
+    assert resultado.informe["fin"] == "terminado", resultado.informe
+    esperados = int((escena.duracion + ANTICIPACION) * 30 + 1e-6) + 1
+    audio = tmp_path / "demostracion.wav"
+    crear_audio(audio)
+    destino = tmp_path / "demostracion.mp4"
+    trabajo = unir(resultado.video, audio, destino, esperados / 30)
+    assert trabajo.estado == EstadoTrabajo.COMPLETADO, trabajo.error
+
+    final = analizar_video(destino)
+    assert final["errores"] == ""
+    assert final["pistas"] == ["video", "audio"]
+    assert resultado.informe["video"]["fotogramas"] == final["fotogramas"] == esperados == 1213
+    assert final["tiempos"] == [Fraction(n, 30) for n in range(esperados)]
+    # El audio retrasado termina con la escena, dentro del último fotograma.
+    assert 0 <= final["duracion"] - final["audio"]["duracion"] <= Fraction(1, 30)
+    assert escena.golpes[0].t == 0
+    retraso, primer_golpe = medir_retraso(destino, audio)
+    assert retraso == pytest.approx(ANTICIPACION, abs=0.001)
+    assert primer_golpe == pytest.approx(ANTICIPACION, abs=0.01)
 
 
 def test_cancelar_no_deja_restos(pagina, tmp_path):

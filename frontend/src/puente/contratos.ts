@@ -15,6 +15,15 @@ export interface Compas {
   numero: number;
 }
 
+export interface DestinoVideo {
+  id: string;
+  ruta: string;
+}
+
+export interface EleccionDestino {
+  destino: DestinoVideo | null;
+}
+
 export interface ErrorApi {
   codigo: string;
   mensaje: string;
@@ -82,11 +91,18 @@ export interface Tubo {
   longitud: number;
 }
 
+export interface VideoGuardado {
+  ruta: string;
+  tamano: number;
+}
+
 export interface ApiPuente {
   abrir_recepcion_video(): Promise<Respuesta<RecepcionVideo>>;
   cancelar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   comprobar_programas(): Promise<Respuesta<TrabajoIniciado>>;
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
+  elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;
   estado_aplicacion(): Promise<Respuesta<EstadoAplicacion>>;
   preparar_demostracion(): Promise<Respuesta<TrabajoIniciado>>;
+  unir_video(video: string, tamano: number, audio: string, anticipacion: number, duracion: number, destino: string): Promise<Respuesta<TrabajoIniciado>>;
 }

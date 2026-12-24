@@ -3,9 +3,10 @@ import threading
 import time
 
 import pytest
-from tubos.contratos import EstadoTrabajo, ProgramaExterno
+from tubos.contratos import EstadoTrabajo, ProgramaExterno, Trabajo
 from tubos.errores import ErrorTubos
 from tubos.trabajos import GestorTrabajos
+from tubos.trabajos.gestor import _Entrada
 
 FINALES = {EstadoTrabajo.COMPLETADO, EstadoTrabajo.CANCELADO, EstadoTrabajo.ERROR}
 
@@ -62,6 +63,33 @@ def test_informa_de_los_errores_y_limpia(gestor, tmp_path, fallo, codigo):
     assert trabajo.error.codigo == codigo
     assert trabajo.error.solucion
     assert list((tmp_path / "temporales").iterdir()) == []
+
+
+def test_cancelado_antes_de_empezar_aun_recoge_sus_archivos(tmp_path):
+    recogido = threading.Event()
+
+    def funcion(contexto):
+        recogido.set()
+        contexto.avanzar(0, "")
+
+    cancelado = threading.Event()
+    cancelado.set()
+    gestor = GestorTrabajos(tmp_path / "temporales")
+    entrada = _Entrada(
+        Trabajo(
+            job_id="1",
+            tipo="prueba",
+            estado=EstadoTrabajo.PENDIENTE,
+            progreso=0,
+            mensaje="",
+            resultado=None,
+            error=None,
+        ),
+        cancelado=cancelado,
+    )
+    gestor._trabajar("1", entrada, funcion)
+    assert recogido.is_set()
+    assert entrada.datos.estado == EstadoTrabajo.CANCELADO
 
 
 def test_cancelar_termina_tambien_los_procesos_nietos(gestor, tmp_path):

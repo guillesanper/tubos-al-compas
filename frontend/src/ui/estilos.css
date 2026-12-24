@@ -139,6 +139,12 @@ input:focus-visible {
   gap: 1.5rem;
 }
 
+.principal {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
 .reproductor,
 .lateral {
   display: grid;
@@ -241,6 +247,68 @@ input[type="range"] {
   padding: 0 0.5rem;
   font: inherit;
   color: inherit;
+}
+
+.formato {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+}
+
+fieldset {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 0.25rem;
+  font-weight: 600;
+}
+
+.formato label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+.formato fieldset:disabled label {
+  color: var(--tinta-suave);
+  cursor: default;
+}
+
+input[type="radio"] {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--accion);
+}
+
+.partes {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+/* Ancho fijo: las barras no cambian al avanzar los números. */
+.cuenta {
+  min-width: 9rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.partes progress {
+  width: 100%;
+}
+
+.panel > .guardado {
+  color: var(--tinta);
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 68rem) {

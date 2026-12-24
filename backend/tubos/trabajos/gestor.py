@@ -114,7 +114,8 @@ class GestorTrabajos:
                     entrada, progreso=progreso, mensaje=mensaje
                 ),
             )
-            contexto.comprobar_cancelacion()
+            # Se llama a la función aunque ya se haya cancelado: así puede hacerse cargo
+            # de los archivos que le esperan. Lo descubre en su primer `avanzar`.
             self._actualizar(entrada, estado=EstadoTrabajo.EN_CURSO, mensaje="En curso")
             resultado = funcion(contexto)
             final = {
