@@ -5,10 +5,24 @@ export type Respuesta<T> =
   | { ok: true; datos: T; error: null }
   | { ok: false; datos: null; error: ErrorApi };
 
+export interface Compas {
+  t: number;
+  numero: number;
+}
+
 export interface ErrorApi {
   codigo: string;
   mensaje: string;
   solucion: string;
+}
+
+export interface Escena {
+  titulo: string;
+  duracion: number;
+  tubos: Array<Tubo>;
+  golpes: Array<Golpe>;
+  pulsos: Array<Pulso>;
+  compases: Array<Compas>;
 }
 
 export interface EstadoAplicacion {
@@ -18,9 +32,19 @@ export interface EstadoAplicacion {
 
 export type EstadoTrabajo = "pendiente" | "en_curso" | "completado" | "cancelado" | "error";
 
+export interface Golpe {
+  t: number;
+  midi: number;
+}
+
 export interface ProgramaExterno {
   nombre: string;
   version: string;
+}
+
+export interface Pulso {
+  t: number;
+  numero: number;
 }
 
 export interface ResultadoComprobacion {
@@ -39,6 +63,13 @@ export interface Trabajo {
 
 export interface TrabajoIniciado {
   job_id: string;
+}
+
+export interface Tubo {
+  midi: number;
+  nombre: string;
+  color: string;
+  longitud: number;
 }
 
 export interface ApiPuente {

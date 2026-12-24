@@ -13,8 +13,8 @@ se entrega al autor el texto de relevo.
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | Esqueleto | Hecha, pendiente de que el autor la apruebe |
-| 2A | Tiempo, tubos y escena | Pendiente |
+| 1 | Esqueleto | Hecha y aprobada |
+| 2A | Tiempo, tubos y escena | Hecha, pendiente de que el autor la apruebe |
 | 2B | Motor de dibujo | Pendiente |
 | 2C | Demostración sintetizada | Pendiente |
 | 2D | Reproductor | Pendiente |
@@ -42,6 +42,19 @@ Trabajo en: `backend/tubos/musica`, `backend/tubos/instrumentos`, `backend/tubos
 
 **Terminada si:** hay pruebas de las conversiones y de los pulsos compuestos, y
 los tipos de TypeScript están regenerados.
+
+Para las fases siguientes:
+
+- `Escena` llega al frontend con los tiempos ya en segundos. Los golpes se unen
+  a su tubo por `midi`.
+- El pulso número 1 cae en el mismo instante que su línea de compás.
+- `longitud` es relativa al tubo de Do4, que mide 1. El de Do5 mide 0,5.
+- La anticipación no está en la escena: es un ajuste de la vista. La fase 2B
+  decide cómo la recibe `dibujar`.
+- Las canciones se crean con `construir_escena`, en `backend/tubos/musica/escena.py`.
+- El tempo se da siempre en negras por minuto, también en 6/8, 9/8 y 12/8.
+- No hay anacrusa: el primer compás empieza en el tick 0, que es el segundo 0
+  del audio.
 
 ### 2B. Motor de dibujo
 

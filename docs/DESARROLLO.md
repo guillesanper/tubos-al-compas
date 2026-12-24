@@ -26,6 +26,8 @@ rápida, pero no equivale a probar en WebView2.
 - `backend/tubos/api`: funciones que la interfaz puede llamar. Solo datos
   pequeños; el audio y el vídeo van por el servidor.
 - `backend/tubos/contratos`: modelos Pydantic, fuente de los tipos de TypeScript.
+- `backend/tubos/musica`: mapa de tempo, compases y construcción de la escena.
+- `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.
 - `frontend/src/puente`: llamadas al backend y tipos generados.
 - `frontend/src/estado` y `frontend/src/ui`: estado y pantallas.
 - `herramientas/externas.json`: versión, dirección y SHA-256 de FFmpeg y Rubber Band.
