@@ -18,6 +18,7 @@ from tubos import __version__
 from tubos.audio.demostracion import preparar_demostracion
 from tubos.contratos import (
     Cancion,
+    CodificacionIniciada,
     EleccionDestino,
     ErrorApi,
     EstadoAplicacion,
@@ -25,8 +26,10 @@ from tubos.contratos import (
     Trabajo,
     TrabajoIniciado,
     VideoGuardado,
+    VideoRecibido,
 )
 from tubos.errores import ErrorTubos
+from tubos.exportacion.codificacion import abrir_entrada, codificar_video
 from tubos.exportacion.destinos import Destinos
 from tubos.exportacion.union import unir_video
 from tubos.servidor import Medios
@@ -91,6 +94,27 @@ class Puente:
     def abrir_recepcion_video(self) -> RecepcionVideo:
         """La interfaz envía el vídeo a la dirección devuelta, no por el puente."""
         return self._medios.abrir_recepcion()
+
+    @_expuesto
+    def codificar_video(
+        self, ancho: int, alto: int, fps: int, fotogramas: int
+    ) -> CodificacionIniciada:
+        """Crea el vídeo con FFmpeg, para los equipos en los que no puede la interfaz.
+
+        El trabajo espera los fotogramas en la dirección devuelta y acaba al recibirlos todos.
+        """
+        entrada = abrir_entrada(ancho, alto, fotogramas)
+        direccion = self._medios.abrir_entrada(entrada)
+
+        def codificar(contexto: ContextoTrabajo) -> VideoRecibido:
+            try:
+                video = codificar_video(contexto, entrada, ancho=ancho, alto=alto, fps=fps)
+                return self._medios.recibir(video)
+            finally:
+                self._medios.cerrar_entrada(direccion, entrada)
+
+        job_id = self._trabajos.iniciar("codificacion", codificar)
+        return CodificacionIniciada(job_id=job_id, direccion=direccion)
 
     @_expuesto
     def elegir_destino(self, titulo: str) -> EleccionDestino:

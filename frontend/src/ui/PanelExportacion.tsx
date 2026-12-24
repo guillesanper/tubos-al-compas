@@ -1,6 +1,4 @@
-import { useEffect } from "react";
 import { usarExportacion } from "../estado/exportacion";
-import { SIN_H264 } from "../exportador/compatibilidad";
 import { FOTOGRAMAS_POR_SEGUNDO, RESOLUCIONES } from "../exportador/formato";
 import { AvisoError } from "./AvisoError";
 
@@ -9,15 +7,10 @@ const enPorcentaje = new Intl.NumberFormat("es", { style: "percent" });
 const enMegas = new Intl.NumberFormat("es", { maximumFractionDigits: 1 });
 
 export function PanelExportacion() {
-  const { formato, admitidos, fase, cancelada, guardado, error } = usarExportacion();
-  const { comprobarFormatos, elegirFormato, exportar } = usarExportacion.getState();
-
-  useEffect(() => {
-    void comprobarFormatos();
-  }, [comprobarFormatos]);
+  const { formato, fase, cancelada, guardado, error } = usarExportacion();
+  const { elegirFormato, exportar } = usarExportacion.getState();
 
   const parada = fase === "parada";
-  const admitido = admitidos?.includes(formato) ?? false;
 
   return (
     <section className="panel" aria-labelledby="titulo-exportacion">
@@ -53,7 +46,6 @@ export function PanelExportacion() {
           ))}
         </fieldset>
       </div>
-      {parada && admitidos && !admitido && <AvisoError error={SIN_H264} />}
       {(fase === "video" || fase === "union") && <Avance />}
       {parada && error && <AvisoError error={error} />}
       {parada && cancelada && (
@@ -67,11 +59,7 @@ export function PanelExportacion() {
         </p>
       )}
       {(parada || fase === "destino") && (
-        <button
-          type="button"
-          disabled={!parada || !admitido}
-          onClick={() => void exportar()}
-        >
+        <button type="button" disabled={!parada} onClick={() => void exportar()}>
           Exportar vídeo…
         </button>
       )}
@@ -80,7 +68,7 @@ export function PanelExportacion() {
 }
 
 function Avance() {
-  const { fase, fotogramas, union, cancelando, cancelar } = usarExportacion();
+  const { fase, fotogramas, via, union, cancelando, cancelar } = usarExportacion();
   const { hechos, total } = fotogramas;
   const progreso = union?.progreso ?? 0;
 
@@ -98,6 +86,11 @@ function Avance() {
           {fase === "union" ? enPorcentaje.format(progreso) : "En espera"}
         </span>
       </div>
+      {fase === "video" && via === "ffmpeg" && (
+        <p role="status">
+          Este equipo no puede crear el vídeo por la vía rápida. Se usa FFmpeg, que puede tardar más.
+        </p>
+      )}
       <button
         type="button"
         className="secundario"

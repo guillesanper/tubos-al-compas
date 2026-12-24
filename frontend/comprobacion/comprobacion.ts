@@ -1,5 +1,5 @@
 /**
- * Exporta un vídeo como lo hará la aplicación y envía el resultado al servidor.
+ * Exporta un vídeo como lo hace la aplicación y envía el resultado al servidor.
  *
  * La abre herramientas/exportacion.py en un navegador o en la ventana de
  * escritorio. No forma parte de la aplicación.
@@ -7,28 +7,46 @@
 
 import { exportarVideo } from "../src/exportador/exportar";
 import type { Formato } from "../src/exportador/formato";
-import type { Escena, RecepcionVideo } from "../src/puente/contratos";
+import type { Via } from "../src/exportador/mensajes";
+import type { ApiPuente, Escena } from "../src/puente/contratos";
 import { ErrorPuente } from "../src/puente/puente";
 
 interface Prueba {
   escena: Escena;
   anticipacion: number;
   formato: Formato;
-  recepcion: RecepcionVideo;
   /** Donde se envía el informe. */
   informe: string;
+  /** Quita WebCodecs de la página, como en un navegador que no lo tiene. */
+  sin_webcodecs: boolean;
   /** Fotograma en el que se cancela, o `null` para llegar al final. */
   cancelar_en: number | null;
 }
 
+const METODOS = [
+  "estado_aplicacion",
+  "abrir_recepcion_video",
+  "codificar_video",
+  "consultar_trabajo",
+  "cancelar_trabajo",
+] as const satisfies ReadonlyArray<keyof ApiPuente>;
+
+/** Fuera de la aplicación no hay puente: la herramienta atiende las llamadas por HTTP. */
+const llamarPorHttp =
+  (metodo: string) =>
+  async (...argumentos: unknown[]) =>
+    (
+      await fetch(`../../puente/${metodo}`, { method: "POST", body: JSON.stringify(argumentos) })
+    ).json();
+
 const estado = document.querySelector("#estado")!;
 
 async function ejecutar(prueba: Prueba): Promise<object> {
-  const { escena, anticipacion, formato, recepcion, cancelar_en } = prueba;
-  // Fuera de la aplicación no hay puente: solo hace falta esta llamada.
-  const abrir_recepcion_video = async () => ({ ok: true, datos: recepcion, error: null }) as const;
-  window.pywebview = { api: { estado_aplicacion: async () => null!, abrir_recepcion_video } };
+  const { escena, anticipacion, formato, sin_webcodecs, cancelar_en } = prueba;
+  window.pywebview = { api: Object.fromEntries(METODOS.map((m) => [m, llamarPorHttp(m)])) };
+  if (sin_webcodecs) Object.assign(window, { VideoEncoder: undefined });
 
+  const vias: Via[] = [];
   const control = new AbortController();
   const inicio = performance.now();
   try {
@@ -37,15 +55,17 @@ async function ejecutar(prueba: Prueba): Promise<object> {
       anticipacion,
       formato,
       senal: control.signal,
+      alElegirVia: (via) => vias.push(via),
       alAvanzar: (hechos, total) => {
         estado.textContent = `Exportando: ${hechos} de ${total} fotogramas`;
         if (cancelar_en !== null && hechos >= cancelar_en) control.abort();
       },
     });
-    return { fin: "terminado", video, segundos: (performance.now() - inicio) / 1000 };
+    return { fin: "terminado", vias, video, segundos: (performance.now() - inicio) / 1000 };
   } catch (fallo) {
-    if (control.signal.aborted) return { fin: "cancelado" };
-    return { fin: "error", error: fallo instanceof ErrorPuente ? fallo.detalle : String(fallo) };
+    if (control.signal.aborted) return { fin: "cancelado", vias };
+    const error = fallo instanceof ErrorPuente ? fallo.detalle : String(fallo);
+    return { fin: "error", vias, error };
   }
 }
 

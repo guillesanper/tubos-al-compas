@@ -59,3 +59,6 @@ jobs:
       - name: Exportar la demostración en WebView2
         timeout-minutes: 5
         run: uv run python herramientas/exportacion.py --alto 720 --fps 30
+      - name: Exportarla también con FFmpeg, sin WebCodecs
+        timeout-minutes: 5
+        run: uv run python herramientas/exportacion.py --alto 720 --fps 30 --ffmpeg

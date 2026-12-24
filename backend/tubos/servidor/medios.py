@@ -4,8 +4,9 @@ import contextlib
 import uuid
 from pathlib import Path
 
-from tubos.contratos import RecepcionVideo
+from tubos.contratos import RecepcionVideo, VideoRecibido
 from tubos.errores import ErrorTubos
+from tubos.servidor.entradas import EntradaFotogramas
 from tubos.servidor.recepciones import Recepcion, RecepcionCerrada
 from tubos.servidor.registro import RegistroArchivos
 from tubos.servidor.servidor import ServidorLocal
@@ -24,8 +25,7 @@ class Medios:
 
     def publicar(self, ruta: Path) -> str:
         """Mueve el archivo a la carpeta de medios y devuelve su dirección completa."""
-        self._carpeta.mkdir(parents=True, exist_ok=True)
-        destino = self._carpeta / f"{uuid.uuid4().hex}{ruta.suffix}"
+        destino = self._ruta_nueva(ruta.suffix)
         ruta.replace(destino)
         return self._servidor.url(self._archivos.registrar(destino))
 
@@ -43,9 +43,30 @@ class Medios:
 
     def abrir_recepcion(self) -> RecepcionVideo:
         """Prepara un archivo vacío para que la interfaz envíe ahí un vídeo."""
+        return self._registrar(self._ruta_nueva(".mp4"))
+
+    def recibir(self, video: Path) -> VideoRecibido:
+        """Se queda con un vídeo ya terminado, como si lo hubiera enviado la interfaz."""
+        tamano = video.stat().st_size
+        ruta = self._ruta_nueva(".mp4")
+        video.replace(ruta)
+        recepcion = self._registrar(ruta)
+        return VideoRecibido(id=recepcion.id, direccion=recepcion.direccion, tamano=tamano)
+
+    def abrir_entrada(self, entrada: EntradaFotogramas) -> str:
+        """Devuelve la dirección completa a la que se envían los fotogramas."""
+        return self._servidor.url(self._archivos.registrar_entrada(entrada))
+
+    def cerrar_entrada(self, direccion: str, entrada: EntradaFotogramas) -> None:
+        self._archivos.retirar_entrada(direccion.removeprefix(self._servidor.url("")))
+        entrada.cerrar()
+
+    def _ruta_nueva(self, extension: str) -> Path:
         self._carpeta.mkdir(parents=True, exist_ok=True)
-        recepcion = Recepcion(self._carpeta / f"{uuid.uuid4().hex}.mp4")
-        identificador = self._archivos.registrar_recepcion(recepcion)
+        return self._carpeta / f"{uuid.uuid4().hex}{extension}"
+
+    def _registrar(self, ruta: Path) -> RecepcionVideo:
+        identificador = self._archivos.registrar_recepcion(Recepcion(ruta))
         return RecepcionVideo(id=identificador, direccion=self._servidor.url(identificador))
 
     def completar_recepcion(self, identificador: str, tamano: int) -> Path:

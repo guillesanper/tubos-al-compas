@@ -2,6 +2,7 @@
 
 import { ErrorPuente } from "../puente/puente";
 import { crearVideo } from "./crear";
+import { enviarFotogramas } from "./fotogramas";
 import { cargarLetra } from "./letra";
 import type { Encargo, Mensaje } from "./mensajes";
 
@@ -15,7 +16,8 @@ const trabajador = self as unknown as {
 trabajador.onmessage = async ({ data: encargo }) => {
   try {
     await cargarLetra(trabajador.fonts);
-    const video = await crearVideo(encargo, (hechos, total) =>
+    const crear = encargo.via === "webcodecs" ? crearVideo : enviarFotogramas;
+    const video = await crear(encargo, (hechos, total) =>
       trabajador.postMessage({ tipo: "avance", hechos, total }),
     );
     trabajador.postMessage({ tipo: "terminado", video });

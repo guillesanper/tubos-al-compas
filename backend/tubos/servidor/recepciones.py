@@ -31,13 +31,14 @@ class Recepcion:
 
     Los trozos pueden volver sobre lo ya escrito, porque la cabecera de un MP4 se
     corrige al final, pero no dejar huecos. El archivo solo se abre mientras se
-    escribe: así Windows permite borrarlo en cualquier momento.
+    escribe: así Windows permite borrarlo en cualquier momento. Si ya existe, se
+    da por recibido lo que contiene.
     """
 
     def __init__(self, ruta: Path) -> None:
-        ruta.touch(exist_ok=False)
+        ruta.touch()
         self._ruta = ruta
-        self._tamano = 0
+        self._tamano = ruta.stat().st_size
         self._cerrada = False
         self._cerrojo = threading.Lock()
 

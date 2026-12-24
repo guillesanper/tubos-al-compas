@@ -10,6 +10,11 @@ export interface Cancion {
   audio: string;
 }
 
+export interface CodificacionIniciada {
+  job_id: string;
+  direccion: string;
+}
+
 export interface Compas {
   t: number;
   numero: number;
@@ -96,9 +101,16 @@ export interface VideoGuardado {
   tamano: number;
 }
 
+export interface VideoRecibido {
+  id: string;
+  direccion: string;
+  tamano: number;
+}
+
 export interface ApiPuente {
   abrir_recepcion_video(): Promise<Respuesta<RecepcionVideo>>;
   cancelar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
+  codificar_video(ancho: number, alto: number, fps: number, fotogramas: number): Promise<Respuesta<CodificacionIniciada>>;
   comprobar_programas(): Promise<Respuesta<TrabajoIniciado>>;
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;

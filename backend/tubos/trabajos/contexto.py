@@ -3,6 +3,7 @@
 import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import BinaryIO
 
 from tubos.errores import ErrorTubos
 from tubos.trabajos.procesos import ejecutar_proceso
@@ -36,12 +37,18 @@ class ContextoTrabajo:
         self,
         orden: Sequence[str | Path],
         al_leer_linea: Callable[[str], None] | None = None,
+        al_abrir_entrada: Callable[[BinaryIO], None] | None = None,
     ) -> str:
-        """Ejecuta un programa externo y devuelve lo que ha escrito."""
+        """Ejecuta un programa externo y devuelve lo que ha escrito.
+
+        `al_abrir_entrada` funciona como en `ejecutar_proceso`.
+        """
         self.comprobar_cancelacion()
         nombre = Path(orden[0]).stem
         try:
-            codigo, salida = ejecutar_proceso(orden, self._cancelado, al_leer_linea)
+            codigo, salida = ejecutar_proceso(
+                orden, self._cancelado, al_leer_linea, al_abrir_entrada
+            )
         except OSError as fallo:
             raise ErrorTubos(
                 "programa_no_arranca",

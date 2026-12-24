@@ -14,7 +14,8 @@ from tubos.servidor.recepciones import RecepcionCerrada, TrozoMalSituado, interp
 from tubos.servidor.registro import RegistroArchivos
 
 _BLOQUE = 256 * 1024
-# Un trozo se guarda en memoria hasta que llega entero. La interfaz envía 1 MiB.
+# Un trozo se guarda en memoria hasta que llega entero. La interfaz envía 1 MiB de vídeo o
+# un fotograma, que a 1080p ocupa 3 MB.
 _TROZO_MAXIMO = 16 * 1024 * 1024
 # pywebview necesita 'unsafe-eval' para comunicarse con la página. Los scripts
 # solo pueden venir de este servidor.
@@ -71,7 +72,7 @@ class _Peticion(BaseHTTPRequestHandler):
         self._atender(con_cuerpo=False)
 
     def do_PUT(self) -> None:
-        """Escribe un trozo en una recepción, en la posición que indica Content-Range."""
+        """Escribe un trozo o un fotograma en la posición que indica Content-Range."""
         direccion = self._autorizar()
         longitud = self._longitud()
         if direccion is None:
@@ -80,8 +81,8 @@ class _Peticion(BaseHTTPRequestHandler):
             return self.send_error(HTTPStatus.LENGTH_REQUIRED)
         if longitud > _TROZO_MAXIMO:
             return self.send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-        recepcion = self.server.registro.buscar_recepcion(direccion)
-        if recepcion is None:
+        destino = self.server.registro.buscar_escribible(direccion)
+        if destino is None:
             return self._rechazar(HTTPStatus.NOT_FOUND)
         posicion = interpretar_trozo(self.headers.get("Content-Range"), longitud)
         if posicion is None:
@@ -92,7 +93,7 @@ class _Peticion(BaseHTTPRequestHandler):
             self.close_connection = True
             return
         try:
-            recepcion.escribir(posicion, datos)
+            destino.escribir(posicion, datos)
         except RecepcionCerrada:
             return self.send_error(HTTPStatus.NOT_FOUND)
         except TrozoMalSituado:

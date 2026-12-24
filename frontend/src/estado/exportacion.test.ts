@@ -3,12 +3,11 @@ import type { Exportacion, VideoExportado } from "../exportador/exportar";
 import type { Cancion, Escena, Trabajo } from "../puente/contratos";
 import { bien, publicar, trabajo } from "../puente/puente.prueba";
 import { ErrorPuente } from "../puente/puente";
-import { FORMATOS, usarExportacion } from "./exportacion";
+import { usarExportacion } from "./exportacion";
 import { usarReproduccion } from "./reproduccion";
 
-const simulado = vi.hoisted(() => ({ exportarVideo: vi.fn(), admiteH264: vi.fn() }));
+const simulado = vi.hoisted(() => ({ exportarVideo: vi.fn() }));
 vi.mock("../exportador/exportar", () => ({ exportarVideo: simulado.exportarVideo }));
-vi.mock("../exportador/compatibilidad", () => ({ admiteH264: simulado.admiteH264 }));
 
 const escena = { titulo: "Prueba", duracion: 8 } as Escena;
 const cancion: Cancion = { escena, audio: "http://127.0.0.1:1/clave/medios/1" };
@@ -125,12 +124,16 @@ test.each([
   expect(estado()).toMatchObject({ error: null, guardado });
 });
 
-test("sabe en qué formatos puede exportar", async () => {
-  simulado.admiteH264.mockImplementation(async ({ fps }) => fps === 30);
-  await estado().comprobarFormatos();
-  expect(FORMATOS).toHaveLength(4);
-  expect(estado().admitidos!.map(({ alto, fps }) => [alto, fps])).toEqual([
-    [720, 30],
-    [1080, 30],
-  ]);
+test("si cambia de vía, el avance vuelve a empezar", async () => {
+  const avances: unknown[] = [];
+  simulado.exportarVideo.mockImplementation(async ({ alAvanzar, alElegirVia }) => {
+    alElegirVia("webcodecs");
+    alAvanzar(120, 300);
+    alElegirVia("ffmpeg");
+    avances.push([estado().via, estado().fotogramas.hechos]);
+    return video;
+  });
+  await estado().exportar();
+  expect(avances).toEqual([["ffmpeg", 0]]);
+  expect(estado()).toMatchObject({ error: null, guardado });
 });

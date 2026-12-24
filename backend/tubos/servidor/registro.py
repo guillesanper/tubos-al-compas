@@ -5,6 +5,7 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
+from tubos.servidor.entradas import EntradaFotogramas
 from tubos.servidor.recepciones import Recepcion
 
 # Tabla propia: en Windows, el módulo mimetypes lee el registro del sistema y
@@ -49,6 +50,7 @@ class RegistroArchivos:
     def __init__(self) -> None:
         self._archivos: dict[str, Archivo] = {}
         self._recepciones: dict[str, Recepcion] = {}
+        self._entradas: dict[str, EntradaFotogramas] = {}
         self._cerrojo = threading.Lock()
 
     def registrar_carpeta(self, prefijo: str, carpeta: Path) -> None:
@@ -83,9 +85,20 @@ class RegistroArchivos:
             self._recepciones[direccion] = recepcion
         return direccion
 
-    def buscar_recepcion(self, direccion: str) -> Recepcion | None:
+    def registrar_entrada(self, entrada: EntradaFotogramas) -> str:
+        """Permite enviar fotogramas a la entrada y devuelve su dirección relativa."""
+        direccion = f"entradas/{secrets.token_urlsafe(16)}"
         with self._cerrojo:
-            return self._recepciones.get(direccion)
+            self._entradas[direccion] = entrada
+        return direccion
+
+    def retirar_entrada(self, direccion: str) -> None:
+        with self._cerrojo:
+            self._entradas.pop(direccion, None)
+
+    def buscar_escribible(self, direccion: str) -> Recepcion | EntradaFotogramas | None:
+        with self._cerrojo:
+            return self._recepciones.get(direccion) or self._entradas.get(direccion)
 
     def retirar_recepcion(self, direccion: str) -> Recepcion | None:
         with self._cerrojo:

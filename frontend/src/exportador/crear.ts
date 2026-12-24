@@ -1,4 +1,4 @@
-/** Crea el vídeo, sin audio, y lo envía. Se ejecuta en el worker. */
+/** Crea el vídeo con WebCodecs, sin audio, y lo envía. Se ejecuta en el worker. */
 
 import {
   EncodedPacket,
@@ -7,18 +7,18 @@ import {
   Output,
   StreamTarget,
 } from "mediabunny";
-import { dibujar } from "../motor-animacion/dibujar";
 import { ErrorPuente } from "../puente/puente";
 import { Codificador } from "./codificador";
 import { buscarConfiguracion, SIN_H264 } from "./compatibilidad";
 import { crearEnvio, TAMANO_TROZO } from "./envio";
-import { contarFotogramas, instanteDelFotograma } from "./formato";
+import { dibujarFotogramas } from "./fotogramas";
 import type { Encargo, VideoCreado } from "./mensajes";
 
 export async function crearVideo(
-  { escena, anticipacion, formato, direccion }: Encargo,
+  encargo: Encargo,
   alAvanzar: (hechos: number, total: number) => void,
 ): Promise<VideoCreado> {
+  const { formato, direccion } = encargo;
   const { ancho, alto, fps } = formato;
   const configuracion = await buscarConfiguracion(formato);
   if (!configuracion) throw new ErrorPuente(SIN_H264);
@@ -44,13 +44,12 @@ export async function crearVideo(
     codificados++;
     return pista.add(EncodedPacket.fromEncodedChunk(trozo), datos);
   });
-  const total = contarFotogramas(escena.duracion, fps, anticipacion);
-  for (let n = 0; n < total; n++) {
-    dibujar(contexto, escena, instanteDelFotograma(n, fps, anticipacion), { anticipacion });
-    await codificador.codificar(lienzo, n);
-    // Dos avisos por segundo de vídeo bastan para la barra de progreso.
-    if ((n + 1) % (fps / 2) === 0) alAvanzar(n + 1, total);
-  }
+  const total = await dibujarFotogramas(
+    encargo,
+    contexto,
+    (n) => codificador.codificar(lienzo, n),
+    alAvanzar,
+  );
   await codificador.terminar();
   if (codificados !== total) {
     throw new Error(`Han salido ${codificados} fotogramas de ${total}.`);

@@ -145,3 +145,23 @@ def test_cerrar_cancela_borra_y_no_admite_mas(tmp_path):
     assert not (tmp_path / "temporales").exists()
     with pytest.raises(ErrorTubos, match="cerrando"):
         gestor.iniciar("prueba", lambda c: None)
+
+
+def test_escribir_mucho_no_bloquea_aunque_el_programa_responda_mucho(gestor):
+    lineas = []
+    orden = [sys.executable, "-c", "import sys\nfor linea in sys.stdin: print(linea, end='')"]
+
+    def funcion(contexto):
+        def escribir(entrada):
+            with entrada:
+                entrada.write(b"0123456789\n" * 100_000)
+
+        contexto.ejecutar(
+            orden,
+            lineas.append,
+            lambda entrada: threading.Thread(target=escribir, args=(entrada,)).start(),
+        )
+
+    trabajo = esperar_final(gestor, gestor.iniciar("prueba", funcion))
+    assert trabajo.estado == EstadoTrabajo.COMPLETADO, trabajo.error
+    assert len(lineas) == 100_000

@@ -61,6 +61,22 @@ class RecepcionVideo(Contrato):
     direccion: str
 
 
+class CodificacionIniciada(Contrato):
+    """Trabajo que crea un vídeo con FFmpeg. Su resultado es un `VideoRecibido`."""
+
+    job_id: str
+    # Dirección completa: PUT envía un fotograma en YUV 4:2:0, entero y en orden.
+    direccion: str
+
+
+class VideoRecibido(Contrato):
+    """Un vídeo sin audio que espera en el backend, igual que si lo enviara la interfaz."""
+
+    id: str
+    direccion: str
+    tamano: int
+
+
 class DestinoVideo(Contrato):
     id: str
     # Solo para mostrarla.

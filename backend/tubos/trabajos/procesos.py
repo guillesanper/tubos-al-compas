@@ -8,6 +8,7 @@ import threading
 from collections import deque
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import BinaryIO
 
 from tubos.rutas import ES_WINDOWS
 
@@ -36,11 +37,16 @@ def ejecutar_proceso(
     orden: Sequence[str | Path],
     cancelado: threading.Event,
     al_leer_linea: Callable[[str], None] | None = None,
+    al_abrir_entrada: Callable[[BinaryIO], None] | None = None,
 ) -> tuple[int, str]:
     """Ejecuta un programa y devuelve su código de salida y sus últimas líneas.
 
     Si se activa `cancelado`, o falla `al_leer_linea`, termina el programa y
     sus procesos hijos antes de volver.
+
+    `al_abrir_entrada` recibe la entrada del programa y vuelve enseguida: quien escriba
+    en ella lo hace desde otro hilo y la cierra al acabar. Si el programa termina antes,
+    escribir falla con `OSError` o `ValueError`. Sin esta función, la entrada está vacía.
     """
     opciones = (
         {"creationflags": subprocess.CREATE_NO_WINDOW}
@@ -49,7 +55,7 @@ def ejecutar_proceso(
     )
     proceso = subprocess.Popen(
         [str(parte) for parte in orden],
-        stdin=subprocess.DEVNULL,
+        stdin=subprocess.PIPE if al_abrir_entrada else subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -73,6 +79,8 @@ def ejecutar_proceso(
     lector = threading.Thread(target=leer, name="salida-de-proceso", daemon=True)
     lector.start()
     try:
+        if al_abrir_entrada:
+            al_abrir_entrada(proceso.stdin.buffer)
         while proceso.poll() is None and not cancelado.is_set() and not fallos:
             try:
                 proceso.wait(timeout=0.05)
@@ -81,6 +89,10 @@ def ejecutar_proceso(
     finally:
         if proceso.poll() is None:
             _terminar_arbol(proceso)
+        if proceso.stdin:
+            # Ya no la lee nadie: puede fallar al vaciar lo que quedara por escribir.
+            with contextlib.suppress(OSError, ValueError):
+                proceso.stdin.close()
         lector.join(timeout=5)
         if not lector.is_alive():
             proceso.stdout.close()

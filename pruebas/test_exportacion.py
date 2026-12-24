@@ -4,8 +4,11 @@ Necesita FFmpeg, npm y Chrome, Chromium o Edge con H.264.
 """
 
 import shutil
+import subprocess
+import sys
 from fractions import Fraction
 
+import numpy as np
 import pytest
 from exportacion import (
     ANTICIPACION,
@@ -17,6 +20,10 @@ from exportacion import (
 )
 from tubos.audio.demostracion import crear_audio, crear_escena
 from tubos.contratos import Compas, EstadoTrabajo, Golpe, Pulso
+from tubos.exportacion import codificacion
+from tubos.rutas import buscar_programa
+
+VIAS = ("webcodecs", "ffmpeg")
 
 
 @pytest.fixture(scope="module")
@@ -38,10 +45,13 @@ def escena_corta():
     )
 
 
+@pytest.mark.parametrize("via", VIAS)
 @pytest.mark.parametrize(("alto", "fps"), [(720, 30), (720, 60), (1080, 30), (1080, 60)])
-def test_el_video_tiene_los_fotogramas_exactos(pagina, escena_corta, tmp_path, alto, fps):
-    resultado = exportar(pagina, escena_corta, alto, fps, tmp_path)
+def test_el_video_tiene_los_fotogramas_exactos(pagina, escena_corta, tmp_path, alto, fps, via):
+    resultado = exportar(pagina, escena_corta, alto, fps, tmp_path, sin_webcodecs=via == "ffmpeg")
     assert resultado.informe["fin"] == "terminado", resultado.informe
+    # Sin WebCodecs pasa sola a FFmpeg.
+    assert resultado.informe["vias"] == [via]
     assert resultado.restos == []
 
     # De -2 s a 1,01 s: 3,01 s, más el fotograma inicial.
@@ -58,47 +68,133 @@ def test_el_video_tiene_los_fotogramas_exactos(pagina, escena_corta, tmp_path, a
     assert video["tiempos"] == [Fraction(n, fps) for n in range(esperados)]
 
 
-def test_exporta_la_demostracion_completa_con_audio(pagina, tmp_path):
-    escena = crear_escena()
-    resultado = exportar(pagina, escena, 720, 30, tmp_path)
-    assert resultado.informe["fin"] == "terminado", resultado.informe
-    esperados = int((escena.duracion + ANTICIPACION) * 30 + 1e-6) + 1
-    audio = tmp_path / "demostracion.wav"
-    crear_audio(audio)
-    destino = tmp_path / "demostracion.mp4"
-    trabajo = unir(resultado.video, audio, destino, esperados / 30)
-    assert trabajo.estado == EstadoTrabajo.COMPLETADO, trabajo.error
+@pytest.fixture(scope="module")
+def audio(tmp_path_factory):
+    ruta = tmp_path_factory.mktemp("audio") / "demostracion.wav"
+    crear_audio(ruta)
+    return ruta
 
-    final = analizar_video(destino)
+
+@pytest.fixture(scope="module")
+def demostraciones(pagina, audio, tmp_path_factory):
+    """La demostración completa, con audio, por cada vía."""
+    finales = {}
+    for via in VIAS:
+        carpeta = tmp_path_factory.mktemp(via)
+        resultado = exportar(
+            pagina, crear_escena(), 720, 30, carpeta, sin_webcodecs=via == "ffmpeg"
+        )
+        assert resultado.informe["fin"] == "terminado", resultado.informe
+        assert resultado.informe["vias"] == [via]
+        assert resultado.informe["video"]["fotogramas"] == 1213
+        finales[via] = carpeta / "demostracion.mp4"
+        trabajo = unir(resultado.video, audio, finales[via], 1213 / 30)
+        assert trabajo.estado == EstadoTrabajo.COMPLETADO, trabajo.error
+    return finales
+
+
+@pytest.mark.parametrize("via", VIAS)
+def test_exporta_la_demostracion_completa_con_audio(demostraciones, audio, via):
+    escena = crear_escena()
+    esperados = int((escena.duracion + ANTICIPACION) * 30 + 1e-6) + 1
+    final = analizar_video(demostraciones[via])
     assert final["errores"] == ""
     assert final["pistas"] == ["video", "audio"]
-    assert resultado.informe["video"]["fotogramas"] == final["fotogramas"] == esperados == 1213
+    assert final["fotogramas"] == esperados == 1213
+    assert final["duracion"] == Fraction(esperados, 30)
     assert final["tiempos"] == [Fraction(n, 30) for n in range(esperados)]
     # El audio retrasado termina con la escena, dentro del último fotograma.
     assert 0 <= final["duracion"] - final["audio"]["duracion"] <= Fraction(1, 30)
     assert escena.golpes[0].t == 0
-    retraso, primer_golpe = medir_retraso(destino, audio)
+    retraso, primer_golpe = medir_retraso(demostraciones[via], audio)
     assert retraso == pytest.approx(ANTICIPACION, abs=0.001)
     assert primer_golpe == pytest.approx(ANTICIPACION, abs=0.01)
 
 
-def test_cancelar_no_deja_restos(pagina, tmp_path):
-    resultado = exportar(pagina, crear_escena(), 1080, 60, tmp_path, cancelar_en=600)
+def _planos(video, segundo):
+    """Un fotograma decodificado, sin convertir sus colores: Y, U y V."""
+    orden = [buscar_programa("ffmpeg"), "-v", "error", "-ss", str(segundo), "-i", video]
+    salida = subprocess.run(
+        [*orden, "-frames:v", "1", "-f", "rawvideo", "-"],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    )
+    valores = np.frombuffer(salida.stdout, np.uint8).astype(int)
+    luz = 1280 * 720
+    assert len(valores) == luz * 3 // 2
+    return valores[:luz], valores[luz : luz * 5 // 4], valores[luz * 5 // 4 :]
+
+
+def test_las_dos_vias_dan_la_misma_imagen(demostraciones):
+    una, otra = (analizar_video(demostraciones[via]) for via in VIAS)
+    assert una["color"] == otra["color"]
+    for segundo in (0, 2, 9.5, 21, 40):
+        planos = (_planos(demostraciones[via], segundo) for via in VIAS)
+        for nombre, a, b in zip("YUV", *planos, strict=True):
+            # Las dos comprimen con pérdida: la media es de más o menos un nivel de 255.
+            assert np.abs(a - b).mean() < 2, f"{nombre} en {segundo} s"
+
+
+@pytest.mark.parametrize("via", VIAS)
+def test_cancelar_no_deja_restos(pagina, tmp_path, via):
+    resultado = exportar(
+        pagina,
+        crear_escena(),
+        1080,
+        60,
+        tmp_path,
+        cancelar_en={"webcodecs": 600, "ffmpeg": 300}[via],
+        sin_webcodecs=via == "ffmpeg",
+    )
     assert resultado.informe["fin"] == "cancelado", resultado.informe
+    assert resultado.informe["vias"] == [via]
     # Se ha cancelado con parte del vídeo ya en el disco.
     assert resultado.maximo_recibido > 0
     assert resultado.video is None
     assert resultado.restos == []
 
 
-def test_sin_webcodecs_lo_explica_y_no_deja_restos(pagina, escena_corta, tmp_path):
+def test_si_falla_ffmpeg_lo_explica_y_no_deja_restos(pagina, escena_corta, tmp_path, monkeypatch):
+    # Lee unos cuantos fotogramas, deja un archivo a medias y termina mal.
+    codigo = (
+        "import sys; open(sys.argv[1], 'wb').write(sys.stdin.buffer.read(20_000_000)); "
+        "print('disco lleno'); sys.exit(1)"
+    )
+    monkeypatch.setattr(
+        codificacion, "_orden", lambda *datos: [sys.executable, "-c", codigo, datos[-1]]
+    )
+    resultado = exportar(pagina, escena_corta, 720, 30, tmp_path, sin_webcodecs=True)
+    assert resultado.informe["fin"] == "error", resultado.informe
+    assert resultado.informe["error"]["codigo"] == "codificacion_fallida"
+    assert "disco lleno" in resultado.informe["error"]["mensaje"]
+    assert resultado.restos == []
+
+
+# Lo que se añade al worker, y nada más que al worker: la página sigue creyendo que hay H.264.
+_SIN_CODIFICADOR = "self.VideoEncoder = undefined;"
+_FALLA_A_MEDIAS = """\
+self.VideoEncoder = class extends self.VideoEncoder {
+  veces = 0;
+  encode(...datos) {
+    if (++this.veces === 60) throw new DOMException("Fallo simulado", "EncodingError");
+    super.encode(...datos);
+  }
+};
+"""
+
+
+@pytest.mark.parametrize("cambio", [_SIN_CODIFICADOR, _FALLA_A_MEDIAS], ids=["falta", "a_medias"])
+def test_si_h264_falla_empieza_de_nuevo_con_ffmpeg(pagina, escena_corta, tmp_path, cambio):
     copia = tmp_path / "pagina"
     shutil.copytree(pagina, copia)
     [trabajador] = copia.glob("assets/trabajador-*.js")
     codigo = trabajador.read_text(encoding="utf-8")
-    trabajador.write_text(f"self.VideoEncoder = undefined;{codigo}", encoding="utf-8")
+    trabajador.write_text(cambio + codigo, encoding="utf-8")
 
     resultado = exportar(copia, escena_corta, 720, 30, tmp_path)
-    assert resultado.informe["fin"] == "error", resultado.informe
-    assert resultado.informe["error"]["codigo"] == "h264_no_disponible"
+    assert resultado.informe["fin"] == "terminado", resultado.informe
+    assert resultado.informe["vias"] == ["webcodecs", "ffmpeg"]
+    # Del primer intento no queda nada, ni en el disco ni en el vídeo.
     assert resultado.restos == []
+    assert analizar_video(resultado.video)["tiempos"] == [Fraction(n, 30) for n in range(91)]

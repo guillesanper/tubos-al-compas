@@ -13,18 +13,23 @@ const DISCO_SIN_ESPACIO = 507;
 /**
  * Envía el vídeo al servidor local mientras se crea, sin tenerlo entero en
  * memoria. Cada trozo espera al anterior, y eso frena al codificador si hace falta.
- * `alEnviar` recibe la posición en la que acaba cada trozo ya guardado.
+ * `alEnviar` recibe la posición en la que acaba cada trozo ya guardado y `enEspera`
+ * es el número de trozos que puede haber sin guardar.
  */
 export function crearEnvio(
   direccion: string,
   alEnviar: (fin: number) => void,
+  enEspera = 1,
 ): WritableStream<Trozo> {
-  return new WritableStream({
-    write: async ({ data, position }) => {
-      await enviar(direccion, data, position);
-      alEnviar(position + data.byteLength);
+  return new WritableStream(
+    {
+      write: async ({ data, position }) => {
+        await enviar(direccion, data, position);
+        alEnviar(position + data.byteLength);
+      },
     },
-  });
+    { highWaterMark: enEspera },
+  );
 }
 
 async function enviar(

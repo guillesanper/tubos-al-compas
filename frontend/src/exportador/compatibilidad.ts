@@ -1,6 +1,7 @@
 import type { ErrorApi } from "../puente/contratos";
 import { type Formato, tasaDeBits } from "./formato";
 
+/** No llega al usuario: con este código, `exportarVideo` pasa a FFmpeg. */
 export const SIN_H264: ErrorApi = {
   codigo: "h264_no_disponible",
   mensaje: "Este equipo no puede crear vídeo H.264 con el tamaño y los fotogramas elegidos.",
@@ -42,7 +43,7 @@ export async function buscarConfiguracion(formato: Formato): Promise<VideoEncode
   return null;
 }
 
-/** Para saberlo antes de empezar. `exportarVideo` lo comprueba también. */
+/** Para elegir la vía antes de empezar. */
 export async function admiteH264(formato: Formato): Promise<boolean> {
   return (await buscarConfiguracion(formato)) !== null;
 }

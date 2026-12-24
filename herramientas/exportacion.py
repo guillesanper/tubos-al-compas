@@ -4,11 +4,13 @@ Exporta la demostración y la deja en build/exportacion:
 
     uv run python herramientas/exportacion.py
     uv run python herramientas/exportacion.py --alto 720 --fps 30 --navegador
+    uv run python herramientas/exportacion.py --ffmpeg
 
 Las pruebas usan `exportar`, `unir`, `analizar_video` y `medir_retraso`.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -20,22 +22,27 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
+from http import HTTPStatus
 from pathlib import Path
 
 import numpy as np
 import webview
+from tubos.api.puente import Puente
 from tubos.audio.demostracion import crear_audio, crear_escena
 from tubos.contratos import Escena, EstadoTrabajo, Trabajo
 from tubos.errores import ErrorTubos
+from tubos.exportacion.destinos import Destinos
 from tubos.exportacion.union import MUESTRAS_POR_SEGUNDO, unir_video
 from tubos.rutas import ES_WINDOWS, buscar_programa, raiz
 from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
+from tubos.servidor.servidor import _Peticion
 from tubos.trabajos import GestorTrabajos
 from tubos.trabajos.procesos import ejecutar_proceso
 
 DESTINO = Path("build/exportacion")
 ANTICIPACION = 2.0
 _ANCHOS = {720: 1280, 1080: 1920}
+_COLORES = ("pix_fmt", "color_range", "color_space", "color_transfer", "color_primaries")
 _NAVEGADORES = ("google-chrome", "chromium", "chrome", "msedge")
 
 
@@ -44,7 +51,7 @@ class Resultado:
     informe: dict
     video: Path | None
     restos: list[Path]
-    """Lo que queda en la carpeta de medios, aparte del vídeo."""
+    """Lo que queda en las carpetas de medios y de trabajos, aparte del vídeo."""
     maximo_recibido: int
     """Bytes que han llegado a ocupar los archivos durante la exportación."""
 
@@ -53,7 +60,7 @@ class Resultado:
 class _Vigilante:
     """Espera el informe de la página y mira cuánto va llegando."""
 
-    medios: Path
+    carpetas: list[Path]
     informe: Path
     maximo: int = 0
     datos: dict | None = None
@@ -61,16 +68,37 @@ class _Vigilante:
     def esperar(self, limite: float) -> None:
         fin = time.monotonic() + limite
         while time.monotonic() < fin:
-            for archivo in self.medios.glob("*"):
-                try:
+            for archivo in archivos_en(self.carpetas):
+                with contextlib.suppress(OSError):
                     self.maximo = max(self.maximo, archivo.stat().st_size)
-                except FileNotFoundError:
-                    continue
             try:
                 self.datos = json.loads(self.informe.read_text(encoding="utf-8"))
                 return
             except (json.JSONDecodeError, FileNotFoundError):
                 time.sleep(0.02)
+
+
+def archivos_en(carpetas: list[Path]) -> list[Path]:
+    return [ruta for carpeta in carpetas for ruta in carpeta.rglob("*") if ruta.is_file()]
+
+
+def _atender_puente(servidor: ServidorLocal, puente: Puente) -> None:
+    """Atiende `POST puente/<función>`, con los argumentos en JSON.
+
+    En un navegador no hay pywebview, que es quien publica el puente en la aplicación.
+    """
+
+    class Peticion(_Peticion):
+        def do_POST(self) -> None:
+            funcion = (self._autorizar() or "").removeprefix("puente/")
+            argumentos = json.loads(self.rfile.read(self._longitud()))
+            cuerpo = json.dumps(getattr(puente, funcion)(*argumentos)).encode()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.end_headers()
+            self.wfile.write(cuerpo)
+
+    servidor._servidor.RequestHandlerClass = Peticion
 
 
 def compilar_pagina() -> Path:
@@ -137,20 +165,26 @@ def exportar(
     *,
     abrir: Callable[[str, Callable[[], None]], None] = abrir_navegador,
     cancelar_en: int | None = None,
+    sin_webcodecs: bool = False,
     limite: float = 120,
 ) -> Resultado:
-    """Exporta la escena en `carpeta` y espera a que termine."""
+    """Exporta la escena en `carpeta` y espera a que termine.
+
+    Con `sin_webcodecs`, la página no tiene `VideoEncoder` y la aplicación pasa sola a FFmpeg.
+    """
     archivos = RegistroArchivos()
     servidor = ServidorLocal(archivos)
     medios = Medios(carpeta / "medios", archivos, servidor)
     informes = Medios(carpeta / "informes", archivos, servidor)
-    recepcion = medios.abrir_recepcion()
+    carpetas = [carpeta / "medios", carpeta / "trabajos"]
+    trabajos = GestorTrabajos(carpeta / "trabajos")
+    _atender_puente(servidor, Puente(trabajos, medios, Destinos(lambda carpeta, nombre: None)))
     prueba = {
         "escena": escena.model_dump(mode="json"),
         "anticipacion": ANTICIPACION,
         "formato": {"ancho": _ANCHOS[alto], "alto": alto, "fps": fps},
-        "recepcion": recepcion.model_dump(mode="json"),
         "informe": informes.abrir_recepcion().direccion,
+        "sin_webcodecs": sin_webcodecs,
         "cancelar_en": cancelar_en,
     }
     datos = carpeta / "datos"
@@ -160,7 +194,7 @@ def exportar(
     archivos.registrar_carpeta("app", datos)
 
     informe = next((carpeta / "informes").iterdir())
-    vigilante = _Vigilante(carpeta / "medios", informe)
+    vigilante = _Vigilante(carpetas, informe)
     servidor.iniciar()
     try:
         direccion = servidor.url("app/comprobacion/index.html")
@@ -169,11 +203,12 @@ def exportar(
             raise TimeoutError("La página no ha enviado su informe a tiempo.")
         video = None
         if vigilante.datos["fin"] == "terminado":
-            tamano = vigilante.datos["video"]["tamano"]
-            video = medios.completar_recepcion(recepcion.id, tamano)
-        restos = [ruta for ruta in (carpeta / "medios").iterdir() if ruta != video]
+            creado = vigilante.datos["video"]
+            video = medios.completar_recepcion(creado["id"], creado["tamano"])
+        restos = [ruta for ruta in archivos_en(carpetas) if ruta != video]
         return Resultado(vigilante.datos, video, restos, vigilante.maximo)
     finally:
+        trabajos.cerrar()
         servidor.detener()
 
 
@@ -257,7 +292,7 @@ def analizar_video(video: Path) -> dict:
         "perfil": pista["profile"],
         "ancho": pista["width"],
         "alto": pista["height"],
-        "color": [pista.get(k) for k in ("pix_fmt", "color_range", "color_space")],
+        "color": [pista.get(k) for k in _COLORES],
         "fps": Fraction(pista["avg_frame_rate"]),
         "duracion": Fraction(pista["duration_ts"]) * base,
         "fotogramas": int(pista["nb_read_frames"]),
@@ -274,6 +309,9 @@ def main() -> int:
     opciones.add_argument(
         "--navegador", action="store_true", help="usa Chrome o Edge en lugar de la ventana"
     )
+    opciones.add_argument(
+        "--ffmpeg", action="store_true", help="quita WebCodecs para usar el plan B"
+    )
     elegido = opciones.parse_args()
 
     abrir = abrir_navegador if elegido.navegador else abrir_ventana
@@ -286,6 +324,7 @@ def main() -> int:
             elegido.fps,
             Path(temporal),
             abrir=abrir,
+            sin_webcodecs=elegido.ffmpeg,
             limite=600,
         )
         print(json.dumps(resultado.informe, ensure_ascii=False, indent=2))
@@ -295,7 +334,8 @@ def main() -> int:
         audio = Path(temporal) / "demostracion.wav"
         crear_audio(audio)
         DESTINO.mkdir(parents=True, exist_ok=True)
-        destino = (DESTINO / f"demostracion-{elegido.alto}p{elegido.fps}.mp4").resolve()
+        via = resultado.informe["vias"][-1]
+        destino = (DESTINO / f"demostracion-{elegido.alto}p{elegido.fps}-{via}.mp4").resolve()
         inicio = time.monotonic()
         union = unir(resultado.video, audio, destino, esperados / elegido.fps)
         if union.error:
