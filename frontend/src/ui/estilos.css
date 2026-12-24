@@ -1,0 +1,109 @@
+:root {
+  --fondo: #f3f6f7;
+  --papel: #ffffff;
+  --tinta: #17303a;
+  --tinta-suave: #4b626b;
+  --linea: #cfdadd;
+  --accion: #17303a;
+  --alerta: #a3242f;
+  color: var(--tinta);
+  background: var(--fondo);
+  font-family: "Lexend", sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 3rem 2rem;
+  display: grid;
+  gap: 1.5rem;
+}
+
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h1 {
+  font-size: 2.25rem;
+  line-height: 1.15;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+header p,
+.panel > p {
+  color: var(--tinta-suave);
+}
+
+.panel,
+.aviso {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: var(--papel);
+  border: 1px solid var(--linea);
+  border-radius: 0.75rem;
+}
+
+.aviso {
+  gap: 0.25rem;
+  border-color: var(--alerta);
+}
+
+.aviso strong {
+  color: var(--alerta);
+}
+
+dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+dt {
+  font-weight: 600;
+}
+
+.avance {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+progress {
+  flex: 1;
+  accent-color: var(--accion);
+}
+
+button {
+  justify-self: start;
+  padding: 0.75rem 1.25rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--papel);
+  background: var(--accion);
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #26505f;
+}
+
+button:focus-visible {
+  outline: 3px solid #2d8fb3;
+  outline-offset: 2px;
+}

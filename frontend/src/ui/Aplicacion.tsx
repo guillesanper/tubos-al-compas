@@ -1,0 +1,27 @@
+import { useEffect } from "react";
+import { usarAplicacion } from "../estado/aplicacion";
+import { AvisoError } from "./AvisoError";
+import { PanelProgramas } from "./PanelProgramas";
+
+export function Aplicacion() {
+  const aplicacion = usarAplicacion((estado) => estado.aplicacion);
+  const error = usarAplicacion((estado) => estado.error);
+  const conectar = usarAplicacion((estado) => estado.conectar);
+
+  useEffect(() => {
+    void conectar();
+  }, [conectar]);
+
+  return (
+    <main>
+      <header>
+        <h1>Tubos al compás</h1>
+        <p role="status">
+          {aplicacion ? `Versión ${aplicacion.version} en ${aplicacion.sistema}` : "Conectando…"}
+        </p>
+      </header>
+      {error && <AvisoError error={error} />}
+      {aplicacion && <PanelProgramas />}
+    </main>
+  );
+}
