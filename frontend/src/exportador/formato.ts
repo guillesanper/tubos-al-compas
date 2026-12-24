@@ -16,9 +16,12 @@ const TOLERANCIA = 1e-6;
 /**
  * Instante de la escena que muestra el fotograma `n`. Sale siempre de su número:
  * sumar duraciones acumularía error. Es negativo mientras cae el primer golpe.
+ *
+ * Lleva sumada la tolerancia, menos de 0,1 µs. Sin ella, un golpe que cae justo en un
+ * fotograma podría verse en el siguiente: la resta da a veces una pizca menos que su instante.
  */
 export function instanteDelFotograma(n: number, fps: number, anticipacion: number): number {
-  return n / fps - anticipacion;
+  return (n + TOLERANCIA) / fps - anticipacion;
 }
 
 /** Fotogramas desde `-anticipacion` hasta `duracion`, los dos incluidos. */

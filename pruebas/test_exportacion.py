@@ -22,6 +22,7 @@ from tubos.audio.demostracion import crear_audio, crear_escena
 from tubos.contratos import Compas, EstadoTrabajo, Golpe, Pulso
 from tubos.exportacion import codificacion
 from tubos.rutas import buscar_programa
+from verificar_sincronia import verificar
 
 VIAS = ("webcodecs", "ffmpeg")
 
@@ -109,6 +110,10 @@ def test_exporta_la_demostracion_completa_con_audio(demostraciones, audio, via):
     retraso, primer_golpe = medir_retraso(demostraciones[via], audio)
     assert retraso == pytest.approx(ANTICIPACION, abs=0.001)
     assert primer_golpe == pytest.approx(ANTICIPACION, abs=0.01)
+    # A 100 negras por minuto, todos los golpes caen justo en un fotograma: no hay redondeo.
+    medida = verificar(demostraciones[via])
+    assert medida.fallos == []
+    assert medida.maximo < 0.001
 
 
 def _planos(video, segundo):
