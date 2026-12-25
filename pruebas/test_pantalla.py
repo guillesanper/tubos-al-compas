@@ -319,6 +319,71 @@ def test_cada_error_se_ve_y_se_puede_seguir(aplicacion, monkeypatch):
     assert destino.read_bytes() == app.guardados()[-1].read_bytes()
 
 
+def _frenar(monkeypatch, lugar, nombre):
+    """Hace esperar a esa función del backend hasta que se cancele. Avisa al entrar."""
+    original = getattr(lugar, nombre)
+
+    def lenta(contexto, *argumentos, **opciones):
+        contexto.avanzar(0.3, "Frenada")
+        fin = time.monotonic() + 20
+        while time.monotonic() < fin:
+            contexto.comprobar_cancelacion()
+            time.sleep(0.01)
+        return original(contexto, *argumentos, **opciones)
+
+    monkeypatch.setattr(lugar, nombre, lenta)
+
+
+def test_cancelar_en_cada_paso(aplicacion, monkeypatch):
+    app, pagina = aplicacion, aplicacion.pagina
+    with monkeypatch.context() as cambios:
+        _frenar(cambios, modulo_puente, "importar_audio")
+        app.canciones.append(app.crear_cancion())
+        pagina.pulsar("Elegir canción…")
+        pagina.pulsar("Cancelar", veces=3)
+        pagina.esperar_texto("Importación cancelada.")
+    app.abrir()
+    assert "Importación cancelada" not in pagina.texto()
+    with monkeypatch.context() as cambios:
+        _frenar(cambios, modulo_puente, "transportar_audio")
+        pagina.fijar_tono(2)
+        pagina.pulsar("Transportar")
+        pagina.pulsar("Cancelar", veces=3)
+        pagina.esperar_texto("Transporte cancelado.")
+    app.transportar(2)
+    assert "Transporte cancelado" not in pagina.texto()
+    destino = app.carpeta / "anterior.wav"
+    destino.write_bytes(b"lo que habia")
+    with monkeypatch.context() as cambios:
+        _frenar(cambios, modulo_puente, "guardar_audio")
+        app.destinos.append(destino)
+        pagina.pulsar("Guardar el audio transportado…")
+        pagina.pulsar("Cancelar", veces=3)
+        pagina.esperar_texto("Guardado cancelado.")
+    assert destino.read_bytes() == b"lo que habia"
+    assert len(app.guardados()) == 2
+
+
+def test_al_abrir_el_resultado_no_se_ofrece_cancelar(aplicacion):
+    """Con una canción larga tarda, y ya no hay nada que cancelar."""
+    app, pagina = aplicacion, aplicacion.pagina
+    app.abrir()
+    pagina.evaluar("""(() => {
+      const leer = AudioContext.prototype.decodeAudioData;
+      AudioContext.prototype.decodeAudioData = async function (...datos) {
+        await new Promise((seguir) => (window.seguir = seguir));
+        return leer.apply(this, datos);
+      };
+    })()""")
+    pagina.fijar_tono(2)
+    pagina.pulsar("Rápida")
+    pagina.pulsar("Transportar")
+    pagina.esperar_texto("Abriendo el resultado")
+    assert not pagina.esta("Cancelar")
+    pagina.evaluar("window.seguir()")
+    pagina.esperar_texto("Transportada (+2")
+
+
 def test_pulsar_muchas_veces_no_repite_nada(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.canciones += [app.crear_cancion()] * 5

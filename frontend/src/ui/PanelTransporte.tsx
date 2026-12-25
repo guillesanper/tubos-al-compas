@@ -67,6 +67,8 @@ function AjustesTransporte() {
   const { semitonos, variante, resultado, fase, trabajo, cancelado } = usarTransporte();
   const { ajustar, transportar, cancelar, restaurar } = usarTransporte.getState();
   const parada = fase === "parada";
+  // Antes de conocer el trabajo, o cuando ya ha terminado, el botón no haría nada.
+  const sePuedeCancelar = trabajo !== null && trabajo.estado !== "completado";
   const yaHecho =
     semitonos === (resultado?.semitonos ?? 0) &&
     (semitonos === 0 || variante === resultado?.variante);
@@ -115,7 +117,7 @@ function AjustesTransporte() {
               ? "Abriendo el resultado"
               : (trabajo?.mensaje ?? "En espera")
           }
-          cancelar={() => void cancelar()}
+          cancelar={sePuedeCancelar ? () => void cancelar() : undefined}
         />
       ) : (
         <div className="botones">
