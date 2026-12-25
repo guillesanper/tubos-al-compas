@@ -993,7 +993,13 @@ vídeo, en el proyecto y en la copia automática.
 - Una foto de 48 millones de píxeles se prepara en 0,5 s si es JPG y en 2,1 si es PNG, y se puede cancelar.
 - Al guardar, abrir y recuperar la copia vuelve la misma imagen, byte a byte, y la pantalla es idéntica.
 
-**En Windows** está por comprobar.
+**En Windows** ([integración](https://github.com/guillesanper/tubos-al-compas/actions/runs/51857488749),
+[paquete](https://github.com/guillesanper/tubos-al-compas/actions/runs/51857486914)) pasan las mismas pruebas. La diferencia
+entre la vista previa y el vídeo es la misma que en Linux, y la sincronía con FFmpeg a 1080p60 también. Con la aplicación
+empaquetada y los diálogos de Windows se rechaza un archivo falso, se pone una foto de 12 millones de píxeles, se
+exporta, se guarda, se abre sin la foto original, que se ve exactamente igual, y se recupera tras terminar a la fuerza.
+Pillow va en el paquete, con su licencia. **No se han medido allí** el tiempo de dibujo ni, a 1080p, la sincronía con
+WebCodecs: a 720p sí.
 
 Lo que se decidió:
 
@@ -1017,3 +1023,5 @@ Para las fases siguientes:
 - La interfaz nombra la imagen por su `id`, que es el SHA-256 de la preparada. Python solo guarda las que ha preparado.
 - `AjustesVista.imagen` lleva la imagen decodificada y su velo. `piezas.ts` la dibuja una vez y no en cada fotograma.
 - El vídeo usa el rango de color completo. Para comparar un fotograma está `leer_fotograma`, en `herramientas/exportacion.py`.
+- En Actions, `uv run pytest` tarda 13 minutos y medio en Windows y su límite es 15. Si se añaden más pruebas de vídeo,
+  conviene partirlo en dos pasos.
