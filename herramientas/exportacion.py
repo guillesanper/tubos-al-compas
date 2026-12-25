@@ -84,7 +84,7 @@ def archivos_en(carpetas: list[Path]) -> list[Path]:
     return [ruta for carpeta in carpetas for ruta in carpeta.rglob("*") if ruta.is_file()]
 
 
-def _atender_puente(servidor: ServidorLocal, puente: Puente) -> None:
+def atender_puente(servidor: ServidorLocal, puente: Puente) -> None:
     """Atiende `POST puente/<función>`, con los argumentos en JSON.
 
     En un navegador no hay pywebview, que es quien publica el puente en la aplicación.
@@ -113,7 +113,7 @@ def compilar_pagina() -> Path:
     return raiz() / "build" / "comprobacion"
 
 
-def _buscar_navegador() -> str:
+def buscar_navegador() -> str:
     candidatos = [shutil.which(nombre) for nombre in _NAVEGADORES]
     if ES_WINDOWS:
         # Edge viene con Windows y usa el mismo motor que WebView2.
@@ -132,7 +132,7 @@ def abrir_navegador(direccion: str, esperar: Callable[[], None]) -> None:
     """Abre la página en un navegador sin ventana mientras dura la espera."""
     cerrar = threading.Event()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as perfil:
-        orden = [_buscar_navegador(), "--headless", "--no-first-run", f"--user-data-dir={perfil}"]
+        orden = [buscar_navegador(), "--headless", "--no-first-run", f"--user-data-dir={perfil}"]
         # Chromium se niega a usar su aislamiento con el usuario root.
         if not ES_WINDOWS and os.geteuid() == 0:
             orden.append("--no-sandbox")
@@ -185,7 +185,7 @@ def exportar(
     puente = Puente(
         trabajos, medios, Destinos(lambda carpeta, nombre: None), Origenes(lambda carpeta: None)
     )
-    _atender_puente(servidor, puente)
+    atender_puente(servidor, puente)
     prueba = {
         "escena": escena.model_dump(mode="json"),
         "anticipacion": ANTICIPACION,
