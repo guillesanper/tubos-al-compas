@@ -22,14 +22,13 @@ from tubos.audio.origenes import Origenes
 from tubos.audio.transporte import comprobar_peticion, transportar_audio
 from tubos.contratos import (
     AudioGuardado,
-    AudioImportado,
     AudioTransportado,
-    Cancion,
     CodificacionIniciada,
     EleccionDestino,
     ErrorApi,
     EstadoAplicacion,
     ImportacionIniciada,
+    Proyecto,
     RecepcionVideo,
     Trabajo,
     TrabajoIniciado,
@@ -41,6 +40,8 @@ from tubos.exportacion.audio import guardar_audio
 from tubos.exportacion.codificacion import abrir_entrada, codificar_video
 from tubos.exportacion.destinos import AUDIO, Destinos
 from tubos.exportacion.union import unir_video
+from tubos.instrumentos.tubos import tubos_diatonicos
+from tubos.musica.escena import escena_sin_ritmo
 from tubos.servidor import Medios
 from tubos.trabajos import GestorTrabajos
 from tubos.trabajos.comprobacion import comprobar_programas
@@ -96,10 +97,10 @@ class Puente:
 
     @_expuesto
     def preparar_demostracion(self) -> TrabajoIniciado:
-        """El resultado del trabajo es una `Cancion`."""
+        """El resultado del trabajo es un `Proyecto`."""
 
-        def preparar(contexto: ContextoTrabajo) -> Cancion:
-            return preparar_demostracion(contexto, self._medios)
+        def preparar(contexto: ContextoTrabajo) -> Proyecto:
+            return preparar_demostracion(contexto, self._medios, self._almacen)
 
         return TrabajoIniciado(job_id=self._trabajos.iniciar("demostracion", preparar))
 
@@ -107,14 +108,17 @@ class Puente:
     def importar_cancion(self) -> ImportacionIniciada:
         """Pregunta qué canción abrir. No responde hasta que se cierra el diálogo.
 
-        El resultado del trabajo es un `AudioImportado`.
+        El resultado del trabajo es un `Proyecto`, todavía sin notas ni ritmo.
         """
         origen = self._origenes.elegir()
         if origen is None:
             return ImportacionIniciada(job_id=None)
 
-        def importar(contexto: ContextoTrabajo) -> AudioImportado:
-            return self._almacen.guardar_cancion(importar_audio(contexto, self._medios, origen))
+        def importar(contexto: ContextoTrabajo) -> Proyecto:
+            cancion = importar_audio(contexto, self._medios, origen)
+            self._almacen.guardar_cancion(cancion)
+            escena = escena_sin_ritmo(cancion.nombre, tubos_diatonicos(), cancion.duracion)
+            return Proyecto(cancion=cancion, escena=escena)
 
         return ImportacionIniciada(job_id=self._trabajos.iniciar("importacion", importar))
 
@@ -193,7 +197,8 @@ class Puente:
     ) -> TrabajoIniciado:
         """Crea el archivo final. El resultado del trabajo es un `VideoGuardado`.
 
-        `video` y `destino` son identificadores y `audio`, la dirección de la canción.
+        `video` y `destino` son identificadores y `audio`, la dirección de la canción
+        importada o transportada.
         `anticipacion` es la que se usó al crear el vídeo y `duracion`, la del vídeo.
         """
 
@@ -201,14 +206,15 @@ class Puente:
             # Lo primero, para que el vídeo recibido se borre con el trabajo pase lo que pase.
             propio = contexto.carpeta / "video.mp4"
             self._medios.completar_recepcion(video, tamano).replace(propio)
-            return unir_video(
-                contexto,
-                propio,
-                self._medios.buscar(audio),
-                anticipacion=anticipacion,
-                duracion=duracion,
-                destino=self._destinos.retirar(destino),
-            )
+            with self._almacen.usar(audio) as (_, ruta):
+                return unir_video(
+                    contexto,
+                    propio,
+                    ruta,
+                    anticipacion=anticipacion,
+                    duracion=duracion,
+                    destino=self._destinos.retirar(destino),
+                )
 
         return TrabajoIniciado(job_id=self._trabajos.iniciar("union", unir))
 

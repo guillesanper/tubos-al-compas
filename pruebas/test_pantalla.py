@@ -6,6 +6,7 @@ están simulados: cada uno devuelve lo siguiente que haya en `canciones` o en `d
 
 import base64
 import os
+import subprocess
 import threading
 import time
 import wave
@@ -14,12 +15,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from exportacion import analizar_video, medir_retraso
+from exportacion import analizar_video, decodificar, medir_retraso
 from pantalla import Pagina, abrir_navegador, cargar, conectar, servir_aplicacion
 from tubos.api import puente as modulo_puente
 from tubos.api.puente import Puente
 from tubos.audio import transporte
 from tubos.errores import ErrorTubos
+from tubos.rutas import buscar_programa
 
 FRECUENCIA = 48_000
 TRANSPORTADA = "Transportada"
@@ -132,6 +134,19 @@ class Aplicacion:
         self.pagina.pulsar("Transportar")
         self.pagina.esperar("!document.querySelector('progress')", 60)
 
+    def reproducir(self):
+        """Empieza y espera a que suene: antes del segundo 0 solo caen los bloques."""
+        self.pagina.pulsar("Reproducir")
+        # Antes del segundo 0 el tiempo lleva un menos: «−0:01».
+        self.pagina.esperar("/[^−]0:01 \\//.test(document.body.innerText)")
+
+    def esperar_dialogos(self):
+        """Hasta que se haya respondido a todos los que se han abierto."""
+        fin = time.monotonic() + 30
+        while self.canciones or self.destinos:
+            assert time.monotonic() < fin, "Falta por abrirse un diálogo"
+            time.sleep(0.02)
+
     def guardados(self):
         """Los archivos del almacén, del más antiguo al más nuevo."""
         return [g.ruta for g in self.puente._almacen._guardados.values()]
@@ -181,7 +196,7 @@ def test_al_comparar_no_salta_la_posicion(aplicacion):
     app.abrir()
     app.transportar()
     original, transportada = (_leer(ruta) for ruta in app.guardados())
-    pagina.pulsar("Reproducir")
+    app.reproducir()
     for version in ("Original", TRANSPORTADA) * 4:
         time.sleep(0.6)
         pagina.pulsar(version)
@@ -221,8 +236,7 @@ def test_lo_que_se_guarda_es_lo_que_se_oye(aplicacion):
     assert app.propuestos == ["Canción de prueba (-3).wav"]
     assert destino.read_bytes() == app.guardados()[-1].read_bytes()
     # Y suena eso mismo, sin tocar el volumen ni los canales.
-    pagina.pulsar("Reproducir")
-    time.sleep(1)
+    app.reproducir()
     pagina.pulsar("Detener")
     grabado = app.leer_grabado()
     desde = np.flatnonzero(np.abs(grabado[:, 0]) > 1e-4)[0] + FRECUENCIA // 10
@@ -240,17 +254,20 @@ def test_cerrar_los_dialogos_sin_elegir_no_cambia_nada(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.canciones.append(None)
     pagina.pulsar("Elegir canción…")
-    pagina.esperar("true")
-    pagina.esperar("!document.querySelector('.aviso')")
+    app.esperar_dialogos()
+    pagina.esperar(f"({_ACTIVO})('Elegir canción…')")
+    assert not pagina.evaluar("document.querySelector('.aviso')?.innerText ?? ''")
     app.abrir()
     app.transportar()
     app.canciones.append(None)
     pagina.pulsar("Elegir otra canción…")
-    assert pagina.esperar("document.body.innerText.includes('Transportada (+2')")
+    app.esperar_dialogos()
+    pagina.esperar(f"({_ACTIVO})('Elegir otra canción…')")
+    assert "Transportada (+2" in pagina.texto()
     app.destinos.append(None)
     pagina.pulsar("Guardar el audio transportado…")
-    pagina.esperar("true")
-    assert app.propuestos and not app.canciones and not app.destinos
+    app.esperar_dialogos()
+    assert app.propuestos == ["Canción de prueba (+2).wav"]
     pagina.esperar(f"({_ACTIVO})('Guardar el audio transportado…')")
     assert "guardado" not in pagina.texto().lower()
     assert not pagina.evaluar("document.querySelector('.aviso')?.innerText ?? ''")
@@ -379,6 +396,8 @@ def test_al_abrir_el_resultado_no_se_ofrece_cancelar(aplicacion):
     pagina.pulsar("Rápida")
     pagina.pulsar("Transportar")
     pagina.esperar_texto("Abriendo el resultado")
+    # Primero se descarga y después se decodifica.
+    pagina.esperar("!!window.seguir")
     assert not pagina.esta("Cancelar")
     pagina.evaluar("window.seguir()")
     pagina.esperar_texto("Transportada (+2")
@@ -414,14 +433,14 @@ def test_cambiar_de_cancion_mientras_suena_la_transportada(aplicacion):
     app.grabar()
     app.abrir()
     app.transportar(5)
-    pagina.pulsar("Reproducir")
+    app.reproducir()
     app.abrir(app.crear_cancion("Otra.wav", segundos=8, semilla=2))
     texto = pagina.texto()
     assert "Canción de prueba" not in texto
     assert "Otra (0:08)" in texto
     assert "Transportada" not in texto
     assert "0 semitonos" in texto
-    assert "0:00 / 0:08" in texto
+    assert "−0:02 / 0:08" in texto
     assert pagina.esta("Reproducir")
     # Lo que sonaba se ha callado.
     time.sleep(0.3)
@@ -438,7 +457,7 @@ def test_transportar_mientras_suena_y_llegar_al_final(aplicacion):
     assert pagina.esta("Pausar")
     pagina.esperar_texto("0:03 /")
     pagina.esperar(f"({_ACTIVO})('Reproducir')", 10)
-    assert "0:00 / 0:06" in pagina.texto()
+    assert "0:06 / 0:06" in pagina.texto()
 
 
 def test_se_guarda_lo_pedido_aunque_se_abra_otra_cancion(aplicacion, monkeypatch):
@@ -498,7 +517,7 @@ def test_todo_se_puede_hacer_con_el_teclado(aplicacion):
     pagina.teclear("Tab")
     assert pagina.evaluar("document.activeElement.textContent") in (
         "Guardar el audio transportado…",
-        "Comprobar programas",
+        "Reproducir",
     )
     # Y se ve dónde está.
     assert pagina.evaluar("getComputedStyle(document.activeElement).outlineStyle") == "solid"
@@ -549,26 +568,36 @@ def test_el_fondo_se_elige_y_se_ve(aplicacion):
     pagina.esperar(f"{esquina} < 60")
 
 
-def test_la_demostracion_se_oye_y_se_exporta(aplicacion):
+def _preparar_exportacion(pagina):
+    pagina.pulsar("720p")
+    pagina.pulsar("30")
+
+
+def _exportar(app, nombre):
+    destino = app.carpeta / nombre
+    app.destinos.append(destino)
+    app.pagina.pulsar("Exportar vídeo…")
+    app.pagina.esperar_texto(nombre, 180)
+    return destino
+
+
+def test_la_demostracion_sustituye_a_la_cancion_y_se_exporta(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.abrir()
     app.transportar()
-    pagina.pulsar("Reproducir")
+    app.reproducir()
     pagina.pulsar("Abrir la demostración", veces=3)
-    pagina.esperar_texto("Exportar vídeo…")
-    audio = app.puente._medios.buscar(pagina.evaluar(DIRECCION_DEMOSTRACION))
-    # Solo suena un reproductor: al empezar la demostración se pausa la canción.
-    assert pagina.esta("Pausar")
-    pagina.pulsar("Reproducir", dentro=".reproductor")
-    pagina.esperar("document.querySelectorAll('.controles button').length === 4")
-    pausas = "[...document.querySelectorAll('button')].filter((b) => b.textContent === 'Pausar')"
-    assert pagina.evaluar(f"{pausas}.length") == 1
-    pagina.pulsar("Detener", dentro=".reproductor")
+    pagina.esperar_texto("Himno de la alegría")
+    # La anterior se ha callado, y no queda nada de ella.
+    assert pagina.esta("Reproducir")
+    assert "Transportada" not in pagina.texto()
+    assert "Canción de prueba" not in pagina.texto()
+    audio = app.guardados()[-1]
 
-    pagina.pulsar("720p")
-    pagina.pulsar("30")
+    _preparar_exportacion(pagina)
     app.destinos.append(None)
     pagina.pulsar("Exportar vídeo…")
+    app.esperar_dialogos()
     pagina.esperar(f"({_ACTIVO})('Exportar vídeo…')")
     destino = app.carpeta / "Mi vídeo.mp4"
     destino.write_bytes(b"lo que habia")
@@ -578,9 +607,7 @@ def test_la_demostracion_se_oye_y_se_exporta(aplicacion):
     pagina.pulsar("Cancelar", veces=2)
     pagina.esperar_texto("Exportación cancelada.")
     assert destino.read_bytes() == b"lo que habia"
-    app.destinos.append(destino)
-    pagina.pulsar("Exportar vídeo…")
-    pagina.esperar_texto("Vídeo guardado", 180)
+    _exportar(app, "Mi vídeo.mp4")
     analisis = analizar_video(destino)
     assert analisis["pistas"] == ["video", "audio"]
     assert (analisis["alto"], analisis["fps"]) == (720, 30)
@@ -589,5 +616,96 @@ def test_la_demostracion_se_oye_y_se_exporta(aplicacion):
     assert [ruta.name for ruta in app.temporales.rglob("*.mp4")] == []
 
 
-DIRECCION_DEMOSTRACION = """performance.getEntriesByType("resource")
-  .map(({ name }) => name).filter((name) => name.includes("/medios/")).at(-1)"""
+SIN_WEBCODECS = "delete window.VideoEncoder;"
+
+
+@pytest.mark.parametrize("via", ["webcodecs", "ffmpeg"])
+@pytest.mark.parametrize("extension", ["wav", "mp3", "flac", "ogg"])
+def test_una_cancion_propia_se_ve_y_se_exporta(aplicacion, monkeypatch, extension, via):
+    app, pagina = aplicacion, aplicacion.pagina
+    con_ffmpeg = []
+    original = modulo_puente.codificar_video
+
+    def codificar(*argumentos, **opciones):
+        con_ffmpeg.append(1)
+        return original(*argumentos, **opciones)
+
+    monkeypatch.setattr(modulo_puente, "codificar_video", codificar)
+    if via == "ffmpeg":
+        cargar(pagina, app.direccion, SIN_WEBCODECS)
+    ruta = app.crear_cancion("Mía.wav", segundos=3.3)
+    if extension != "wav":
+        origen, ruta = ruta, ruta.with_suffix(f".{extension}")
+        orden = [buscar_programa("ffmpeg"), "-v", "error", "-i", origen, "-b:a", "256k", ruta]
+        subprocess.run(orden, check=True, timeout=60)
+    app.abrir(ruta)
+    # Se ven los ocho tubos aunque no haya notas.
+    pagina.esperar("document.querySelector('canvas')?.width > 300")
+    pagina.esperar(f"({_COLORES}) > 6")
+    _preparar_exportacion(pagina)
+    [sin_cambiar] = app.guardados()
+
+    propio = _exportar(app, "Original.mp4")
+    assert app.propuestos == ["Mía.mp4"]
+    app.transportar(2)
+    transportada = app.guardados()[-1]
+    assert "es la transportada (+2 semitonos)" in pagina.texto()
+    otro = _exportar(app, "Subida.mp4")
+    assert len(con_ffmpeg) == (2 if via == "ffmpeg" else 0)
+
+    parejas = (propio, sin_cambiar, transportada), (otro, transportada, sin_cambiar)
+    for video, suyo, ajeno in parejas:
+        analisis = analizar_video(video)
+        assert analisis["pistas"] == ["video", "audio"]
+        esperada = _duracion(suyo) + 2
+        assert float(analisis["duracion"]) == pytest.approx(esperada, abs=1 / 30 + 0.001)
+        retraso, _ = medir_retraso(video, suyo)
+        assert retraso == pytest.approx(2, abs=0.001)
+        # Suena la elegida, no la otra. No llega a 1 porque la canción es ruido, y al comprimirla
+        # se pierde lo que pasa de unos 17,5 kHz de sus 24: queda la raíz de 17,5 / 24, 0,85.
+        assert _parecido(video, suyo) > 0.8 > 0.4 > _parecido(video, ajeno)
+
+
+def _parecido(video, audio):
+    """Lo que se parece un trozo del vídeo al mismo de la canción, de 0 a 1."""
+    desde, cuantas = FRECUENCIA, FRECUENCIA // 2
+    trozo = decodificar(video)[desde + 2 * FRECUENCIA :][:cuantas]
+    suyo = decodificar(audio)[desde:][:cuantas]
+    return float(trozo @ suyo / (np.linalg.norm(trozo) * np.linalg.norm(suyo)))
+
+
+def _duracion(ruta):
+    with wave.open(str(ruta), "rb") as archivo:
+        return archivo.getnframes() / archivo.getframerate()
+
+
+# Cuántos colores vivos y distintos hay a media altura de los tubos.
+_COLORES = """(() => {
+  const { width, height } = document.querySelector("canvas");
+  const contexto = document.querySelector("canvas").getContext("2d");
+  const colores = new Set();
+  for (const fila of [0.8, 0.85, 0.9]) {
+    const { data } = contexto.getImageData(0, Math.round(height * fila), width, 1);
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b] = data.subarray(i, i + 3);
+      const viveza = Math.max(r, g, b) - Math.min(r, g, b);
+      if (viveza > 90) colores.add([r, g, b].map((c) => c >> 6).join());
+    }
+  }
+  return colores.size;
+})()"""
+
+
+def test_el_titulo_se_cambia_y_llega_al_video(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    app.abrir()
+    pagina.pulsar("Título del vídeo")
+    pagina.evaluar("document.activeElement.select()")
+    pagina.pedir("Input.insertText", text="Canción de 3.º B")
+    pagina.esperar("!!document.querySelector('[aria-label=\"Animación de Canción de 3.º B\"]')")
+    app.destinos.append(None)
+    pagina.pulsar("Exportar vídeo…")
+    app.esperar_dialogos()
+    assert app.propuestos == ["Canción de 3.º B.mp4"]
+    # El nombre del archivo sigue a la vista.
+    assert "Canción de prueba" in pagina.texto()

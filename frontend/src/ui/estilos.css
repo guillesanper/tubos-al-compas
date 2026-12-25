@@ -255,6 +255,28 @@ input[type="range"] {
   color: inherit;
 }
 
+.campo {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.campo span {
+  font-weight: 600;
+}
+
+.campo input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 40rem;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--papel);
+  border: 1px solid var(--tinta-suave);
+  border-radius: 0.375rem;
+}
+
 .formato {
   display: flex;
   flex-wrap: wrap;

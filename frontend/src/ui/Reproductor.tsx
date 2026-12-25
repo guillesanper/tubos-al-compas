@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { usarTransporte } from "../estado/transporte";
+import { enSemitonos } from "../estado/semitonos";
 import { leerPosicion, usarReproduccion } from "../estado/reproduccion";
 import { dibujar } from "../motor-animacion/dibujar";
 import { PESOS_LEXEND } from "../motor-animacion/letra";
@@ -102,7 +104,42 @@ export function Reproductor({ escena }: { escena: Escena }) {
         />
         <span ref={refTiempo} className="tiempo" />
       </div>
+      <ElegirVersion />
     </section>
+  );
+}
+
+/** Cambia entre la original y la transportada sin perder el sitio. */
+function ElegirVersion() {
+  const resultado = usarTransporte((estado) => estado.resultado);
+  const version = usarTransporte((estado) => estado.version);
+  const { escuchar } = usarTransporte.getState();
+  if (!resultado) return null;
+
+  return (
+    <div className="formato">
+      <fieldset>
+        <legend>Escuchar</legend>
+        <label>
+          <input
+            type="radio"
+            name="version"
+            checked={version === "original"}
+            onChange={() => escuchar("original")}
+          />
+          Original
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="version"
+            checked={version === "transportada"}
+            onChange={() => escuchar("transportada")}
+          />
+          Transportada ({enSemitonos(resultado.semitonos)})
+        </label>
+      </fieldset>
+    </div>
   );
 }
 

@@ -8,6 +8,9 @@ from tubos.errores import ErrorTubos
 from tubos.musica.compases import CambioCompas, recorrer_pulsos
 from tubos.musica.tempo import MapaTempo
 
+_REDONDEO = 1e-9
+"""Lo que se puede perder al sumar segundos. Sin él, faltaría algún golpe del segundo 0."""
+
 
 @dataclass(frozen=True)
 class Nota:
@@ -21,14 +24,22 @@ def construir_escena(
     notas: Sequence[Nota],
     tempo: MapaTempo,
     compases: Sequence[CambioCompas],
-    tick_final: int,
+    duracion: float,
+    desplazo: float = 0,
+    compases_previos: int = 0,
 ) -> Escena:
-    """La escena dura hasta `tick_final`, sin pulso ni línea de compás en ese instante."""
-    if tick_final <= 0:
+    """La escena dura lo que el audio: `duracion`, en segundos.
+
+    `desplazo` es el segundo del audio en el que cae el tick 0. Es negativo si la cuadrícula
+    empieza antes que el audio. Lo que quede fuera del audio no entra en la escena.
+
+    Los `compases_previos` son los que hay antes del compás 1. Tienen notas, pero no líneas.
+    """
+    if duracion <= 0:
         raise ErrorTubos(
             "cancion_vacia",
             "La canción no tiene duración.",
-            "Indica un final posterior al principio.",
+            "Elige otra canción.",
         )
     alturas = {tubo.midi for tubo in tubos}
     for nota in notas:
@@ -38,24 +49,38 @@ def construir_escena(
                 f"No hay ningún tubo para la nota MIDI {nota.midi} (tick {nota.tick}).",
                 "Cambia la nota o transporta la canción al rango de los tubos.",
             )
-        if not 0 <= nota.tick < tick_final:
-            raise ErrorTubos(
-                "nota_fuera_de_la_cancion",
-                f"La nota del tick {nota.tick} queda fuera de la canción.",
-                "Mueve la nota o alarga la canción.",
-            )
 
-    pulsos = list(recorrer_pulsos(compases, tick_final))
+    def situar(tick: int) -> float | None:
+        """Segundo del audio en el que cae, o nulo si queda fuera."""
+        t = desplazo + tempo.a_segundos(tick)
+        if -_REDONDEO < t < 0:
+            t = 0.0
+        return t if 0 <= t < duracion else None
+
+    golpes = [
+        Golpe(t=t, midi=nota.midi)
+        for nota in sorted(notas, key=lambda nota: (nota.tick, nota.midi))
+        if (t := situar(nota.tick)) is not None
+    ]
+    # Un tick de más: `a_ticks` redondea, y `situar` ya quita lo que sobra.
+    tick_final = tempo.a_ticks(max(0, duracion - desplazo)) + 1
+    pulsos = [
+        (t, pulso.compas - compases_previos, pulso.numero)
+        for pulso in recorrer_pulsos(compases, tick_final)
+        if pulso.compas > compases_previos and (t := situar(pulso.tick)) is not None
+    ]
     return Escena(
         titulo=titulo,
-        duracion=tempo.a_segundos(tick_final),
+        duracion=duracion,
         tubos=list(tubos),
-        golpes=[
-            Golpe(t=tempo.a_segundos(nota.tick), midi=nota.midi)
-            for nota in sorted(notas, key=lambda nota: (nota.tick, nota.midi))
-        ],
-        pulsos=[Pulso(t=tempo.a_segundos(p.tick), numero=p.numero) for p in pulsos],
-        compases=[
-            Compas(t=tempo.a_segundos(p.tick), numero=p.compas) for p in pulsos if p.numero == 1
-        ],
+        golpes=golpes,
+        pulsos=[Pulso(t=t, numero=numero) for t, _, numero in pulsos],
+        compases=[Compas(t=t, numero=compas) for t, compas, numero in pulsos if numero == 1],
+    )
+
+
+def escena_sin_ritmo(titulo: str, tubos: Sequence[Tubo], duracion: float) -> Escena:
+    """La de una canción de la que todavía no se conocen ni el tempo ni las notas."""
+    return Escena(
+        titulo=titulo, duracion=duracion, tubos=list(tubos), golpes=[], pulsos=[], compases=[]
     )

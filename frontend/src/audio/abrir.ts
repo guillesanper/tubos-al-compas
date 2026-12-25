@@ -1,19 +1,15 @@
 import { ErrorPuente } from "../puente/puente";
-import { Comparador } from "./comparador";
 import { Reproductor } from "./reproductor";
 
 /** Descarga el audio del servidor local y lo deja listo para reproducir. */
 export async function abrirAudio(direccion: string): Promise<Reproductor> {
-  return conContexto(async (contexto) => {
+  const contexto = new AudioContext();
+  try {
     return new Reproductor(contexto, await leerAudio(contexto, direccion));
-  });
-}
-
-/** Lo mismo, para comparar después la canción con otra versión suya. */
-export async function abrirComparador(direccion: string): Promise<Comparador> {
-  return conContexto(async (contexto) => {
-    return new Comparador(contexto, await leerAudio(contexto, direccion));
-  });
+  } catch (fallo) {
+    await contexto.close();
+    throw fallo;
+  }
 }
 
 /** Descarga y decodifica un audio para un contexto que ya existe. */
@@ -28,16 +24,6 @@ export async function leerAudio(contexto: AudioContext, direccion: string): Prom
       mensaje: "No se puede leer el audio de la canción.",
       solucion: "Vuelve a abrirla. Si se repite, reinicia la aplicación.",
     });
-  }
-}
-
-async function conContexto<T>(crear: (contexto: AudioContext) => Promise<T>): Promise<T> {
-  const contexto = new AudioContext();
-  try {
-    return await crear(contexto);
-  } catch (fallo) {
-    await contexto.close();
-    throw fallo;
   }
 }
 

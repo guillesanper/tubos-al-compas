@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { usarAplicacion } from "../estado/aplicacion";
 import { AvisoError } from "./AvisoError";
+import { PanelCancion } from "./PanelCancion";
 import { PanelProgramas } from "./PanelProgramas";
-import { PanelReproductor } from "./PanelReproductor";
-import { PanelTransporte } from "./PanelTransporte";
+import { PanelVideo } from "./PanelVideo";
 
 export function Aplicacion() {
   const aplicacion = usarAplicacion((estado) => estado.aplicacion);
@@ -23,8 +23,8 @@ export function Aplicacion() {
         </p>
       </header>
       {error && <AvisoError error={error} />}
-      {aplicacion && <PanelReproductor />}
-      {aplicacion && <PanelTransporte />}
+      {aplicacion && <PanelCancion />}
+      {aplicacion && <PanelVideo />}
       {aplicacion && <PanelProgramas />}
     </main>
   );

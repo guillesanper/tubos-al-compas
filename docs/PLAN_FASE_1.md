@@ -1,6 +1,6 @@
 # Tubos al compás: plan de la fase 1
 
-**Estado:** propuesto, pendiente de que el autor lo apruebe. No se ha construido nada.
+**Estado:** aprobado. Lo que se ha construido está en [FASES.md](FASES.md).
 
 ## 1. Qué se podrá hacer
 

@@ -4,11 +4,11 @@ from tubos.contratos import Escena, Golpe, Pulso
 from tubos.errores import ErrorTubos
 from tubos.instrumentos.tubos import tubos_diatonicos
 from tubos.musica.compases import CambioCompas, TipoCompas
-from tubos.musica.escena import Nota, construir_escena
+from tubos.musica.escena import Nota, construir_escena, escena_sin_ritmo
 from tubos.musica.tempo import CambioTempo, MapaTempo
 
 
-def _construir(notas, tick_final=2880):
+def _construir(notas, duracion=3, **opciones):
     # 6/8 con la negra con puntillo a 60 y, desde el segundo compás, a 120.
     return construir_escena(
         titulo="Prueba",
@@ -16,7 +16,8 @@ def _construir(notas, tick_final=2880):
         notas=notas,
         tempo=MapaTempo([CambioTempo(0, 90), CambioTempo(1440, 180)]),
         compases=[CambioCompas(0, TipoCompas(6, 8))],
-        tick_final=tick_final,
+        duracion=duracion,
+        **opciones,
     )
 
 
@@ -64,18 +65,57 @@ def test_la_escena_sobrevive_a_json():
 
 
 @pytest.mark.parametrize(
-    ("notas", "tick_final", "codigo"),
-    [
-        ([Nota(0, 61)], 2880, "nota_sin_tubo"),
-        ([Nota(2880, 60)], 2880, "nota_fuera_de_la_cancion"),
-        ([Nota(-1, 60)], 2880, "nota_fuera_de_la_cancion"),
-        ([], 0, "cancion_vacia"),
-    ],
+    ("notas", "duracion", "codigo"),
+    [([Nota(0, 61)], 3, "nota_sin_tubo"), ([], 0, "cancion_vacia")],
 )
-def test_rechaza_canciones_no_validas(notas, tick_final, codigo):
+def test_rechaza_canciones_no_validas(notas, duracion, codigo):
     with pytest.raises(ErrorTubos) as error:
-        _construir(notas, tick_final)
+        _construir(notas, duracion)
     assert error.value.codigo == codigo
+
+
+def test_la_cuadricula_empieza_antes_que_el_audio():
+    # El tick 0 cae medio segundo antes del audio, y el compás 1 es el segundo.
+    notas = [Nota(tick, 60) for tick in (0, 240, 480, 1440, 2880)]
+    escena = _construir(notas, duracion=2.4, desplazo=-0.5, compases_previos=1)
+    assert escena.duracion == 2.4
+    # Las dos primeras caen antes del audio y la última, después. La anacrusa se queda.
+    assert [g.t for g in escena.golpes] == pytest.approx([1 / 6, 1.5])
+    assert [(p.t, p.numero) for p in escena.pulsos] == [(1.5, 1), (2.0, 2)]
+    assert [(c.t, c.numero) for c in escena.compases] == [(1.5, 1)]
+
+
+def test_el_audio_dura_mas_que_la_ultima_nota():
+    escena = _construir([Nota(0, 60)], duracion=5.2)
+    assert escena.duracion == 5.2
+    assert [p.t for p in escena.pulsos] == pytest.approx([0, 1, 2, 2.5, 3, 3.5, 4, 4.5, 5])
+
+
+def test_un_golpe_en_el_segundo_cero_no_se_pierde_al_redondear():
+    # 0,1 + 0,2 no es exactamente 0,3: aquí el tick 1440 caería en -5,6e-17.
+    escena = construir_escena(
+        titulo="Prueba",
+        tubos=tubos_diatonicos(),
+        notas=[Nota(480 * 3, 60)],
+        tempo=MapaTempo([CambioTempo(0, 600)]),
+        compases=[CambioCompas(0, TipoCompas(3, 4))],
+        duracion=1,
+        desplazo=-(0.1 + 0.2),
+        compases_previos=1,
+    )
+    assert escena.golpes[0].t == escena.compases[0].t == 0
+
+
+def test_lo_que_cae_justo_al_final_no_entra():
+    escena = _construir([Nota(2880, 60)], duracion=3)
+    assert escena.golpes == []
+    assert max(p.t for p in escena.pulsos) == pytest.approx(2.5)
+
+
+def test_una_cancion_sin_ritmo_solo_tiene_tubos():
+    escena = escena_sin_ritmo("Mía", tubos_diatonicos(), 61.7)
+    assert (escena.titulo, escena.duracion, len(escena.tubos)) == ("Mía", 61.7, 8)
+    assert escena.golpes == escena.pulsos == escena.compases == []
 
 
 @pytest.mark.parametrize(

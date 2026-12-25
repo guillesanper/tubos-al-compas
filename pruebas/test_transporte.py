@@ -458,7 +458,7 @@ def test_se_transporta_por_el_puente(tmp_path, puente, elegidas):
             time.sleep(0.02)
         raise AssertionError("No ha terminado")
 
-    cancion = terminar(puente.importar_cancion())
+    cancion = terminar(puente.importar_cancion())["cancion"]
     resultado = terminar(puente.transportar_cancion(cancion["audio"], -2, "r3_formantes"))
     assert resultado["semitonos"] == -2
     assert puente._medios.buscar(resultado["audio"]).is_file()

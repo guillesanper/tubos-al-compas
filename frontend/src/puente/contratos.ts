@@ -24,11 +24,6 @@ export interface AudioTransportado {
   variante: VarianteTransporte;
 }
 
-export interface Cancion {
-  escena: Escena;
-  audio: string;
-}
-
 export interface CodificacionIniciada {
   job_id: string;
   direccion: string;
@@ -82,6 +77,11 @@ export interface ImportacionIniciada {
 export interface ProgramaExterno {
   nombre: string;
   version: string;
+}
+
+export interface Proyecto {
+  cancion: AudioImportado;
+  escena: Escena;
 }
 
 export interface Pulso {

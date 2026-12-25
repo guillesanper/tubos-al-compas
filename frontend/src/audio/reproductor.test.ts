@@ -2,13 +2,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "./contexto.prueba";
 import { MARGEN, Reproductor } from "./reproductor";
 
+const audio = () => ({}) as unknown as AudioBuffer;
+
 function crear() {
   const contexto = new ContextoSimulado();
   contexto.currentTime = 100;
-  const reproductor = new Reproductor(
-    contexto as unknown as AudioContext,
-    {} as unknown as AudioBuffer,
-  );
+  const reproductor = new Reproductor(contexto as unknown as AudioContext, audio());
   return { contexto, reproductor };
 }
 
@@ -67,4 +66,51 @@ test("volver a reproducir corta lo anterior", () => {
   expect(contexto.arranques).toHaveLength(2);
   expect(contexto.arranques[0]!.parada).toBeCloseTo(100.01);
   expect(contexto.arranques[1]!.parada).toBeNull();
+});
+
+test("al cambiar de versión se sigue en el mismo instante de la canción", () => {
+  const { contexto, reproductor } = crear();
+  reproductor.reproducir(10);
+  const origen = 100 + MARGEN - 10;
+  contexto.currentTime = 105;
+  reproductor.ponerTransportada(audio());
+  contexto.currentTime = 112.345;
+  reproductor.escuchar("original");
+  expect(contexto.arranques).toHaveLength(3);
+  for (const { cuando, desplazamiento } of contexto.arranques) {
+    expect(cuando - desplazamiento).toBeCloseTo(origen, 9);
+  }
+  // Cada una entra cuando la anterior empieza a apagarse: no hay hueco.
+  expect(contexto.arranques[0]!.parada).toBeGreaterThan(contexto.arranques[1]!.cuando);
+  expect(contexto.arranques[1]!.parada).toBeGreaterThan(contexto.arranques[2]!.cuando);
+  expect(contexto.arranques[2]!.parada).toBeNull();
+  contexto.currentTime = 120;
+  expect(reproductor.posicion(0)).toBeCloseTo(120 - origen, 9);
+});
+
+test("al cambiar antes del segundo 0, la nueva también espera a su sitio", () => {
+  const { contexto, reproductor } = crear();
+  reproductor.ponerTransportada(audio());
+  reproductor.reproducir(-2);
+  contexto.currentTime = 101;
+  reproductor.escuchar("original");
+  const [anterior, nueva] = contexto.arranques;
+  expect(anterior!.parada).toBeLessThan(anterior!.cuando);
+  expect(nueva).toMatchObject({ desplazamiento: 0, parada: null });
+  expect(nueva!.cuando).toBeCloseTo(100 + MARGEN + 2, 9);
+});
+
+test("cambiar recién pulsado «Reproducir» no empieza antes de tiempo", () => {
+  const { contexto, reproductor } = crear();
+  reproductor.ponerTransportada(audio());
+  reproductor.reproducir(0);
+  reproductor.escuchar("original");
+  expect(contexto.arranques[1]).toMatchObject({ desplazamiento: 0 });
+});
+
+test("en silencio, cambiar de versión no hace sonar nada", () => {
+  const { contexto, reproductor } = crear();
+  reproductor.ponerTransportada(audio());
+  reproductor.escuchar("original");
+  expect(contexto.arranques).toHaveLength(0);
 });

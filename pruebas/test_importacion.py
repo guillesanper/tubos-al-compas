@@ -312,7 +312,12 @@ def test_se_elige_con_el_dialogo_y_llega_por_el_servidor(tmp_path, puente, elegi
     job_id = puente.importar_cancion()["datos"]["job_id"]
     trabajo = _terminar(lambda: puente._trabajos.consultar(job_id))
     assert trabajo.error is None
-    with urllib.request.urlopen(trabajo.resultado["audio"], timeout=5) as respuesta:
+    cancion, escena = trabajo.resultado["cancion"], trabajo.resultado["escena"]
+    # Ya se puede ver y exportar, aunque todavía no tenga notas ni ritmo.
+    assert (escena["titulo"], escena["duracion"]) == ("cancion", cancion["duracion"])
+    assert len(escena["tubos"]) == 8
+    assert escena["golpes"] == escena["pulsos"] == escena["compases"] == []
+    with urllib.request.urlopen(cancion["audio"], timeout=5) as respuesta:
         assert respuesta.headers["Content-Type"] == "audio/wav"
         (tmp_path / "recibido.wav").write_bytes(respuesta.read())
     _comprobar_onda(_leer(tmp_path / "recibido.wav"))

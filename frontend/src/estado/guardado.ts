@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { AudioGuardado, ErrorApi, Trabajo } from "../puente/contratos";
 import { comoErrorApi, llamar, seguirTrabajo } from "../puente/puente";
+import { usarProyecto } from "./proyecto";
 import { conSigno } from "./semitonos";
 import { usarTransporte } from "./transporte";
 
@@ -22,13 +23,14 @@ export const usarGuardado = create<Estado>()((poner, leer) => ({
   error: null,
 
   guardar: async () => {
-    const { cancion, resultado } = usarTransporte.getState();
-    if (leer().ocupado || !cancion || !resultado) return;
+    const { proyecto } = usarProyecto.getState();
+    const { resultado } = usarTransporte.getState();
+    if (leer().ocupado || !proyecto || !resultado) return;
     poner({ ocupado: true, trabajo: null, guardado: null, error: null });
     try {
       const { destino } = await llamar((api) =>
         // Con el guion normal, que se escribe con el teclado.
-        api.elegir_destino_audio(`${cancion.nombre} (${conSigno(resultado.semitonos, "-")})`),
+        api.elegir_destino_audio(`${proyecto.cancion.nombre} (${conSigno(resultado.semitonos, "-")})`),
       );
       if (!destino) return;
       const { job_id } = await llamar((api) => api.guardar_audio(resultado.audio, destino.id));

@@ -43,8 +43,7 @@ No lo desactives solo para esto, porque puede que no se pueda volver a activar.
 1. Abre el menú Inicio, escribe «Tubos» y abre **Tubos al compás**.
 
 **Resultado esperado:** en unos segundos se abre la ventana, con la versión arriba a la derecha y sin
-ninguna ventana negra detrás. Hay tres apartados: «Canción de demostración», «Tu canción» y
-«Programas de audio y vídeo». La ventana cabe entera en la pantalla y las letras se ven nítidas. Si
+ninguna ventana negra detrás. Hay dos apartados: «Canción» y «Programas de audio y vídeo». La ventana cabe entera en la pantalla y las letras se ven nítidas. Si
 Windows está al 125 % o al 150 % (**Configuración**, **Pantalla**, **Escala**), apunta si se sale por
 abajo.
 
@@ -117,7 +116,7 @@ abierto, o lo sustituye o un mensaje dice que lo cierres. Nunca queda un vídeo 
 
 ### 4.1. Importar
 
-1. En «Tu canción», pulsa **Elegir canción…** y elige una en MP3. Mejor si su nombre o su carpeta
+1. En «Canción», pulsa **Elegir canción…** y elige una en MP3. Mejor si su nombre o su carpeta
    llevan tildes, eñes o espacios.
 2. Repite con otros formatos que tengas: WAV, FLAC u OGG.
 
@@ -177,7 +176,15 @@ nuevo. Al restaurar, el tono vuelve a 0 y se oye el original.
 **Resultado esperado:** funciona igual, aunque tarda más. Apunta los minutos que dura, lo que tarda y
 si el equipo va lento.
 
-La canción importada todavía no llega a la animación ni al vídeo: es de la fase siguiente.
+### 4.8. Tu canción en el vídeo
+
+1. Abre una canción tuya, cambia el **Título del vídeo** y transpórtala a +2.
+2. Exporta un vídeo con **Transportada** elegida y otro con **Original**.
+3. Pulsa **Abrir la demostración** mientras suena tu canción.
+
+**Resultado esperado:** se ven los tubos y el título, todavía sin notas que caigan. Cada vídeo dura lo que
+la canción más dos segundos y lleva el sonido elegido, entero hasta el final. Al abrir la demostración, tu
+canción se calla y la sustituye.
 
 ## 5. Cerrar, actualizar y desinstalar
 

@@ -27,10 +27,11 @@ se entrega al autor el texto de relevo.
 | 4C | Pantalla de transporte | Hecha, pendiente de que el autor la apruebe |
 | 5A | Paquete con PyInstaller | Hecha, pendiente de que el autor la apruebe |
 | 5B | MSI | Hecha, pendiente de que el autor la apruebe |
-| V1 | Tubos más bonitos, en la sección 9 del [plan](PLAN_FASE_0.md) | Hecha, pendiente de que el autor la apruebe |
+| V1 | Tubos más bonitos, en la sección 9 del [plan](PLAN_FASE_0.md) | Hecha y aprobada |
+| 6A | Tu canción en la vista previa y en el vídeo | Hecha, pendiente de que el autor la apruebe |
 
-Las fases de la 6A a la 10 están propuestas en el [plan de la fase 1](PLAN_FASE_1.md). No se empiezan
-hasta que el autor lo apruebe.
+Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
+cuándo está terminada.
 
 ## Bloque 2. Animación y audio
 
@@ -410,8 +411,8 @@ acaba antes de la primera lectura de memoria.
 Lo que se decidió:
 
 - **WAV canónico:** 48 kHz, dos canales y 16 bits. Un archivo mono se copia igual en los dos
-  canales: con `-ac 2`, FFmpeg lo bajaría 3 dB. La unión del vídeo sí usa `-ac 2`, así que la
-  demostración, que es mono, se exporta 3 dB más baja. Con canciones importadas no pasa.
+  canales: con `-ac 2`, FFmpeg lo bajaría 3 dB. La unión del vídeo sí usa `-ac 2`. Desde la
+  fase 6A la demostración también tiene dos canales, así que ya no se exporta 3 dB más baja.
 - **FFmpeg no avisa de los daños:** con un archivo cortado termina sin error y deja una canción
   más corta. Por eso `audio/formatos` lee antes el archivo, y en MP3 y FLAC se compara además la
   duración obtenida con la que declara. Un archivo incompleto se rechaza, no se importa a medias.
@@ -503,7 +504,7 @@ Para las fases siguientes:
 - `transportar_cancion(audio, semitonos, variante)` inicia el trabajo. `audio` es la dirección que
   dio la importación: con la de un transporte da un error. El resultado es un `AudioTransportado`.
 - Para leer un audio desde un trabajo, `almacen.usar(direccion)`: mientras dura, no se borra.
-- La demostración no pasa por el almacén: su audio se queda hasta cerrar.
+- Desde la fase 6A, la demostración también pasa por el almacén.
 
 Probado también: disco lleno de verdad en cada paso (Linux), carpeta de solo lectura, cancelar a
 medias, dos peticiones iguales a la vez, archivos de la caché a medias, dañados o borrados, llegar al
@@ -661,3 +662,34 @@ Para las fases siguientes:
 
 Sin probar: un Windows 11 de verdad, el doble clic en el MSI, el aviso de SmartScreen y un equipo sin
 WebView2. Falta la confirmación del autor, con la [guía](PRUEBAS_MANUALES.md).
+
+## Fase 1
+
+### 6A. Tu canción en la vista previa y en el vídeo
+
+Hay una sola canción abierta, propia o la demostración, con un solo reproductor. Se ve en la vista
+previa, con su título, y se exporta. Todavía no tiene notas ni líneas de pulso.
+
+**Medida, en Linux:** una canción en WAV, MP3, FLAC y OGG se exporta por las dos vías, original y
+transportada, y el vídeo dura lo que el audio más la anticipación, con menos de un fotograma de
+diferencia. La escena de la demostración es idéntica a la de antes. Las dos pruebas de pantalla que
+fallaban a veces han pasado 50 veces seguidas.
+
+Lo que se decidió:
+
+- **El vídeo lleva la versión que se está oyendo.** «Escuchar» está junto al reproductor, y el panel
+  de exportar dice cuál es.
+- Los nombres y colores de los tubos se conservan al abrir otra canción. El título, no.
+- «Notas» no tiene apartado en la pantalla hasta que haya notas, en la 7A.
+
+Para las fases siguientes:
+
+- `Proyecto`, en `contratos/escena.py`, es lo que devuelven `importar_cancion` y
+  `preparar_demostracion`: la canción y su escena. El tempo y las notas se le añaden en 6B y 7A.
+- `estado/proyecto.ts` tiene lo que está abierto; `reproduccion.ts`, la marcha y los ajustes de la
+  vista; y `transporte.ts`, el tono y la versión que se oye.
+- `construir_escena` recibe la `duracion` del audio, el `desplazo` y los `compases_previos` al
+  compás 1. Calcularlos a partir de lo que marque el autor es de la 6B.
+- El audio de la demostración sigue sonando un tono por encima de sus golpes, a propósito. Al bajarla 2
+  semitonos coinciden. Con las notas en el tono original, como pide el plan, hay que decidir en 7A
+  cómo se guardan las suyas.

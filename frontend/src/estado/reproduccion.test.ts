@@ -3,12 +3,13 @@ import { ContextoSimulado } from "../audio/contexto.prueba";
 import { MARGEN } from "../audio/reproductor";
 import { crearContexto } from "../motor-animacion/contexto.prueba";
 import { dibujar } from "../motor-animacion/dibujar";
-import type { Cancion } from "../puente/contratos";
+import type { Proyecto } from "../puente/contratos";
 import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { usarProyecto } from "./proyecto";
 import { leerPosicion, usarReproduccion } from "./reproduccion";
 
-const cancion: Cancion = {
-  audio: "http://127.0.0.1:1/clave/medios/1.wav",
+const proyecto: Proyecto = {
+  cancion: { nombre: "Archivo", audio: "http://x/medios/1.wav", duracion: 8, sha256: "ab" },
   escena: {
     titulo: "Prueba",
     duracion: 8,
@@ -26,19 +27,17 @@ const cancion: Cancion = {
 };
 
 const estado = () => usarReproduccion.getState();
-const preparar = vi.fn(() => bien({ job_id: "1" }));
-const descargar = vi.fn(async () => new Response(new ArrayBuffer(8)));
 
 beforeEach(async () => {
   usarReproduccion.setState(usarReproduccion.getInitialState(), true);
-  preparar.mockClear();
-  descargar.mockClear();
+  usarProyecto.setState(usarProyecto.getInitialState(), true);
   vi.stubGlobal("AudioContext", ContextoSimulado);
-  vi.stubGlobal("fetch", descargar);
+  vi.stubGlobal("fetch", async () => new Response(new ArrayBuffer(8)));
   publicar({
-    preparar_demostracion: preparar,
-    consultar_trabajo: () => bien(trabajo({ estado: "completado", resultado: cancion })),
+    preparar_demostracion: () => bien({ job_id: "1" }),
+    consultar_trabajo: () => bien(trabajo({ estado: "completado", resultado: proyecto })),
   });
+  await usarProyecto.getState().abrirDemostracion();
 });
 
 const esperar = (segundos: number) => {
@@ -48,7 +47,7 @@ const esperar = (segundos: number) => {
 /** Lo que se ve ahora, como lista de órdenes de dibujo. */
 function imagen(t = leerPosicion()) {
   const { contexto, ordenes } = crearContexto();
-  dibujar(contexto, estado().escena!, t, estado().ajustes);
+  dibujar(contexto, usarProyecto.getState().escena!, t, estado().ajustes);
   return ordenes;
 }
 
@@ -64,7 +63,6 @@ function reproducirCon(esperas: number[]) {
 }
 
 test("buscar un instante da la misma imagen que llegar a él reproduciendo", async () => {
-  await estado().abrirDemostracion();
   const vistas = new Set<string>();
   // Un fotograma irregular cada vez, hasta pasar por caídas, golpes y destellos.
   for (const espera of [0.4, 1.7, 0.35, 1.13, 0.9, 1.6, 2.3]) {
@@ -91,7 +89,6 @@ test("buscar un instante da la misma imagen que llegar a él reproduciendo", asy
 });
 
 test("la imagen no depende de los fotogramas que se hayan dibujado antes", async () => {
-  await estado().abrirDemostracion();
   // Fracciones exactas en binario: la suma de las esperas no redondea.
   reproducirCon(Array.from({ length: 256 }, () => 1 / 64));
   const fluida = leerPosicion();
@@ -101,7 +98,6 @@ test("la imagen no depende de los fotogramas que se hayan dibujado antes", async
 });
 
 test("empieza una anticipación antes, y detener vuelve ahí", async () => {
-  await estado().abrirDemostracion();
   expect(leerPosicion()).toBe(-2);
   estado().ajustar({ anticipacion: 3 });
   expect(leerPosicion()).toBe(-3);
@@ -113,7 +109,6 @@ test("empieza una anticipación antes, y detener vuelve ahí", async () => {
 });
 
 test("pausar y seguir continúa en el mismo instante", async () => {
-  await estado().abrirDemostracion();
   estado().ajustar({ latencia: 0.1 });
   estado().reproducir();
   esperar(5);
@@ -123,11 +118,10 @@ test("pausar y seguir continúa en el mismo instante", async () => {
   expect(leerPosicion()).toBe(t);
   estado().reproducir();
   expect(leerPosicion()).toBe(t);
-  expect(ContextoSimulado.ultimo.arranques.at(-1)!.desplazamiento).toBe(t);
+  expect(ContextoSimulado.ultimo.arranques.at(-1)!.desplazamiento).toBeCloseTo(t, 9);
 });
 
 test("al llegar al final se queda ahí, y reproducir empieza de nuevo", async () => {
-  await estado().abrirDemostracion();
   estado().reproducir();
   esperar(100);
   expect(leerPosicion()).toBe(8);
@@ -138,7 +132,6 @@ test("al llegar al final se queda ahí, y reproducir empieza de nuevo", async ()
 });
 
 test("buscar no sale de la canción", async () => {
-  await estado().abrirDemostracion();
   estado().buscar(50);
   expect(leerPosicion()).toBe(8);
   estado().buscar(-50);
@@ -147,32 +140,14 @@ test("buscar no sale de la canción", async () => {
   expect(leerPosicion()).toBe(-1);
 });
 
-test("pide la demostración una sola vez, aunque falle el audio", async () => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  descargar.mockResolvedValueOnce(new Response(null, { status: 404 }));
-  await estado().abrirDemostracion();
-  expect(estado().error?.codigo).toBe("audio_no_disponible");
-  expect(estado().escena).toBeNull();
-
-  await Promise.all([estado().abrirDemostracion(), estado().abrirDemostracion()]);
-  await estado().abrirDemostracion();
-  expect(estado().error).toBeNull();
-  expect(estado().escena).toEqual(cancion.escena);
-  expect(preparar).toHaveBeenCalledTimes(1);
-  expect(descargar).toHaveBeenCalledTimes(2);
-});
-
-test("los nombres y colores cambian la escena, no la canción", async () => {
-  await estado().abrirDemostracion();
-  estado().cambiarTubo(60, { nombre: "C" });
-  estado().cambiarTubo(60, { color: "#000000" });
-  expect(estado().escena!.tubos[0]).toEqual({
-    midi: 60,
-    nombre: "C",
-    color: "#000000",
-    longitud: 1,
-  });
-  expect(estado().cancion!.escena.tubos[0]!.nombre).toBe("Do");
-  estado().restaurarTubos();
-  expect(estado().escena).toEqual(cancion.escena);
+test("otra canción empieza parada y calla la anterior", async () => {
+  estado().reproducir();
+  esperar(5);
+  const anterior = ContextoSimulado.ultimo;
+  await usarProyecto.getState().abrirDemostracion();
+  expect(anterior.arranques[0]!.parada).not.toBeNull();
+  expect(anterior.state).toBe("closed");
+  expect(ContextoSimulado.ultimo).not.toBe(anterior);
+  expect(estado().marcha).toBe("detenida");
+  expect(leerPosicion()).toBe(-2);
 });

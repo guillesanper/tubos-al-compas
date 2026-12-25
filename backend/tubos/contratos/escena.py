@@ -8,7 +8,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, model_validator
 
-from tubos.contratos.modelos import Contrato
+from tubos.contratos.modelos import AudioImportado, Contrato
 
 Segundos = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 NotaMidi = Annotated[int, Field(ge=0, le=127)]
@@ -62,7 +62,9 @@ class Escena(Contrato):
         return self
 
 
-class Cancion(Contrato):
+class Proyecto(Contrato):
+    """Lo que está abierto: una canción, propia o la de demostración, y su animación."""
+
+    cancion: AudioImportado
+    # Dura lo mismo que la canción. Su título se puede cambiar; el nombre de la canción, no.
     escena: Escena
-    # Dirección completa en el servidor local, válida hasta cerrar la aplicación.
-    audio: str

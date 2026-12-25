@@ -265,7 +265,7 @@ def _analizar_audio(pista: dict | None) -> dict | None:
     }
 
 
-def _decodificar(archivo: Path) -> np.ndarray:
+def decodificar(archivo: Path) -> np.ndarray:
     """El audio como lo oye quien lo reproduce, en un solo canal."""
     orden = [buscar_programa("ffmpeg"), "-v", "error", "-i", archivo, "-map", "0:a:0"]
     formato = ["-ac", "1", "-ar", str(MUESTRAS_POR_SEGUNDO), "-f", "f32le", "-"]
@@ -279,7 +279,7 @@ def medir_retraso(video: Path, audio: Path) -> tuple[float, float]:
     El primero sale de comparar las dos ondas enteras. El segundo es el instante en
     el que el vídeo supera por primera vez el 5 % de su volumen máximo.
     """
-    final, original = _decodificar(video), _decodificar(audio)
+    final, original = decodificar(video), decodificar(audio)
     largo = 2 ** (len(final) + len(original)).bit_length()
     parecido = np.fft.irfft(np.fft.rfft(final, largo) * np.fft.rfft(original, largo).conj(), largo)
     volumen = np.abs(final)

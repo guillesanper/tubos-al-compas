@@ -1,16 +1,19 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Exportacion, VideoExportado } from "../exportador/exportar";
-import type { Cancion, Escena, Trabajo } from "../puente/contratos";
+import type { Escena, Proyecto, Trabajo } from "../puente/contratos";
 import { bien, publicar, trabajo } from "../puente/puente.prueba";
 import { ErrorPuente } from "../puente/puente";
 import { usarExportacion } from "./exportacion";
+import { usarProyecto } from "./proyecto";
 import { usarReproduccion } from "./reproduccion";
+import { usarTransporte } from "./transporte";
 
 const simulado = vi.hoisted(() => ({ exportarVideo: vi.fn() }));
 vi.mock("../exportador/exportar", () => ({ exportarVideo: simulado.exportarVideo }));
 
 const escena = { titulo: "Prueba", duracion: 8 } as Escena;
-const cancion: Cancion = { escena, audio: "http://127.0.0.1:1/clave/medios/1" };
+const cancion = { nombre: "Archivo", audio: "http://x/medios/1", duracion: 8, sha256: "ab" };
+const proyecto: Proyecto = { cancion, escena };
 const video: VideoExportado = { id: "recepciones/1", fotogramas: 300, tamano: 9 };
 const guardado = { ruta: "C:\\Vídeos\\Prueba.mp4", tamano: 10 };
 const error = { codigo: "x", mensaje: "Qué ha pasado.", solucion: "Cómo se arregla." };
@@ -31,7 +34,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   usarExportacion.setState(usarExportacion.getInitialState(), true);
   usarReproduccion.setState(usarReproduccion.getInitialState(), true);
-  usarReproduccion.setState({ cancion, escena });
+  usarTransporte.setState(usarTransporte.getInitialState(), true);
+  usarProyecto.setState({ proyecto, escena });
   usarReproduccion.getState().ajustar({ anticipacion: 1.5, fondo: "blanco", latencia: 0.2 });
   simulado.exportarVideo.mockReset().mockResolvedValue(video);
   consultas = [{ progreso: 0.5 }, { estado: "completado", progreso: 1, resultado: guardado }];
@@ -71,6 +75,20 @@ test("el audio se retrasa lo mismo que el vídeo aunque cambien los ajustes", as
   });
   // 300 fotogramas a 60 por segundo.
   expect(unir.mock.lastCall!.slice(3, 5)).toEqual([1.5, 5]);
+});
+
+test("el vídeo lleva la versión que se oye, aunque se cambie mientras se crea", async () => {
+  const resultado = { audio: "http://x/medios/2", duracion: 8, semitonos: 2, variante: "r3" as const };
+  usarTransporte.setState({ resultado, version: "transportada" });
+  simulado.exportarVideo.mockImplementationOnce(async () => {
+    usarTransporte.setState({ version: "original" });
+    return video;
+  });
+  await estado().exportar();
+  expect(unir.mock.lastCall![2]).toBe(resultado.audio);
+  consultas = [{ estado: "completado", resultado: guardado }];
+  await estado().exportar();
+  expect(unir.mock.lastCall![2]).toBe(cancion.audio);
 });
 
 test("cerrar el diálogo sin elegir no exporta ni es un error", async () => {

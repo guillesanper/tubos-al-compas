@@ -4,10 +4,10 @@ Aplicación de escritorio para Windows 11 que crea vídeos *play along* para
 Boomwhackers: carga una canción, la transporta, genera o edita un acompañamiento
 y exporta un vídeo sincronizado. Funciona sin conexión y sin cuentas.
 
-**Estado:** fase 0 construida y probada, pendiente de que el autor la apruebe. Reproduce una canción de
-demostración, la exporta en MP4 con su audio, y transporta canciones propias, que se pueden
-comparar con el original y guardar. Tiene un instalador para Windows, sin versión publicada
-todavía. Una canción propia aún no se puede usar en la animación ni en el vídeo.
+**Estado:** fase 0 construida y fase 1 empezada. Abre una canción propia o la de demostración, la
+transporta, la reproduce con los tubos y la exporta en MP4 con su audio. En las canciones propias
+todavía no se pueden escribir las notas. Tiene un instalador para Windows, sin versión publicada
+todavía.
 
 ## Preparar el equipo
 
@@ -33,7 +33,7 @@ uv run tubos
 ## Más información
 
 - [Desarrollo](docs/DESARROLLO.md): comandos, estructura, decisiones y reglas.
-- [Plan de la fase 0](docs/PLAN_FASE_0.md) y [plan de la fase 1](docs/PLAN_FASE_1.md), sin empezar.
+- [Plan de la fase 0](docs/PLAN_FASE_0.md) y [plan de la fase 1](docs/PLAN_FASE_1.md).
 - [Pruebas manuales](docs/PRUEBAS_MANUALES.md): cómo instalarla y qué comprobar en Windows.
 - [Fases de trabajo](docs/FASES.md): reparto y estado.
 

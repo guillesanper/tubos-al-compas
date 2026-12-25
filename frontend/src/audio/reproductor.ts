@@ -1,6 +1,9 @@
 /**
  * Reproduce el audio de una canción y dice qué instante se está oyendo.
  *
+ * Puede tener dos versiones, la original y la transportada, que duran lo mismo. Al pasar de
+ * una a otra, la nueva entra justo por donde va la anterior y se cruzan en un momento.
+ *
  * El único reloj es el del AudioContext. Los instantes `t` son los de la escena,
  * en segundos: pueden ser negativos, y entonces hay silencio hasta `t = 0`.
  */
@@ -11,54 +14,56 @@ export const MARGEN = 0.05;
 /** Subida y bajada de volumen que evita un chasquido al cortar, en segundos. */
 export const FUNDIDO = 0.01;
 
+export type Version = "original" | "transportada";
+
 interface Sonando {
   fuente: AudioBufferSourceNode;
   volumen: GainNode;
-  /** Instante de la escena en el que empezó. */
-  desde: number;
-  /** Momento del reloj del AudioContext que corresponde a `t = 0`. */
-  origen: number;
 }
 
 export class Reproductor {
   readonly #contexto: AudioContext;
-  readonly #audio: AudioBuffer;
+  readonly #audios: Record<Version, AudioBuffer | null>;
+  #version: Version = "original";
   #sonando: Sonando | null = null;
+  /** Momento del reloj del AudioContext que corresponde a `t = 0`. */
+  #origen = 0;
+  /** Instante de la escena en el que se empezó a reproducir. */
+  #desde = 0;
 
-  constructor(contexto: AudioContext, audio: AudioBuffer) {
+  constructor(contexto: AudioContext, original: AudioBuffer) {
     this.#contexto = contexto;
-    this.#audio = audio;
+    this.#audios = { original, transportada: null };
+  }
+
+  get contexto(): AudioContext {
+    return this.#contexto;
+  }
+
+  /** Cambia el audio transportado y pasa a oírlo. Con `null`, vuelve al original. */
+  ponerTransportada(audio: AudioBuffer | null): void {
+    this.#audios.transportada = audio;
+    this.#cambiar(audio ? "transportada" : "original");
+  }
+
+  /** Cambia de una versión a otra sin moverse del instante que está sonando. */
+  escuchar(version: Version): void {
+    if (version !== this.#version && this.#audios[version]) this.#cambiar(version);
   }
 
   /** Empieza en el instante `desde` y corta lo que estuviera sonando. */
   reproducir(desde: number): void {
     this.callar();
-    const contexto = this.#contexto;
     // Con el contexto en espera el reloj no avanza: se puede programar ya.
-    if (contexto.state !== "running") contexto.resume().catch(console.error);
-
-    const comienzo = contexto.currentTime + MARGEN;
-    const fuente = contexto.createBufferSource();
-    const volumen = contexto.createGain();
-    fuente.buffer = this.#audio;
-    fuente.connect(volumen).connect(contexto.destination);
-    if (desde > 0) {
-      volumen.gain.setValueAtTime(0, comienzo);
-      volumen.gain.linearRampToValueAtTime(1, comienzo + FUNDIDO);
-    }
-    fuente.start(comienzo + Math.max(0, -desde), Math.max(0, desde));
-    this.#sonando = { fuente, volumen, desde, origen: comienzo - desde };
+    if (this.#contexto.state !== "running") this.#contexto.resume().catch(console.error);
+    const comienzo = this.#contexto.currentTime + MARGEN;
+    this.#desde = desde;
+    this.#origen = comienzo - desde;
+    this.#empezar(comienzo);
   }
 
   callar(): void {
-    if (!this.#sonando) return;
-    const { fuente, volumen } = this.#sonando;
-    const ahora = this.#contexto.currentTime;
-    volumen.gain.cancelScheduledValues(ahora);
-    volumen.gain.setValueAtTime(volumen.gain.value, ahora);
-    volumen.gain.linearRampToValueAtTime(0, ahora + FUNDIDO);
-    fuente.stop(ahora + FUNDIDO);
-    this.#sonando = null;
+    this.#terminar(this.#contexto.currentTime);
   }
 
   /**
@@ -69,8 +74,48 @@ export class Reproductor {
    */
   posicion(latencia: number): number {
     if (!this.#sonando) throw new Error("No hay nada sonando.");
-    const { desde, origen } = this.#sonando;
-    return Math.max(desde, momentoQueSuena(this.#contexto) - origen - latencia);
+    return Math.max(this.#desde, momentoQueSuena(this.#contexto) - this.#origen - latencia);
+  }
+
+  async cerrar(): Promise<void> {
+    this.callar();
+    await this.#contexto.close();
+  }
+
+  #cambiar(version: Version): void {
+    this.#version = version;
+    if (!this.#sonando) return;
+    // Si se acaba de pulsar «Reproducir», la anterior aún no ha empezado.
+    const cruce = Math.max(this.#contexto.currentTime + MARGEN, this.#origen + this.#desde);
+    this.#terminar(cruce);
+    this.#empezar(cruce);
+  }
+
+  #empezar(cuando: number): void {
+    const contexto = this.#contexto;
+    const t = cuando - this.#origen;
+    const fuente = contexto.createBufferSource();
+    const volumen = contexto.createGain();
+    fuente.buffer = this.#audios[this.#version];
+    fuente.connect(volumen).connect(contexto.destination);
+    if (t > 0) {
+      volumen.gain.setValueAtTime(0, cuando);
+      volumen.gain.linearRampToValueAtTime(1, cuando + FUNDIDO);
+    }
+    fuente.start(cuando + Math.max(0, -t), Math.max(0, t));
+    this.#sonando = { fuente, volumen };
+  }
+
+  #terminar(cuando: number): void {
+    if (!this.#sonando) return;
+    const { fuente, volumen } = this.#sonando;
+    // Si se corta ahora mismo, puede estar todavía subiendo.
+    const actual = cuando > this.#contexto.currentTime ? 1 : volumen.gain.value;
+    volumen.gain.cancelScheduledValues(cuando);
+    volumen.gain.setValueAtTime(actual, cuando);
+    volumen.gain.linearRampToValueAtTime(0, cuando + FUNDIDO);
+    fuente.stop(cuando + FUNDIDO);
+    this.#sonando = null;
   }
 }
 

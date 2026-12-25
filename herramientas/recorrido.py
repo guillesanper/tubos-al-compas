@@ -2,8 +2,8 @@
 
     uv run python herramientas/recorrido.py build\\paquete\\TubosAlCompas\\TubosAlCompas.exe
 
-También sirve su acceso directo. Importa una canción, la transporta, la guarda y exporta la
-demostración, con los diálogos de Windows y en una carpeta con espacios y tildes. Después
+También sirve su acceso directo. Importa una canción, la transporta, la guarda y la exporta
+en vídeo, con los diálogos de Windows y en una carpeta con espacios y tildes. Después
 cierra la ventana a mitad de un transporte. Termina con error si algo no sale bien.
 """
 
@@ -213,9 +213,9 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
                 f"Transporta un minuto con «{calidad}» en {time.monotonic() - inicio:.1f} s",
             )  # fmt: skip
         pagina.pulsar("Reproducir")
-        pagina.esperar_texto("0:02 /")
+        pagina.esperar_texto("0:03 /")
         pagina.pulsar("Original")
-        pagina.esperar_texto("0:04 /")
+        pagina.esperar_texto("0:05 /")
         pagina.pulsar("Transportada")
         pagina.pulsar("Detener")
         bien(True, "Reproduce y compara")
@@ -228,8 +228,6 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
         minimo = 60 * 48_000 * 4
         bien(audio.stat().st_size >= minimo, f"Guarda el audio, de {audio.stat().st_size} bytes")
 
-        pagina.pulsar("Abrir la demostración")
-        pagina.esperar_texto("Exportar vídeo…")
         pagina.pulsar("720p")
         pagina.pulsar("30")
         video = musica / "Vídeo de mi niño.mp4"
@@ -243,6 +241,10 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
             analisis["pistas"] == ["video", "audio"] and analisis["alto"] == 720,
             f"Exporta un vídeo de {float(analisis['duracion']):.1f} s en {tardado:.0f} s",
         )
+        pagina.pulsar("Abrir la demostración")
+        pagina.esperar_texto("Himno de la alegría")
+        pagina.esperar("!document.querySelector('progress')")
+        bien(cancion.stem not in pagina.texto(), "La demostración sustituye a la canción")
         bien(pagina.errores == [], f"No hay errores en la página {pagina.errores or ''}")
 
         # Se cierra con Rubber Band en marcha.

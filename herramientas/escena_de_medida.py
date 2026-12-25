@@ -27,13 +27,14 @@ def main() -> None:
         notas.add((tick, grado))
         if i % 4 == 0:
             notas |= {(tick, (grado + 2) % 8), (tick, (grado + 4) % 8)}
+    tempo = MapaTempo([CambioTempo(0, 120), CambioTempo(final // 2, 96)])
     escena = construir_escena(
         titulo="Escena de medida",
         tubos=tubos,
         notas=[Nota(tick, tubos[grado].midi) for tick, grado in notas],
-        tempo=MapaTempo([CambioTempo(0, 120), CambioTempo(final // 2, 96)]),
+        tempo=tempo,
         compases=[CambioCompas(0, TipoCompas(4, 4))],
-        tick_final=final,
+        duracion=tempo.a_segundos(final),
     )
     texto = json.dumps(escena.model_dump(mode="json"), ensure_ascii=False)
     DESTINO.write_text(texto + "\n", encoding="utf-8", newline="\n")

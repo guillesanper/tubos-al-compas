@@ -4,11 +4,16 @@ El audio suena un tono por encima de los golpes a propósito: está en Re mayor 
 los tubos en Do mayor. Sirve para probar el transporte.
 """
 
+import hashlib
+import wave
 from itertools import accumulate
 from pathlib import Path
 
+import numpy as np
+
+from tubos.audio.almacen import AlmacenAudio
 from tubos.audio.sintesis import ACOMPANAMIENTO, TUBO, Sonido, escribir_wav, sintetizar
-from tubos.contratos import Cancion, Escena
+from tubos.contratos import AudioImportado, Escena, Proyecto
 from tubos.instrumentos.tubos import tubos_diatonicos
 from tubos.musica.compases import CambioCompas, TipoCompas
 from tubos.musica.escena import Nota, construir_escena
@@ -59,7 +64,7 @@ def crear_escena() -> Escena:
         notas=[Nota(tick, midi) for tick, (midi, _) in zip(_INICIOS, _MELODIA, strict=True)],
         tempo=TEMPO,
         compases=[CambioCompas(0, TipoCompas(4, 4))],
-        tick_final=TICK_FINAL,
+        duracion=TEMPO.a_segundos(TICK_FINAL),
     )
 
 
@@ -77,9 +82,28 @@ def crear_audio(ruta: Path) -> None:
     escribir_wav(ruta, sintetizar(melodia + acompanamiento, TEMPO, TICK_FINAL))
 
 
-def preparar_demostracion(contexto: ContextoTrabajo, medios: Medios) -> Cancion:
+def _pasar_a_canonico(origen: Path, destino: Path) -> None:
+    """La repite en dos canales, como una canción importada: así también se puede transportar."""
+    with wave.open(str(origen), "rb") as mono, wave.open(str(destino), "wb") as canonico:
+        canonico.setparams(mono.getparams()._replace(nchannels=2))
+        muestras = np.frombuffer(mono.readframes(mono.getnframes()), "<i2")
+        canonico.writeframes(np.repeat(muestras, 2).tobytes())
+
+
+def preparar_demostracion(
+    contexto: ContextoTrabajo, medios: Medios, almacen: AlmacenAudio
+) -> Proyecto:
     contexto.avanzar(0, "Creando la demostración")
+    mono = contexto.carpeta / "mono.wav"
     ruta = contexto.carpeta / "demostracion.wav"
-    crear_audio(ruta)
+    crear_audio(mono)
+    _pasar_a_canonico(mono, ruta)
     contexto.comprobar_cancelacion()
-    return Cancion(escena=crear_escena(), audio=medios.publicar(ruta))
+    escena = crear_escena()
+    cancion = AudioImportado(
+        nombre=TITULO,
+        duracion=escena.duracion,
+        sha256=hashlib.sha256(mono.read_bytes()).hexdigest(),
+        audio=medios.publicar(ruta),
+    )
+    return Proyecto(cancion=almacen.guardar_cancion(cancion), escena=escena)

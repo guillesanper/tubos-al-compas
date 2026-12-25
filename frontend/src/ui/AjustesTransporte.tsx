@@ -1,11 +1,9 @@
-import { usarImportacion } from "../estado/importacion";
+import { enSemitonos } from "../estado/semitonos";
 import { SEMITONOS_MAXIMOS, usarTransporte } from "../estado/transporte";
 import type { VarianteTransporte } from "../puente/contratos";
 import { Avance } from "./Avance";
 import { AvisoError } from "./AvisoError";
-import { Comparacion } from "./Comparacion";
-import { enSemitonos } from "../estado/semitonos";
-import { formatearTiempo } from "./tiempo";
+import { GuardarAudio } from "./GuardarAudio";
 
 const VARIANTES: readonly { id: VarianteTransporte; nombre: string }[] = [
   { id: "r3", nombre: "Fina" },
@@ -13,60 +11,11 @@ const VARIANTES: readonly { id: VarianteTransporte; nombre: string }[] = [
   { id: "r2", nombre: "Rápida" },
 ];
 
-/** Elegir una canción, cambiarla de tono, compararla con la original y guardarla. */
-export function PanelTransporte() {
-  const { cancion, fase, error } = usarTransporte();
-  const { elegirCancion } = usarTransporte.getState();
-  const importacion = usarImportacion();
-  const parada = fase === "parada";
-  const importando = importacion.ocupada && importacion.trabajo;
-
-  return (
-    <section className="panel" aria-labelledby="titulo-transporte">
-      <h2 id="titulo-transporte">Tu canción</h2>
-      {cancion ? (
-        <p className="guardado">
-          <strong>{cancion.nombre}</strong> ({formatearTiempo(cancion.duracion)})
-        </p>
-      ) : (
-        <p>Elige un archivo MP3, WAV, FLAC u OGG. El original no se modifica.</p>
-      )}
-      {parada && importacion.error && <AvisoError error={importacion.error} />}
-      {parada && !importacion.error && importacion.trabajo?.estado === "cancelado" && (
-        <p role="status">Importación cancelada.</p>
-      )}
-      {fase === "eligiendo" && (importando || importacion.trabajo?.estado === "completado") && (
-        <Avance
-          progreso={importacion.trabajo!.progreso}
-          mensaje={importando ? importacion.trabajo!.mensaje : "Abriendo la canción"}
-          cancelar={importando ? () => void importacion.cancelar() : undefined}
-        />
-      )}
-      {!(fase === "eligiendo" && importando) && (
-        <button
-          type="button"
-          className={cancion ? "secundario" : undefined}
-          disabled={!parada}
-          onClick={() => void elegirCancion()}
-        >
-          {cancion ? "Elegir otra canción…" : "Elegir canción…"}
-        </button>
-      )}
-      {error && <AvisoError error={error} />}
-      {cancion && fase !== "eligiendo" && (
-        <>
-          <AjustesTransporte />
-          <Comparacion />
-        </>
-      )}
-    </section>
-  );
-}
-
-function AjustesTransporte() {
-  const { semitonos, variante, resultado, fase, trabajo, cancelado } = usarTransporte();
+/** Cambiar la canción de tono y guardar el audio que sale. */
+export function AjustesTransporte() {
+  const { semitonos, variante, resultado, transportando, trabajo, cancelado, error } = usarTransporte();
   const { ajustar, transportar, cancelar, restaurar } = usarTransporte.getState();
-  const parada = fase === "parada";
+  const parada = !transportando;
   // Antes de conocer el trabajo, o cuando ya ha terminado, el botón no haría nada.
   const sePuedeCancelar = trabajo !== null && trabajo.estado !== "completado";
   const yaHecho =
@@ -109,7 +58,8 @@ function AjustesTransporte() {
       <p id="ayuda-variante">
         La rápida tarda menos, pero suele sonar peor. Conservar el timbre puede ayudar si hay voces.
       </p>
-      {fase === "transportando" ? (
+      {error && <AvisoError error={error} />}
+      {transportando ? (
         <Avance
           progreso={trabajo?.progreso ?? 0}
           mensaje={
@@ -135,6 +85,7 @@ function AjustesTransporte() {
         </div>
       )}
       {parada && cancelado && <p role="status">Transporte cancelado.</p>}
+      {resultado && <GuardarAudio />}
     </>
   );
 }

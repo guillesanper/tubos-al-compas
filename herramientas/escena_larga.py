@@ -36,7 +36,7 @@ class CancionLarga:
             notas=self.notas,
             tempo=self.tempo,
             compases=[CambioCompas(0, TipoCompas(4, 4))],
-            tick_final=self.tick_final,
+            duracion=self.tempo.a_segundos(self.tick_final),
         )
 
     def crear_audio(self, ruta: Path) -> None:

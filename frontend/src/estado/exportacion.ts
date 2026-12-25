@@ -4,7 +4,9 @@ import { FOTOGRAMAS_POR_SEGUNDO, type Formato, RESOLUCIONES } from "../exportado
 import type { Via } from "../exportador/mensajes";
 import type { ErrorApi, Trabajo, VideoGuardado } from "../puente/contratos";
 import { comoErrorApi, llamar, seguirTrabajo } from "../puente/puente";
+import { usarProyecto } from "./proyecto";
 import { usarReproduccion } from "./reproduccion";
+import { leerAudioElegido } from "./transporte";
 
 export const FORMATOS: readonly Formato[] = RESOLUCIONES.flatMap((resolucion) =>
   FOTOGRAMAS_POR_SEGUNDO.map((fps) => ({ ...resolucion, fps })),
@@ -55,9 +57,11 @@ export const usarExportacion = create<Estado>()((poner, leer) => ({
   },
 
   exportar: async () => {
-    const { cancion, escena, ajustes } = usarReproduccion.getState();
-    if (leer().fase !== "parada" || !cancion || !escena) return;
-    // Se guarda lo que hay ahora: los ajustes pueden cambiar mientras se exporta.
+    const { escena } = usarProyecto.getState();
+    const { ajustes } = usarReproduccion.getState();
+    const audio = leerAudioElegido();
+    if (leer().fase !== "parada" || !escena || !audio) return;
+    // Se guarda lo que hay ahora: la canción y los ajustes pueden cambiar mientras se exporta.
     const { formato } = leer();
     const { anticipacion, fondo } = ajustes;
     control = new AbortController();
@@ -84,7 +88,7 @@ export const usarExportacion = create<Estado>()((poner, leer) => ({
         api.unir_video(
           video.id,
           video.tamano,
-          cancion.audio,
+          audio,
           anticipacion,
           total / formato.fps,
           destino.id,

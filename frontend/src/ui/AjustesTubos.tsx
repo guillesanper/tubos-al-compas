@@ -1,12 +1,12 @@
-import { usarReproduccion } from "../estado/reproduccion";
+import { usarProyecto } from "../estado/proyecto";
 import type { Tubo } from "../puente/contratos";
 
 /** Lo que cabe dentro de un bloque. */
 const LETRAS = 5;
 
 export function AjustesTubos({ tubos }: { tubos: readonly Tubo[] }) {
-  const cambiarTubo = usarReproduccion((estado) => estado.cambiarTubo);
-  const restaurarTubos = usarReproduccion((estado) => estado.restaurarTubos);
+  const cambiarTubo = usarProyecto((estado) => estado.cambiarTubo);
+  const restaurarTubos = usarProyecto((estado) => estado.restaurarTubos);
 
   return (
     <section className="panel">

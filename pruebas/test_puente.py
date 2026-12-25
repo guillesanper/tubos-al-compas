@@ -1,7 +1,9 @@
 import subprocess
 import time
 import urllib.request
+import wave
 
+import numpy as np
 import pytest
 from tubos.audio.demostracion import crear_audio
 from tubos.rutas import buscar_programa
@@ -59,18 +61,36 @@ def test_comprueba_los_programas_reales(puente):
 
 
 def test_la_demostracion_llega_por_el_servidor(puente, tmp_path):
-    cancion = _esperar(puente, puente.preparar_demostracion()["datos"]["job_id"])
-    assert cancion["escena"]["titulo"] == "Himno de la alegría"
-    with urllib.request.urlopen(cancion["audio"], timeout=5) as respuesta:
+    proyecto = _esperar(puente, puente.preparar_demostracion()["datos"]["job_id"])
+    assert proyecto["escena"]["titulo"] == proyecto["cancion"]["nombre"]
+    assert proyecto["escena"]["titulo"] == "Himno de la alegría"
+    with urllib.request.urlopen(proyecto["cancion"]["audio"], timeout=5) as respuesta:
         assert respuesta.headers["Content-Type"] == "audio/wav"
         recibido = respuesta.read()
     crear_audio(tmp_path / "esperado.wav")
-    assert recibido == (tmp_path / "esperado.wav").read_bytes()
+    # La misma muestra en los dos canales.
+    (tmp_path / "recibido.wav").write_bytes(recibido)
+    esperado, canonico = _leer(tmp_path / "esperado.wav"), _leer(tmp_path / "recibido.wav")
+    assert canonico.shape == (len(esperado), 2)
+    assert (canonico == esperado).all()
+
+
+def _leer(ruta):
+    with wave.open(str(ruta), "rb") as archivo:
+        muestras = np.frombuffer(archivo.readframes(archivo.getnframes()), "<i2")
+        return muestras.reshape(-1, archivo.getnchannels())
+
+
+def test_la_demostracion_se_transporta_como_cualquier_cancion(puente, audio):
+    respuesta = puente.transportar_cancion(audio, -2, "r2")
+    resultado = _esperar(puente, respuesta["datos"]["job_id"])
+    assert resultado["semitonos"] == -2
+    assert resultado["audio"] != audio
 
 
 @pytest.fixture
 def audio(puente):
-    return _esperar(puente, puente.preparar_demostracion()["datos"]["job_id"])["audio"]
+    return _esperar(puente, puente.preparar_demostracion()["datos"]["job_id"])["cancion"]["audio"]
 
 
 def test_el_video_enviado_se_guarda_donde_elige_el_usuario(puente, audio, tmp_path):
@@ -109,7 +129,7 @@ def test_si_no_se_puede_unir_se_borra_el_video_recibido(puente, audio, tmp_path,
     final = _terminar(puente, job_id)
     esperado = {
         "destino": "destino_desconocido",
-        "audio": "medio_desconocido",
+        "audio": "audio_no_disponible",
         "incompleto": "video_incompleto",
     }
     if caso == "cancelado":

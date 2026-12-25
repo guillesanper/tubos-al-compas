@@ -1,12 +1,16 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
-import type { ApiPuente } from "../puente/contratos";
+import type { ApiPuente, Escena } from "../puente/contratos";
 import { bien, publicar, trabajo } from "../puente/puente.prueba";
 import { usarGuardado } from "./guardado";
-import { usarImportacion } from "./importacion";
-import { leerInstante, usarTransporte } from "./transporte";
+import { usarProyecto } from "./proyecto";
+import { leerPosicion, usarReproduccion } from "./reproduccion";
+import { leerAudioElegido, usarTransporte } from "./transporte";
 
 const CANCION = { nombre: "Canción", audio: "http://x/medios/1", duracion: 60, sha256: "ab" };
+const escena = { titulo: "Canción", duracion: 60, tubos: [] } as unknown as Escena;
+const PROYECTO = { cancion: CANCION, escena };
+const OTRO = { cancion: { ...CANCION, nombre: "Otra" }, escena };
 const RESULTADO = {
   audio: "http://x/medios/2",
   duracion: 60,
@@ -29,14 +33,15 @@ function preparar(resultados: Record<string, object>, api: Partial<ApiPuente> = 
 
 beforeEach(async () => {
   usarTransporte.setState(usarTransporte.getInitialState(), true);
-  usarImportacion.setState(usarImportacion.getInitialState(), true);
+  usarReproduccion.setState(usarReproduccion.getInitialState(), true);
+  usarProyecto.setState(usarProyecto.getInitialState(), true);
   usarGuardado.setState(usarGuardado.getInitialState(), true);
   vi.stubGlobal("AudioContext", ContextoSimulado);
   vi.spyOn(ContextoSimulado.prototype, "decodeAudioData").mockResolvedValue({ duration: 60 });
   vi.stubGlobal("fetch", vi.fn(async () => new Response(new ArrayBuffer(8))));
-  preparar({ importacion: { ...CANCION } });
-  await estado().elegirCancion();
-  preparar({ importacion: { ...CANCION, nombre: "Otra" }, transporte: RESULTADO });
+  preparar({ importacion: PROYECTO });
+  await usarProyecto.getState().elegirCancion();
+  preparar({ importacion: OTRO, transporte: RESULTADO });
 });
 
 async function transportar() {
@@ -55,14 +60,14 @@ test("transporta la canción importada y pasa a oír el resultado", async () => 
 
 test("comparar no cambia el instante", async () => {
   await transportar();
-  estado().reproducir();
+  usarReproduccion.getState().reproducir();
   ContextoSimulado.ultimo.currentTime += 12;
-  const antes = leerInstante();
+  const antes = leerPosicion();
   estado().escuchar("original");
   expect(estado().version).toBe("original");
-  expect(leerInstante()).toBe(antes);
-  estado().pausar();
-  expect(estado()).toMatchObject({ sonando: false, pausa: antes });
+  expect(leerPosicion()).toBe(antes);
+  usarReproduccion.getState().pausar();
+  expect(leerPosicion()).toBe(antes);
 });
 
 test("restaurar vuelve al original sin llamar al backend", async () => {
@@ -77,11 +82,12 @@ test("otra canción empieza de cero, y cerrar el diálogo no cambia nada", async
   await transportar();
   const { resultado } = estado();
   preparar({}, { importar_cancion: () => bien({ job_id: null }) });
-  await estado().elegirCancion();
-  expect(estado()).toMatchObject({ resultado, fase: "parada" });
-  preparar({ importacion: { ...CANCION, nombre: "Otra" } });
-  await estado().elegirCancion();
-  expect(estado()).toMatchObject({ cancion: { nombre: "Otra" }, resultado: null, semitonos: 0 });
+  await usarProyecto.getState().elegirCancion();
+  expect(estado().resultado).toBe(resultado);
+  preparar({ importacion: OTRO });
+  await usarProyecto.getState().elegirCancion();
+  expect(usarProyecto.getState().proyecto).toBe(OTRO);
+  expect(estado()).toMatchObject({ resultado: null, version: "original", semitonos: 0 });
 });
 
 test("si falla, conserva el resultado anterior y muestra el error", async () => {
@@ -90,7 +96,7 @@ test("si falla, conserva el resultado anterior y muestra el error", async () => 
   preparar({}, { consultar_trabajo: () => bien(trabajo({ estado: "error", error })) });
   estado().ajustar({ semitonos: 3 });
   await estado().transportar();
-  expect(estado()).toMatchObject({ resultado: RESULTADO, error, fase: "parada" });
+  expect(estado()).toMatchObject({ resultado: RESULTADO, error, transportando: false });
 });
 
 test("guarda el resultado con un nombre que dice el tono", async () => {
@@ -104,4 +110,28 @@ test("guarda el resultado con un nombre que dice el tono", async () => {
   expect(usarGuardado.getState()).toMatchObject({ guardado, ocupado: false });
   estado().restaurar();
   expect(usarGuardado.getState().guardado).toBeNull();
+});
+
+test("el vídeo lleva la versión que se está oyendo", async () => {
+  expect(leerAudioElegido()).toBe(CANCION.audio);
+  await transportar();
+  expect(leerAudioElegido()).toBe(RESULTADO.audio);
+  estado().escuchar("original");
+  expect(leerAudioElegido()).toBe(CANCION.audio);
+});
+
+test("un transporte que acaba tarde no cambia la canción que se ha abierto después", async () => {
+  let terminar = () => {};
+  const espera = new Promise<void>((resolver) => (terminar = resolver));
+  const { consultar_trabajo } = window.pywebview!.api!;
+  window.pywebview!.api!.consultar_trabajo = async (id) => {
+    if (id === "transporte") await espera;
+    return consultar_trabajo!(id);
+  };
+  const transporte = transportar();
+  await usarProyecto.getState().elegirCancion();
+  terminar();
+  await transporte;
+  expect(usarProyecto.getState().proyecto).toBe(OTRO);
+  expect(estado()).toMatchObject({ resultado: null, version: "original", transportando: false });
 });
