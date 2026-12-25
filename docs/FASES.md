@@ -22,7 +22,7 @@ se entrega al autor el texto de relevo.
 | 3B | Audio, unión y archivo final | Hecha y aprobada |
 | 3C | Plan B con FFmpeg | Hecha y aprobada |
 | 3D | Verificador y medidas de 5 minutos | Hecha y aprobada |
-| 4A | Importar y decodificar | Hecha, pendiente de que el autor la apruebe |
+| 4A | Importar y decodificar | Hecha y aprobada |
 | 4B | Transporte y caché | Pendiente |
 | 4C | Pantalla de transporte | Pendiente |
 | 5A | Paquete con PyInstaller | Pendiente |
