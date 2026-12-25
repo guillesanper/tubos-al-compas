@@ -8,7 +8,8 @@ from ctypes import wintypes
 ACEPTAR, CANCELAR, SI, NO = 1, 2, 6, 7
 _CERRAR = 0x0010
 _ORDEN = 0x0111
-_PONER_TEXTO = 0x000C
+_SELECCIONAR = 0x00B1
+_LETRA = 0x0102
 _LEER_TEXTO = 0x000D
 _CLASE_DIALOGO = "#32770"
 
@@ -137,8 +138,12 @@ def elegir_archivo(pid: int, ruta: str | None) -> None:
     if not campos:
         raise RuntimeError("El diálogo no tiene dónde escribir el nombre.")
     # El primero es el nombre del archivo. El buscador no es un campo normal.
-    texto = ctypes.create_unicode_buffer(ruta)
-    _user32.SendMessageW(campos[0], _PONER_TEXTO, 0, texto)
+    # Se escribe letra a letra: al guardar, el diálogo no se entera de otra forma.
+    _user32.SendMessageW(campos[0], _SELECCIONAR, 0, -1)
+    for letra in ruta:
+        _user32.SendMessageW(campos[0], _LETRA, ord(letra), 0)
+    if (escrito := _texto(campos[0])) != ruta:
+        raise RuntimeError(f"En el diálogo pone {escrito!r}")
     responder(dialogo, ACEPTAR)
 
 

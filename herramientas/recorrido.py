@@ -168,6 +168,10 @@ def _licencias(carpeta: Path) -> None:
     bien(not (carpeta / "_internal/psutil").exists(), "No va nada de las herramientas")
 
 
+def _guardados(pagina: Pagina) -> list[str]:
+    return pagina.evaluar("[...document.querySelectorAll('.guardado')].map(x => x.innerText)")
+
+
 def recorrer(ruta: Path, carpeta: Path) -> None:
     musica = carpeta / "Música de 3.º año, José"
     musica.mkdir()
@@ -220,6 +224,7 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
         pagina.pulsar("Guardar el audio transportado…")
         ventanas.elegir_archivo(proceso.pid, str(audio))
         pagina.esperar_texto("Audio guardado")
+        bien(audio.is_file(), f"Guarda donde se ha elegido: {_guardados(pagina)}")
         minimo = 60 * 48_000 * 4
         bien(audio.stat().st_size >= minimo, f"Guarda el audio, de {audio.stat().st_size} bytes")
 
