@@ -33,7 +33,8 @@ se entrega al autor el texto de relevo.
 | 7A | Piano roll | Hecha y aprobada |
 | 7B | Piano y escucha | Hecha y aprobada |
 | 7C | Guardar y abrir proyectos | Hecha y aprobada |
-| 7D | Notas sin tubo | Hecha, pendiente de que el autor la apruebe |
+| 7D | Notas sin tubo | Hecha y aprobada |
+| 8A | Grabar tocando con las teclas | Hecha, pendiente de que el autor la apruebe |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -874,3 +875,34 @@ Para las fases siguientes:
 
 - Los tubos que hay están en `usarProyecto().tubos`. La escena los tiene cuando Python la ha vuelto a componer.
 - El formato de los proyectos va por la versión 2. Sigue leyendo la 1.
+
+### 8A. Grabar tocando
+
+Con el piano roll activo, las teclas del ordenador son un piano: de la A a la Ñ las blancas y encima las negras,
+con Z y X para cambiar de octava. **Grabar tocando** cuenta un compás y escribe lo que se toca, sobre toda la
+canción o sobre el trozo que se repite. Al terminar se ajusta a la rejilla, y un solo «Deshacer» quita la toma.
+
+**Comprobada, en Linux:**
+
+- Pulsaciones simuladas en instantes conocidos caen en su tick exacto: a velocidad normal, al 50 % y repitiendo un
+  trozo, hasta la vuelta 41.
+- El retraso sin ajustar es de 8 a 22 ms (el límite es 30). Se mide grabando el sonido que sale del navegador: es
+  la diferencia entre donde suena la tecla y donde queda escrita. **No incluye** lo que tardan el teclado, los
+  altavoces ni la persona: eso lo mide «Medir el retraso».
+
+Falta que el autor grabe una melodía, que es parte del criterio.
+
+Lo que se decidió:
+
+- Las teclas van por su sitio y no por su letra. Las letras que se ven son las del teclado español.
+- Se empieza en el compás del cursor, o en el 1 si la canción está detenida. En la cuenta atrás la canción calla.
+- Adelantarse a la primera nota vale hasta media casilla de la rejilla, y como poco 100 ms.
+- Al repetir, lo que se toca en una vuelta se oye en la siguiente. Lo que se adelanta al final de una vuelta va al
+  principio del trozo.
+- La toma cuenta como cambio sin guardar y va en la copia automática desde la primera nota.
+- El retraso al tocar se suma a la latencia y, como ella, es del equipo: no se guarda.
+
+Para las fases siguientes:
+
+- `Reproductor.instanteAl(evento.timeStamp, retraso)` dice qué sonaba al ocurrir un evento.
+- Lo que se guarda lleva la toma a medias: sale de `leerNotasConToma`, no de `leerNotas`.

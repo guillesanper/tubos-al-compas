@@ -39,10 +39,6 @@ _TECLAS = {
     "ArrowRight": 39,
     "ArrowDown": 40,
     "Delete": 46,
-    "d": 68,
-    "s": 83,
-    "y": 89,
-    "z": 90,
 }
 MAYUSCULAS, CONTROL = 8, 2
 # En un navegador no hay pywebview: las funciones del puente se llaman por HTTP.
@@ -138,11 +134,16 @@ class Pagina:
             self.pedir("Input.dispatchMouseEvent", type="mousePressed", clickCount=vez, **raton)
             self.pedir("Input.dispatchMouseEvent", type="mouseReleased", clickCount=vez, **raton)
 
-    def teclear(self, tecla: str, veces: int = 1, con: int = 0) -> None:
-        """`con` es MAYUSCULAS o CONTROL si se mantienen pulsadas."""
+    def teclear(
+        self, tecla: str, veces: int = 1, con: int = 0, durante: float | None = None
+    ) -> None:
+        """`con` es MAYUSCULAS o CONTROL si se mantienen pulsadas.
+
+        `durante` son los segundos que se mantiene apretada.
+        """
         codigo = "Space" if tecla == " " else f"Key{tecla.upper()}"
         datos = {"key": tecla, "code": tecla if len(tecla) > 1 else codigo, "modifiers": con}
-        datos["windowsVirtualKeyCode"] = _TECLAS[tecla]
+        datos["windowsVirtualKeyCode"] = _TECLAS.get(tecla) or ord(tecla.upper())
         texto = {"Enter": "\r", " ": " "}.get(tecla)
         for _ in range(veces):
             self.pedir(
@@ -151,6 +152,8 @@ class Pagina:
                 **datos,
                 **({"text": texto} if texto else {}),
             )
+            if durante:
+                time.sleep(durante)
             self.pedir("Input.dispatchKeyEvent", type="keyUp", **datos)
 
     def enfocar(self, nombre: str, limite: int = 60) -> None:

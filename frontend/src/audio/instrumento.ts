@@ -47,10 +47,14 @@ export class Instrumento {
     return this.#notas;
   }
 
-  /** Suena ya, una sola vez. Corta la anterior. */
-  tocar(midi: number): void {
+  /** Suena ya. Con `sola`, corta la anterior; si no, se pueden oír varias a la vez. */
+  tocar(midi: number, sola: boolean): void {
     const contexto = this.#contexto;
     const ahora = contexto.currentTime;
+    if (!sola) {
+      this.#sonar(midi, ahora, DE_MUESTRA, this.#destino);
+      return;
+    }
     this.#muestra?.gain.setValueAtTime(1, ahora);
     this.#muestra?.gain.linearRampToValueAtTime(0, ahora + BAJADA);
     this.#muestra = contexto.createGain();

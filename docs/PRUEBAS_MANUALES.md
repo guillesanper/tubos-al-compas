@@ -256,6 +256,22 @@ fondo. Al cerrar pregunta si quieres guardar. Lo recuperado tiene el último cam
 **Resultado esperado:** el mejor tono nunca deja más notas fuera que el de antes, y la canción y las notas siguen
 sonando juntas. Los tubos nuevos salen en la vista previa y en el vídeo, y sus nombres se leen.
 
+### 4.14. Grabar tocando
+
+Usa altavoces o auriculares con cable.
+
+1. Con una canción y su ritmo, haz clic en el piano roll y toca con las teclas **A**, **S**, **D**, **F**. Después
+   pulsa **X** y **Z** para cambiar de octava.
+2. Abre **Tocar y grabar con las teclas del ordenador**, pulsa **Medir el retraso** y sigue los clics con la barra
+   espaciadora. Apunta los milisegundos que salen.
+3. Elige en **Ajustar a** la nota más corta de la melodía y pulsa **Grabar tocando**. Toca unos compases y termina
+   con la barra espaciadora.
+4. Reproduce con **Las dos**. Después pulsa **Deshacer** una vez.
+5. Pulsa **Repetir un trozo** y graba: toca una parte de la melodía en cada vuelta. Repítelo al 50 %.
+
+**Resultado esperado:** suena cada tecla sin retraso molesto. Se cuenta un compás antes de empezar. Las notas quedan
+donde las has tocado, también al repetir y al 50 %, y «Deshacer» quita la toma entera de una vez.
+
 ## 5. Cerrar, actualizar y desinstalar
 
 ### 5.1. Cerrar a mitad

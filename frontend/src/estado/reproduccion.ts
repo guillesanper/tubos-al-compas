@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { AJUSTES_INICIALES, type AjustesVista } from "../motor-animacion/dibujar";
+import type { Pulso } from "../puente/contratos";
 import { usarProyecto } from "./proyecto";
 
 export interface Ajustes extends AjustesVista {
@@ -13,6 +14,8 @@ interface Estado {
   pausa: number;
   ajustes: Ajustes;
   reproducir: () => void;
+  /** Empieza en ese instante, esté como esté, después de los pulsos de la cuenta atrás. */
+  empezarEn: (t: number, cuenta: readonly Pulso[]) => void;
   pausar: () => void;
   detener: () => void;
   buscar: (t: number) => void;
@@ -31,6 +34,11 @@ export const usarReproduccion = create<Estado>()((poner, leer) => ({
     if (!reproductor || !escena || marcha === "en_marcha") return;
     const t = leerPosicion();
     reproductor.reproducir(t < escena.duracion ? t : -ajustes.anticipacion);
+    poner({ marcha: "en_marcha" });
+  },
+
+  empezarEn: (t, cuenta) => {
+    usarProyecto.getState().reproductor?.reproducir(t, cuenta);
     poner({ marcha: "en_marcha" });
   },
 

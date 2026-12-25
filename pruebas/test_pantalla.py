@@ -1289,6 +1289,166 @@ def test_el_piano_suena_al_pulsarlo_y_las_notas_al_ponerlas(aplicacion):
     assert medir(lambda: pagina.teclear("ArrowRight")) is None
 
 
+def _espiar_notas(monkeypatch):
+    """La lista de las que se escriben, según llegan a Python: ticks, nota y duración."""
+    listas = [[]]
+    original = modulo_puente.componer_escena
+
+    def componer(titulo, tubos, partitura, *resto):
+        listas.append([(n.tick, n.midi, n.duracion) for n in partitura.notas])
+        return original(titulo, tubos, partitura, *resto)
+
+    monkeypatch.setattr(modulo_puente, "componer_escena", componer)
+    return listas
+
+
+def _primera_vez(onda, midi):
+    """Segundo en el que empieza esa nota del piano, aunque suene a la vez que otras cosas."""
+    t = np.arange(round(0.3 * FRECUENCIA)) / FRECUENCIA
+    propia = 2 * np.pi * 440 * 2 ** ((midi - 69) / 12) * t
+    forma = sum(
+        volumen * np.exp(-t / caida) * np.sin((n + 1) * propia)
+        for n, (volumen, caida) in enumerate([(1, 0.6), (0.4, 0.3), (0.2, 0.16), (0.08, 0.09)])
+    )
+    largo = len(onda) + len(forma)
+    espectro = np.fft.rfft(onda, largo) * np.conj(np.fft.rfft(forma, largo))
+    parecido = np.fft.irfft(espectro, largo)[: len(onda)]
+    # Al repetir vuelve a sonar: vale la primera.
+    primera = np.flatnonzero(parecido > 0.7 * parecido.max())[0]
+    cerca = parecido[primera : primera + FRECUENCIA // 20]
+    return (primera + cerca.argmax()) / FRECUENCIA
+
+
+@pytest.mark.parametrize("caso", ["normal", "al 50 %", "repitiendo"])
+def test_lo_que_se_toca_queda_escrito_donde_suena(aplicacion, monkeypatch, caso):
+    """Se compara el tick de cada nota con dónde ha sonado la tecla en lo que se ha oído.
+
+    La tecla suena después de pulsarla y se escribe donde iba la canción al pulsarla: la
+    diferencia es lo que tarda la aplicación.
+    """
+    app, pagina = aplicacion, aplicacion.pagina
+    listas = _espiar_notas(monkeypatch)
+    _preparar_ensayo(app, "97,3")
+    pagina.evaluar("document.querySelector('.herramientas select').focus()")
+    pagina.teclear("End")
+    velocidad = 1
+    if caso == "al 50 %":
+        velocidad = 0.5
+        pagina.pulsar("50 %")
+        pagina.esperar("!document.querySelector('progress')", 60)
+    if caso == "repitiendo":
+        pagina.pulsar("Repetir un trozo")
+        pagina.esperar_texto("Se repite desde el compás 1, pulso 1, hasta el compás 2, pulso 1.")
+    _borrar_grabado(pagina)
+    pagina.pulsar("Grabar tocando")
+    pagina.esperar_texto("Prepárate: 4")
+    pagina.esperar_texto("Grabando")
+    # Una en cada pulso, en la mitad en la que no hay golpe de la canción.
+    entre = PULSO / velocidad
+    empieza = time.monotonic() + 0.06
+    letras = "asdfghjk" if caso == "repitiendo" else "asdfgh"
+    for i, letra in enumerate(letras):
+        time.sleep(max(0, empieza + i * entre * 1.01 - time.monotonic()))
+        pagina.teclear(letra, durante=0.03)
+    pagina.pulsar("Terminar de grabar")
+    pagina.esperar_texto(f"{len(letras)} notas.")
+    time.sleep(0.3)
+
+    onda = app.leer_grabado()[:, 0]
+    fin = time.monotonic() + 10
+    while len(listas[-1]) != len(letras):
+        assert time.monotonic() < fin, listas[-1]
+        time.sleep(0.02)
+    escritas = {midi: tick / TICKS_POR_NEGRA for tick, midi, _ in listas[-1]}
+    alturas = [60, 62, 64, 65, 67, 69, 71, 72][: len(letras)]
+    assert sorted(escritas) == alturas
+    # El primer clic de la cuenta va cuatro pulsos antes del compás 1.
+    comienzo = _ataques(onda)[0] + 4 * entre
+    tocadas = np.array([(_primera_vez(onda, midi) - comienzo) / entre for midi in alturas])
+    if caso == "repitiendo":
+        tocadas %= 4
+    escritas = np.array([escritas[midi] for midi in alturas])
+    retrasos = 1000 * (tocadas - escritas) * entre
+    print(f"{caso}: la tecla suena entre {retrasos.min():.1f} y {retrasos.max():.1f} ms después")
+    assert np.abs(retrasos).max() < 30
+
+
+def test_grabar_una_melodia_y_deshacerla(aplicacion, monkeypatch):
+    app, pagina = aplicacion, aplicacion.pagina
+    listas = _espiar_notas(monkeypatch)
+    app.abrir()
+    _escribir_tempo(pagina, "120")
+    _esperar_piano_roll(pagina)
+    _pulsar_nota(pagina, 5.1, 60)
+    pagina.esperar_texto("1 nota.")
+    antes = listas[-1]
+
+    # Sin grabar, las teclas tocan pero no escriben.
+    pagina.evaluar("document.querySelector('.piano-roll').focus()")
+    pagina.teclear("a")
+    pagina.teclear("x")
+    pagina.evaluar("document.querySelectorAll('.ayuda').forEach((e) => (e.open = true))")
+    pagina.esperar_texto("Suenan de Do5 a Mi6.")
+    pagina.teclear("z")
+    pagina.esperar_texto("Suenan de Do4 a Mi5.")
+
+    pagina.pulsar("Grabar tocando")
+    pagina.esperar_texto("Grabando")
+    for i, letra in enumerate("asdf"):
+        pagina.teclear(letra, durante=0.2)
+        pagina.esperar_texto(f"{i + 1} {'notas' if i else 'nota'} en la toma")
+        if i == 2 and (carpeta := os.environ.get("TUBOS_CAPTURAS")):
+            _capturar(pagina, Path(carpeta) / "grabando.png")
+        time.sleep(0.5)
+    assert listas[-1] == antes
+    pagina.teclear(" ")
+    pagina.esperar_texto("5 notas.")
+    pagina.esperar_texto("4 notas elegidas")
+    fin = time.monotonic() + 10
+    while len(listas[-1]) != 5:
+        assert time.monotonic() < fin
+        time.sleep(0.02)
+    assert [midi for _, midi, _ in listas[-1][:4]] == [60, 62, 64, 65]
+    assert all(tick % 480 == 0 and duracion == 480 for tick, _, duracion in listas[-1])
+    pagina.teclear("z", con=CONTROL)
+    pagina.esperar_texto("1 nota.")
+
+    # Con una toma a medias, abrir otra cosa pregunta y no la pierde sin avisar.
+    app.destinos.append(app.carpeta / "Antes.tubos")
+    pagina.teclear("s", con=CONTROL)
+    pagina.esperar_texto("Antes.tubos: guardado")
+    pagina.pulsar("Grabar tocando")
+    pagina.esperar_texto("Grabando")
+    pagina.teclear("g")
+    pagina.esperar_texto("Antes.tubos: hay cambios sin guardar")
+    pagina.pulsar("Nuevo")
+    pagina.esperar("document.querySelector('dialog[open]') !== null")
+    pagina.pulsar("Cancelar", dentro="dialog")
+    pagina.pulsar("Terminar de grabar")
+    pagina.esperar_texto("2 notas.")
+
+
+def test_medir_el_retraso_al_tocar(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    app.abrir()
+    _escribir_tempo(pagina, "120")
+    _esperar_piano_roll(pagina)
+    pagina.evaluar("document.querySelectorAll('.ayuda').forEach((e) => (e.open = true))")
+    pagina.pulsar("Medir el retraso")
+    empieza = time.monotonic()
+    pagina.esperar_texto("Pulsa la barra espaciadora con cada clic")
+    if carpeta := os.environ.get("TUBOS_CAPTURAS"):
+        _capturar(pagina, Path(carpeta) / "retraso.png")
+    # Quien toca, pulsa unos 150 ms después de cada clic.
+    for i in range(16):
+        time.sleep(max(0, empieza + 0.05 + 0.15 + i * 0.75 - time.monotonic()))
+        pagina.teclear(" ")
+    pagina.esperar_texto("Medido y puesto.")
+    retraso = pagina.evaluar("document.querySelector('[aria-describedby=ayuda-retraso]').value")
+    print(f"Pulsando unos 150 ms tarde, mide {retraso} ms")
+    assert 90 <= int(retraso) <= 230
+
+
 def _capturar(pagina, destino):
     imagen = pagina.pedir("Page.captureScreenshot")["data"]
     destino.write_bytes(base64.b64decode(imagen))

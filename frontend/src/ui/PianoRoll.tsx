@@ -8,6 +8,7 @@ import {
 } from "react";
 import { usarEnsayo } from "../estado/ensayo";
 import { tocar } from "../estado/escucha";
+import { usarGrabacion } from "../estado/grabacion";
 import { usarNotas } from "../estado/notas";
 import { usarProyecto } from "../estado/proyecto";
 import { leerPosicion, usarReproduccion } from "../estado/reproduccion";
@@ -25,16 +26,21 @@ import {
 } from "../piano-roll/geometria";
 import { alturaDe, continuar, empezar, type Gesto } from "../piano-roll/gestos";
 import { nombrar } from "../piano-roll/nombres";
+import { letrasDesde } from "../piano-roll/teclas";
 import type { Escena, Ritmo } from "../puente/contratos";
 import { aSegundos, aTicks, ticksPorCompas, ticksPorPulso } from "../ritmo/cuentas";
 import { ampliar, ANCHO_MINIMO, type DatosOnda, encajar, seguir, type Vista } from "../ritmo/onda";
+import { Grabando } from "./Grabando";
 import { usarCursor } from "./usarCursor";
 import { usarTamano } from "./usarTamano";
+import { usarTeclasDePiano } from "./usarTeclasDePiano";
 
 /** Segundos que se ven al abrir una canción. */
 const ANCHO_INICIAL = 10;
 /** Los tubos, de Do4 a Do5, quedan centrados. */
 const ARRIBA_INICIAL = 76;
+
+const SIN_LETRAS: ReadonlyMap<number, string> = new Map();
 
 interface Propiedades {
   ritmo: Ritmo;
@@ -50,6 +56,7 @@ export function PianoRoll({ ritmo, notas, onda, escena }: Propiedades) {
   const rejilla = usarNotas((estado) => estado.rejilla);
   const celda = usarNotas((estado) => estado.celda);
   const trozoPuesto = usarEnsayo((estado) => estado.trozo);
+  const { grabando, toma, base, tocadas } = usarGrabacion();
   const sonando = usarReproduccion((estado) => estado.marcha === "en_marcha");
   const [vista, ponerVista] = useState<Vista>(() =>
     encajar({ desde: 0, ancho: ANCHO_INICIAL }, duracion),
@@ -60,6 +67,7 @@ export function PianoRoll({ ritmo, notas, onda, escena }: Propiedades) {
   const refMarco = useRef<HTMLDivElement>(null);
   const refLienzo = useRef<HTMLCanvasElement>(null);
   const refCursor = useRef<HTMLDivElement>(null);
+  usarTeclasDePiano(refMarco);
   const tamano = usarTamano(refLienzo);
 
   const alto = tamano.alto / tamano.escala;
@@ -76,7 +84,8 @@ export function PianoRoll({ ritmo, notas, onda, escena }: Propiedades) {
   // Lo que se está arrastrando se ve antes de guardarlo.
   const visible: Edicion = gesto?.edicion ?? { notas, seleccion };
   const trozo = (gesto?.tipo === "repetir" && gesto.trozo) || trozoPuesto;
-  const tecla = gesto?.tipo === "tocar" ? gesto.midi : null;
+  const teclas = gesto?.tipo === "tocar" ? new Set([gesto.midi]) : tocadas;
+  const letras = conFoco || grabando ? letrasDesde(base) : SIN_LETRAS;
   const rectangulo = gesto?.tipo === "elegir" ? gesto.rectangulo : null;
 
   // Como en la forma de onda, el cursor va aparte: en marcha no hay que redibujar las notas.
@@ -88,7 +97,19 @@ export function PianoRoll({ ritmo, notas, onda, escena }: Propiedades) {
     dibujarPianoRoll(
       lienzo.getContext("2d")!,
       plano,
-      { ...visible, tubos, onda, rejilla, celda: conFoco ? celda : null, trozo, tecla, rectangulo },
+      {
+        // Lo que se graba se ve donde ha caído. Al terminar se ajusta.
+        notas: toma.length ? [...visible.notas, ...toma] : visible.notas,
+        seleccion: visible.seleccion,
+        tubos,
+        onda,
+        rejilla,
+        celda: conFoco && !grabando ? celda : null,
+        trozo,
+        teclas,
+        letras,
+        rectangulo,
+      },
       tamano.escala,
     );
   });
@@ -244,6 +265,18 @@ export function PianoRoll({ ritmo, notas, onda, escena }: Propiedades) {
         </button>
         <button
           type="button"
+          className={grabando ? "grabando" : "secundario"}
+          onClick={() => {
+            const { grabar, terminar } = usarGrabacion.getState();
+            if (grabando) return terminar();
+            grabar();
+            refMarco.current!.focus({ preventScroll: true });
+          }}
+        >
+          {grabando ? "Terminar de grabar" : "Grabar tocando"}
+        </button>
+        <button
+          type="button"
           className="secundario"
           aria-label="Acercar el piano roll"
           disabled={vista.ancho <= Math.min(ANCHO_MINIMO, duracion)}
@@ -274,6 +307,7 @@ export function PianoRoll({ ritmo, notas, onda, escena }: Propiedades) {
             : `Recuadro en ${describirCelda(ritmo, celda.tick)}, ${nombrar(celda.midi)}`}
         </span>
       </div>
+      {grabando && <Grabando ritmo={ritmo} />}
       {trozoPuesto && <p role="status">{describirTrozo(ritmo, trozoPuesto)}</p>}
     </>
   );

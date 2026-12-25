@@ -4,6 +4,7 @@ import { REJILLAS, usarNotas } from "../estado/notas";
 import { usarProyecto } from "../estado/proyecto";
 import { Avance } from "./Avance";
 import { AvisoError } from "./AvisoError";
+import { AyudaGrabar } from "./AyudaGrabar";
 import { NotasYTubos } from "./NotasYTubos";
 import { PianoRoll } from "./PianoRoll";
 
@@ -41,6 +42,7 @@ export function PanelNotas() {
               : `${notas.length} ${notas.length === 1 ? "nota" : "notas"}.`}
           </p>
           {notas.length > 0 && <NotasYTubos notas={notas} />}
+          <AyudaGrabar />
           <Ayuda />
         </>
       ) : (

@@ -35,8 +35,10 @@ export interface Lamina extends Edicion {
   celda: Celda | null;
   /** Lo que se repite al reproducir. */
   trozo: Trozo | null;
-  /** La tecla que se está tocando, tal como suena. */
-  tecla: number | null;
+  /** Las teclas que se están tocando, tal como suenan. */
+  teclas: ReadonlySet<number>;
+  /** Con qué letra del ordenador se toca cada nota. */
+  letras: ReadonlyMap<number, string>;
   /** Esquinas del rectángulo con el que se está eligiendo. */
   rectangulo: readonly [Punto, Punto] | null;
 }
@@ -77,7 +79,7 @@ export function dibujarPianoRoll(
   pintarNotas(contexto, plano, lamina, porMidi);
   pintarSeleccion(contexto, plano, lamina);
   contexto.restore();
-  pintarTeclado(contexto, plano, porMidi, lamina.tecla);
+  pintarTeclado(contexto, plano, porMidi, lamina);
 }
 
 type PorMidi = ReadonlyMap<number, Tubo>;
@@ -217,7 +219,7 @@ function pintarTeclado(
   contexto: CanvasRenderingContext2D,
   plano: Plano,
   tubos: PorMidi,
-  tecla: number | null,
+  { teclas, letras }: Lamina,
 ) {
   contexto.fillStyle = PAPEL;
   contexto.fillRect(0, 0, ANCHO_TECLADO, plano.alto);
@@ -231,12 +233,19 @@ function pintarTeclado(
       contexto.fillStyle = tubo.color;
       contexto.fillRect(ANCHO_TECLADO - 8, y, 8, ALTO_FILA - 1);
     }
-    if (midi === tecla) {
+    if (teclas.has(midi)) {
       contexto.fillStyle = conOpacidad(ELEGIDA, 0.45);
       contexto.fillRect(0, y, ANCHO_TECLADO, ALTO_FILA - 1);
     }
     contexto.fillStyle = LINEA_PULSO;
     contexto.fillRect(0, y + ALTO_FILA - 1, ANCHO_TECLADO, 1);
+    const letra = letras.get(midi);
+    if (letra) {
+      contexto.textAlign = "right";
+      contexto.fillStyle = esNegra(midi) ? ONDA : LINEA_COMPAS;
+      contexto.fillText(letra, esNegra(midi) ? ANCHO_TECLADO * 0.65 - 4 : ANCHO_TECLADO - 12, y + ALTO_FILA / 2);
+      contexto.textAlign = "left";
+    }
     if (!tubo && midi % 12 !== 0) continue;
     contexto.fillStyle = esNegra(midi) ? PAPEL : TINTA;
     contexto.fillText(tubo?.nombre ?? nombrar(midi), 5, y + ALTO_FILA / 2);

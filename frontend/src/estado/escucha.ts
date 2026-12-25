@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { NotaSonora } from "../audio/instrumento";
+import type { Nota } from "../puente/contratos";
 import { aSegundos } from "../ritmo/cuentas";
 import { usarProyecto } from "./proyecto";
 
@@ -27,9 +28,18 @@ export const usarEscucha = create<Estado>()((poner, leer) => ({
   ponerVolumen: (de, volumen) => poner({ volumenes: { ...leer().volumenes, [de]: volumen } }),
 }));
 
-/** Hace sonar una nota escrita o una tecla. `midi` es tal como suena. */
-export function tocar(midi: number): void {
-  usarProyecto.getState().reproductor?.tocar(midi);
+/** Hace sonar una nota. `midi` es tal como suena. Con `sola`, corta la que se tocó antes. */
+export function tocar(midi: number, sola = true): void {
+  usarProyecto.getState().reproductor?.tocar(midi, sola);
+}
+
+/** Lo que se está grabando mientras se repite un trozo: se oye en la vuelta siguiente. */
+let deLaToma: readonly Nota[] = [];
+
+export function oirTambien(toma: readonly Nota[]): void {
+  if (toma === deLaToma) return;
+  deLaToma = toma;
+  ponerNotas();
 }
 
 /** Las notas escritas, también las que no tienen tubo, en el tono que se oye. */
@@ -37,7 +47,7 @@ function leerNotasSonoras(): NotaSonora[] {
   const { proyecto, escena, semitonos } = usarProyecto.getState();
   const ritmo = proyecto?.partitura.ritmo;
   if (!ritmo || !escena) return [];
-  return proyecto.partitura.notas
+  return [...proyecto.partitura.notas, ...deLaToma]
     .map(({ tick, duracion, midi }) => {
       const t = aSegundos(ritmo, tick);
       return { t, duracion: aSegundos(ritmo, tick + duracion) - t, midi: midi + semitonos };

@@ -563,3 +563,19 @@ dialog::backdrop {
   background: var(--accion);
   color: var(--papel);
 }
+
+button.grabando,
+button.grabando:hover {
+  border-color: #a3242f;
+  background: #a3242f;
+  color: var(--papel);
+}
+
+.grabacion strong {
+  color: #a3242f;
+}
+
+.ayuda > .botones,
+.ayuda > .ajuste {
+  margin: 0.75rem 0;
+}

@@ -11,8 +11,9 @@ import {
   pegar,
   type Seleccion,
 } from "../piano-roll/edicion";
-import { limitesDe, MIDI_MAXIMO, MIDI_MINIMO } from "../piano-roll/geometria";
+import { limitesDe, MIDI_MAXIMO, MIDI_MINIMO, type Trozo } from "../piano-roll/geometria";
 import { DURACION_LIBRE } from "../piano-roll/gestos";
+import { ajustarToma } from "../piano-roll/toma";
 import type { Celda } from "../piano-roll/dibujar";
 import type { Nota } from "../puente/contratos";
 import { usarProyecto } from "./proyecto";
@@ -48,6 +49,8 @@ interface Estado {
   aplicar: (edicion: Edicion) => void;
   /** Escribe una nota tal como suena. */
   escribir: (tick: number, midi: number) => void;
+  /** Añade lo que se ha grabado tocando y lo deja elegido. */
+  escribirToma: (toma: Notas, trozo: Trozo | null) => void;
   mover: (pasos: number, semitonos: number) => void;
   /** Sube o baja octavas enteras. Si alguna nota se saliera del piano, no hace nada. */
   cambiarOctava: (octavas: number) => void;
@@ -151,6 +154,11 @@ export const usarNotas = create<Estado>()((poner, leer) => {
       leer().aplicar({ ...anadir(leerNotas(), [nota]), seleccion: NINGUNA });
     },
 
+    escribirToma: (toma, trozo) => {
+      const edicion = juntarToma(toma, trozo);
+      if (edicion.seleccion.size) leer().aplicar(edicion);
+    },
+
     mover: (pasos, semitonos) => {
       const limites = leerLimites();
       if (limites) leer().aplicar(mover(editar(), pasos * paso(), semitonos, limites));
@@ -185,6 +193,13 @@ export const usarNotas = create<Estado>()((poner, leer) => {
     rehacer: () => volver("futuro", "pasado"),
   };
 });
+
+/** Cómo quedan las notas con la toma ya ajustada a la rejilla. */
+export function juntarToma(toma: Notas, trozo: Trozo | null): Edicion {
+  const limites = toma.length ? leerLimites() : null;
+  if (!limites) return { notas: leerNotas(), seleccion: NINGUNA };
+  return anadir(leerNotas(), ajustarToma(toma, usarNotas.getState().rejilla, limites, trozo));
+}
 
 /** El múltiplo de la rejilla que toca. */
 function ajustar(tick: number, rejilla: number, redondear = Math.round): number {

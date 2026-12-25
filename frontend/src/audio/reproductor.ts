@@ -41,6 +41,8 @@ interface Sonando {
 export class Reproductor {
   readonly #contexto: AudioContext;
   readonly #metronomo: Programador<Pulso>;
+  /** Los clics de antes de empezar. Van aparte de los del metrónomo, que se puede quitar. */
+  readonly #cuenta: Programador<Pulso>;
   readonly #instrumento: Instrumento;
   /** El volumen de la canción, sea cual sea la versión, y el de las notas. */
   readonly #volumenes: Record<"cancion" | "notas", GainNode>;
@@ -61,6 +63,7 @@ export class Reproductor {
     this.#volumenes.cancion.connect(contexto.destination);
     this.#volumenes.notas.connect(contexto.destination);
     this.#metronomo = crearMetronomo(contexto);
+    this.#cuenta = crearMetronomo(contexto);
     this.#instrumento = new Instrumento(contexto, this.#volumenes.notas);
     this.#audios = { original, transportada: null };
   }
@@ -86,9 +89,9 @@ export class Reproductor {
   }
 
   /** Hace sonar una nota ahora mismo, aunque la canción esté parada. */
-  tocar(midi: number): void {
+  tocar(midi: number, sola = true): void {
     this.#despertar();
-    this.#instrumento.tocar(midi);
+    this.#instrumento.tocar(midi, sola);
   }
 
   /** De 0 a 1. Sin volumen, la canción sigue avanzando. */
@@ -123,14 +126,17 @@ export class Reproductor {
   /**
    * Empieza en el instante `desde` y corta lo que estuviera sonando. Si se repite un trozo
    * y ese instante no está en él, empieza por el principio del trozo.
+   *
+   * Los pulsos de `cuenta`, anteriores a `desde`, se oyen antes, con la canción callada.
    */
-  reproducir(desde: number): void {
+  reproducir(desde: number, cuenta: readonly Pulso[] = []): void {
     this.callar();
     this.#despertar();
     const tramo = this.#tramo;
     const fuera = tramo && (desde < tramo.inicio || desde >= tramo.fin);
-    const comienzo = this.#contexto.currentTime + MARGEN;
     const velocidad = this.#lento?.velocidad ?? 1;
+    const previa = cuenta[0] ? this.#contar(cuenta, velocidad) : null;
+    const comienzo = previa ? previa.momento(desde) : this.#contexto.currentTime + MARGEN;
     this.#recorrido = new Recorrido(comienzo, fuera ? tramo.inicio : desde, velocidad, tramo);
     this.#vuelta = 1;
     this.#empezar(comienzo, this.#recorrido.desde);
@@ -143,6 +149,7 @@ export class Reproductor {
   callar(): void {
     clearInterval(this.#intervalo);
     this.#metronomo.callar();
+    this.#cuenta.callar();
     this.#instrumento.notas.callar();
     this.#terminar(this.#contexto.currentTime);
     this.#recorrido = null;
@@ -160,9 +167,46 @@ export class Reproductor {
     return this.#recorrido.instante(Math.max(this.#recorrido.comienzo, momento));
   }
 
+  /**
+   * Instante que se oía al pulsar una tecla. `marca` es la hora del evento, en milisegundos,
+   * y `retraso`, los segundos que se tarda en pulsarla. En la cuenta atrás es anterior al
+   * de partida.
+   */
+  instanteAl(marca: number, retraso: number): number {
+    if (!this.#recorrido) throw new Error("No hay nada sonando.");
+    return this.#recorrido.instante(momentoQueSuena(this.#contexto, marca) - retraso);
+  }
+
+  /** Desde dónde se ha empezado a oír, y a qué parte de la velocidad normal. */
+  get marcha(): { desde: number; velocidad: number } | null {
+    return this.#recorrido;
+  }
+
+  /** Segundos de reloj que faltan para que empiece. */
+  get falta(): number {
+    if (!this.#recorrido) return 0;
+    return Math.max(0, this.#recorrido.comienzo - momentoQueSuena(this.#contexto));
+  }
+
+  /** Solo los clics, sin la canción. Da qué instante de ellos se oía en cada hora. */
+  contar(pulsos: readonly Pulso[]): (marca: number) => number {
+    this.callar();
+    this.#despertar();
+    const recorrido = this.#contar(pulsos, 1);
+    return (marca) => recorrido.instante(momentoQueSuena(this.#contexto, marca));
+  }
+
   async cerrar(): Promise<void> {
     this.callar();
     await this.#contexto.close();
+  }
+
+  #contar(pulsos: readonly Pulso[], velocidad: number): Recorrido {
+    const comienzo = this.#contexto.currentTime + MARGEN;
+    const recorrido = new Recorrido(comienzo, pulsos[0]!.t, velocidad);
+    this.#cuenta.poner(pulsos);
+    this.#cuenta.empezar(recorrido);
+    return recorrido;
   }
 
   #despertar(): void {
@@ -236,15 +280,19 @@ export class Reproductor {
 }
 
 /**
- * Momento del reloj del AudioContext que sale ahora por los altavoces.
+ * Momento del reloj del AudioContext que sale por los altavoces ahora, o a la hora `marca`,
+ * que va en milisegundos, como `performance.now()` y como la de los eventos.
  *
  * `currentTime` va por delante y avanza a saltos, uno por cada bloque de audio.
  * `getOutputTimestamp` da la salida real y cuándo se midió.
  */
-export function momentoQueSuena(contexto: AudioContext): number {
+export function momentoQueSuena(contexto: AudioContext, marca?: number): number {
   const { contextTime = 0, performanceTime = 0 } = contexto.getOutputTimestamp();
   // Recién arrancado todavía no hay medida.
-  if (performanceTime <= 0) return contexto.currentTime - (contexto.outputLatency || 0);
-  const medido = contextTime + (performance.now() - performanceTime) / 1000;
+  if (performanceTime <= 0) {
+    const pasado = marca === undefined ? 0 : (performance.now() - marca) / 1000;
+    return contexto.currentTime - (contexto.outputLatency || 0) - pasado;
+  }
+  const medido = contextTime + ((marca ?? performance.now()) - performanceTime) / 1000;
   return Math.min(medido, contexto.currentTime);
 }

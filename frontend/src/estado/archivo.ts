@@ -7,6 +7,7 @@ import type {
   Trabajo,
 } from "../puente/contratos";
 import { comoErrorApi, llamar, seguirTrabajo } from "../puente/puente";
+import { leerNotasConToma, usarGrabacion } from "./grabacion";
 import { type Apertura, usarProyecto } from "./proyecto";
 import { usarReproduccion } from "./reproduccion";
 import { usarTransporte } from "./transporte";
@@ -51,7 +52,8 @@ export function leerContenido(): ContenidoProyecto | null {
   const { anticipacion, fondo } = usarReproduccion.getState().ajustes;
   return {
     titulo,
-    partitura: proyecto.partitura,
+    // Con lo que se esté grabando, por si se cierra antes de terminar.
+    partitura: { ...proyecto.partitura, notas: [...leerNotasConToma()] },
     tono: resultado && {
       semitonos: resultado.semitonos,
       variante: resultado.variante,
@@ -261,6 +263,10 @@ usarTransporte.subscribe((ahora, antes) => {
 });
 usarReproduccion.subscribe((ahora, antes) => {
   if (ahora.ajustes !== antes.ajustes) alCambiar();
+});
+
+usarGrabacion.subscribe((ahora, antes) => {
+  if (ahora.toma !== antes.toma) alCambiar();
 });
 
 /** Atiende a la ventana, que avisa cuando se quiere cerrar con cambios sin guardar. */
