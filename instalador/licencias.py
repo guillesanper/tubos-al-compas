@@ -110,6 +110,8 @@ def _de_python_mismo(destino: Path) -> str:
     version = f"{sys.version_info.major}.{sys.version_info.minor}"
     posibles = [base / "LICENSE.txt", base / "lib" / f"python{version}" / "LICENSE.txt"]
     _copiar([ruta for ruta in posibles if ruta.is_file()][:1], destino / "Python")
+    # Las de Expat, zlib, libmpdec y otras partes de Python solo están en su documentación.
+    shutil.copyfile(PROPIAS / "Python.txt", destino / "Python" / "bibliotecas.txt")
     return f"Python {sys.version.split()[0]}: https://www.python.org"
 
 

@@ -124,5 +124,5 @@ Mediabunny trae los tipos `@types/dom-webcodecs` y
 
 El paquete lleva además lo que traen esas dependencias. `instalador/licencias.py` reúne todas
 las licencias en su carpeta `licencias`, y falla si alguna no tiene texto. Los de
-`instalador/licencias` son los que faltan en sus paquetes: proxy_tools, las bibliotecas de
-WebView2 y libsndfile (LGPL-2.1), que viene con Rubber Band.
+`instalador/licencias` son los que faltan en sus paquetes: proxy_tools, lo que
+incorpora Python, las bibliotecas de WebView2 y libsndfile (LGPL-2.1), que viene con Rubber Band.

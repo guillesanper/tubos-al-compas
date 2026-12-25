@@ -16,6 +16,8 @@ def test_lo_de_desarrollo_no_va_en_el_paquete():
 
 def test_hay_licencia_de_todo(tmp_path):
     lineas = licencias.reunir(tmp_path / "licencias", con_programas=False)
+    python = (tmp_path / "licencias/Python/bibliotecas.txt").read_text("utf-8")
+    assert all(f"\n{nombre}\n---" in python for nombre in ("OpenSSL", "expat", "zlib", "libmpdec"))
     for linea in lineas[1:]:
         nombre = linea.split(" ")[0].replace("/", "-").removeprefix("@")
         textos = [t for t in (tmp_path / "licencias" / nombre).iterdir() if t.stat().st_size > 200]
