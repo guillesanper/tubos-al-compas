@@ -25,7 +25,7 @@ se entrega al autor el texto de relevo.
 | 4A | Importar y decodificar | Hecha y aprobada |
 | 4B | Transporte y caché | Construida, pendiente de probar a fondo |
 | 4C | Pantalla de transporte | Construida, pendiente de probar a fondo |
-| 5A | Paquete con PyInstaller | Pendiente |
+| 5A | Paquete con PyInstaller | Construida, pendiente de probar a fondo |
 | 5B | MSI | Pendiente |
 
 ## Bloque 2. Animación y audio
@@ -535,6 +535,38 @@ Leer: plan, sección 6 (bloque 5). Trabajo en: `instalador`.
 - Mensaje claro si falta WebView2.
 
 **Terminada si:** Actions arranca el paquete con `--comprobar-arranque`.
+
+**Comprobado:** Actions crea el paquete en 20 s y lo arranca en 4 s, en WebView2 y sin Python, Node
+ni los programas externos en el PATH
+([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51696858520)). Ocupa
+170 MB, casi todos de FFmpeg.
+
+Lo que se decidió:
+
+- `--comprobar-arranque` comprueba ahora también que FFmpeg y Rubber Band se ejecutan.
+- **Sin consola,** `sys.stdout` y `sys.stderr` pasan a ser un archivo que descarta lo que recibe.
+  Los fallos se anotan en `%LOCALAPPDATA%\TubosAlCompas\tubos.log`, que se vacía al pasar de 1 MB, y
+  los que impiden arrancar se muestran en un cuadro de Windows. Con `--comprobar-arranque` no se
+  muestra, porque nadie lo cerraría: queda el código de salida.
+- **WebView2** se busca en el registro de Windows antes de abrir la ventana. Si falta, el aviso
+  ofrece descargarlo de Microsoft. Sin esta comprobación, pywebview usaría el motor de Internet
+  Explorer y la ventana saldría en blanco.
+- **FFprobe no va en el paquete:** solo lo usan las pruebas y las herramientas.
+- La versión instalada solo usa sus propios programas, nunca los del PATH.
+- **Licencias:** están en la carpeta `licencias`, con un `LEEME.txt` que dice de dónde sale cada
+  componente. `instalador/licencias.py` falla si alguno no tiene texto. `sndfile.dll` lleva dentro
+  LAME, mpg123, FLAC, Ogg, Vorbis y Opus, y sus licencias también están.
+
+Para las fases siguientes:
+
+- `instalador/compilar.ps1` deja el paquete en `build\paquete\TubosAlCompas`, y
+  `instalador/comprobar.ps1` arranca cualquier copia y muestra su registro.
+- Una dependencia nueva de Python o de la interfaz entra sola en el paquete y en las licencias. Un
+  programa externo nuevo hay que añadirlo en `instalador/tubos.spec`.
+- El ejecutable tiene el icono de PyInstaller. Falta uno propio.
+
+Sin probar: el cuadro de los errores y el aviso de WebView2 en un Windows de verdad (las pruebas los
+simulan), importar, transportar y exportar desde el paquete, y un equipo sin Python ni Node.
 
 ### 5B. MSI
 
