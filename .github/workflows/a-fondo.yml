@@ -108,9 +108,12 @@ jobs:
           $credencial = [pscredential]::new($nombre, $clave)
           # El programa nuevo hereda las variables de este usuario.
           @'
-          $env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
-          $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
-          $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+          $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          $perfiles = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList'
+          $env:USERPROFILE = (Get-ItemProperty "$perfiles\$sid").ProfileImagePath
+          $env:HOMEPATH = $env:USERPROFILE.Substring(2)
+          $env:LOCALAPPDATA = "$env:USERPROFILE\AppData\Local"
+          $env:APPDATA = "$env:USERPROFILE\AppData\Roaming"
           $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
           $env:USERNAME = [Environment]::UserName
           $env:PYTHONIOENCODING = 'utf-8'

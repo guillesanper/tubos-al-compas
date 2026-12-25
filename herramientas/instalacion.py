@@ -46,7 +46,8 @@ def msi(opcion: str, archivo: Path, *, ventana: bool = False, limite: float = 18
         if ventana:
             for dialogo in ventanas.dialogos(proceso.pid):
                 partes = ventanas.contenido(dialogo)
-                if (botones := [t for clase, t in partes if clase == "Button"]) == ["Cancel"]:
+                botones = [texto for clase, texto in partes if clase == "Button"]
+                if botones in (["Cancel"], ["Cancelar"]):
                     continue  # La barra de progreso.
                 if dialogo not in vistos:
                     vistos.add(dialogo)
@@ -159,6 +160,7 @@ def probar(anterior: Path, nueva: Path) -> None:
     print(
         f"Usuario {os.environ['USERNAME']}, {'' if es_admin else 'sin '}permisos de administrador"
     )
+    print(f"Sus datos van en {LOCAL}")
     antes = huellas()
     fallos = []
 
