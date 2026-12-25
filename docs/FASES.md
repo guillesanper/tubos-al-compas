@@ -24,7 +24,7 @@ se entrega al autor el texto de relevo.
 | 3D | Verificador y medidas de 5 minutos | Hecha y aprobada |
 | 4A | Importar y decodificar | Hecha y aprobada |
 | 4B | Transporte y caché | Construida, pendiente de probar a fondo |
-| 4C | Pantalla de transporte | Pendiente |
+| 4C | Pantalla de transporte | Construida, pendiente de probar a fondo |
 | 5A | Paquete con PyInstaller | Pendiente |
 | 5B | MSI | Pendiente |
 
@@ -492,6 +492,38 @@ Trabajo en: `frontend/src/ui`, `estado` y `audio`.
 - Comparar original y resultado, restaurar y exportar el audio.
 
 **Terminada si:** el flujo completo funciona y el autor aprueba la calidad de oído.
+
+**Comprobado:** el flujo completo, una vez, en Chromium en Linux con el backend real y su CSP, sin
+errores en la consola: importar un MP3 de un minuto, transportarlo, cancelar, repetir, cambiar de
+versión mientras suena, guardar y restaurar. El diálogo del sistema estaba simulado. Las pruebas
+pasan en Linux y Windows
+([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51696083394)).
+
+Lo que se decidió:
+
+- El panel sigue llamándose «Tu canción» y sustituye al provisional. Los motores se ofrecen por lo
+  que hacen: «Fina» (R3), «Fina, conservando el timbre» (R3 con formantes) y «Rápida» (R2). Al
+  abrir la aplicación está elegida la fina.
+- **Comparar:** las dos versiones están en memoria y comparten el reloj del `AudioContext`. La nueva
+  entra en la muestra que toca y se cruzan durante 10 ms. Cambia 50 ms después de pulsar. Cada
+  versión ocupa unos 23 MB por minuto, así que una canción de una hora puede no caber.
+- **Guardar** crea un WAV idéntico al que se oye, con el tono en el nombre: «Canción (+2).wav». No
+  hay MP3: tendría pérdida de calidad y no se ha pedido. Solo se guarda la versión transportada.
+- `Destinos` recuerda una carpeta para los vídeos y otra para el audio, y el destino elegido para uno
+  no sirve para el otro. La escritura con otro nombre hasta el final está ahora en
+  `exportacion/parcial.py`, y la usan el vídeo y el audio.
+- Si se abre otra canción y falla, se conserva la anterior con su resultado.
+- Solo suena un reproductor a la vez: al empezar uno se pausa el otro.
+
+Para las fases siguientes:
+
+- Lo que se ve está en `usarTransporte`, en `frontend/src/estado/transporte.ts`, y el guardado en
+  `usarGuardado`. La canción importada sigue sin escena y no llega a la animación ni al vídeo.
+- `elegir_destino_audio(titulo)` y `guardar_audio(audio, destino)` son las funciones nuevas del
+  puente. Por él solo van direcciones e identificadores.
+
+Sin probar: la calidad de oído, que tiene que aprobar el autor; la comparación con altavoces; la
+pantalla en WebView2; los diálogos de Windows para elegir y guardar; y canciones largas.
 
 ## Bloque 5. Instalador
 
