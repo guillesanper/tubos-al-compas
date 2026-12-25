@@ -127,6 +127,10 @@ class Aplicacion:
         if not instantes:
             return np.zeros((0, 2))
         bloques = np.frombuffer(base64.b64decode(texto), "<f4").reshape(-1, 2, 128)
+        # A veces Chromium da el mismo instante a varios bloques seguidos y luego salta lo que
+        # faltaba. No se ha perdido ninguno: cada uno va detrás del anterior.
+        for i in range(1, len(instantes)):
+            instantes[i] = max(instantes[i], instantes[i - 1] + 128)
         onda = np.zeros((instantes[-1] - instantes[0] + 128, 2))
         for instante, bloque in zip(instantes, bloques, strict=True):
             desde = instante - instantes[0]

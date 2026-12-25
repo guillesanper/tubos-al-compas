@@ -894,8 +894,9 @@ canción o sobre el trozo que se repite. Al terminar se ajusta a la rejilla, y u
 La primera medida en Windows dio hasta 36 ms: el sonido de cada nota se calculaba la primera vez que se tocaba, y
 eso cuesta unos 12 ms. Ahora se preparan al entrar en el piano roll y al cambiar de octava.
 
-Con eso pasa también en Windows, en las tres situaciones
-([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51811752503)).
+Con eso pasa también en Windows
+([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51815290441)): de −3,9 a 6,5 ms a velocidad
+normal, de 0,1 a 7,5 al 50 % y de −1,8 a 11,4 repitiendo. La integración continua escribe estas cifras cada vez.
 
 Lo que se decidió:
 
@@ -927,6 +928,12 @@ se queda fuera. Si ya hay notas, pregunta si se sustituyen o se añaden. Un solo
 - El peor archivo que se admite, de 1 MB y 333 000 notas, se lee en 1,4 s, y se puede cancelar. Al importar 5000 notas la
   pantalla no se para más de 17 ms.
 
+**En Windows** ([integración](https://github.com/guillesanper/tubos-al-compas/actions/runs/51815290441),
+[paquete](https://github.com/guillesanper/tubos-al-compas/actions/runs/51815288706)) pasan las mismas pruebas, salvo que
+los tiempos de arriba no se han medido allí. Con la aplicación empaquetada y los diálogos de Windows se exporta, se
+rechaza un archivo dañado sin cambiar las notas y se vuelve a importar en el mismo sitio. mido y packaging van en el
+paquete, con sus licencias.
+
 Falta que el autor abra el `.mid` en otro programa, que es parte del criterio.
 
 Lo que se decidió:
@@ -948,6 +955,10 @@ Lo que se decidió:
 - Se admite 1 MB, 200 pistas y 5000 notas por pista.
 - mido pierde el tiempo de los metadatos que no conoce, y las notas siguientes se adelantarían. También rechaza archivos
   por una armadura rara. `_ignorar_metadatos`, en `midi/lectura.py`, evita las dos cosas.
+
+La prueba de repetir un trozo 50 veces fallaba a veces en Linux, con hasta 5,5 ms de error en un golpe suelto. Era de
+la medida: Chromium da a veces el mismo instante a varios bloques seguidos, y la prueba los ponía unos encima de otros.
+Ahora los pone en fila: en 36 tandas seguidas, todas con bloques así, el error es de 0,18 ms. El límite sigue en 1 ms.
 
 Para las fases siguientes:
 
