@@ -1,10 +1,10 @@
-import regular from "@fontsource/lexend/files/lexend-latin-400-normal.woff2?url";
 import seminegrita from "@fontsource/lexend/files/lexend-latin-600-normal.woff2?url";
-import { PESOS_LEXEND } from "../motor-animacion/dibujar";
+import extranegrita from "@fontsource/lexend/files/lexend-latin-800-normal.woff2?url";
+import { PESOS_LEXEND } from "../motor-animacion/letra";
 
 const ARCHIVOS: Record<(typeof PESOS_LEXEND)[number], string> = {
-  400: regular,
   600: seminegrita,
+  800: extranegrita,
 };
 
 /** Un worker no hereda la letra de la página: hay que cargarla en él. */

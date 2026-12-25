@@ -37,10 +37,9 @@ SEPARACION = 0.5
 """Segundos que debe haber entre un golpe y los demás para medirlo."""
 _MINIMO_DE_GOLPES = 3
 
-# Zona de los tubos que se mira, en 1080p: por debajo del nombre y dentro del más corto.
+# Zona de los tubos que se mira, en 1080p: entre la boca y el nombre.
 # Las medidas son las de frontend/src/motor-animacion/disposicion.ts.
-_FRANJA_Y, _FRANJA_ALTO = 752, 48
-_MARGEN_TUBOS = 120
+_FRANJA_Y, _FRANJA_ALTO = 900, 40
 _MITAD_DE_TUBO = 60
 _CAMBIO_MINIMO = 15
 """Niveles de 255 que cambia un tubo al encenderse, como poco."""
@@ -141,8 +140,7 @@ def leer_tubos(video: Path, limite: float = 1200) -> tuple[np.ndarray, np.ndarra
         escala = alto / 1080
         arriba, filas = (round(valor * escala / 2) * 2 for valor in (_FRANJA_Y, _FRANJA_ALTO))
         cantidad = len(tubos_diatonicos())
-        paso = (ancho - 2 * _MARGEN_TUBOS * escala) / cantidad
-        centros = [_MARGEN_TUBOS * escala + paso * (i + 0.5) for i in range(cantidad)]
+        centros = [ancho / cantidad * (i + 0.5) for i in range(cantidad)]
         lados = [
             (int((c - _MITAD_DE_TUBO * escala) / 2), int((c + _MITAD_DE_TUBO * escala) / 2))
             for c in centros

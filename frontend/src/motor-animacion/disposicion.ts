@@ -4,10 +4,9 @@ import type { Tubo } from "../puente/contratos";
 
 export interface Columna {
   tubo: Tubo;
-  /** Borde izquierdo del tubo y de sus bloques. */
+  /** Borde izquierdo del tubo. */
   x: number;
-  /** Desde la línea de golpe hacia abajo. */
-  largo: number;
+  centro: number;
 }
 
 export interface Disposicion {
@@ -15,16 +14,29 @@ export interface Disposicion {
   alto: number;
   /** Lo que mide un píxel de 1080p en este lienzo. */
   escala: number;
+  /** Como `escala`, pero más pequeña si hay tantos tubos que tienen que estrecharse. */
+  escalaTubo: number;
   margen: number;
   /** Donde aparecen los bloques. */
   yAparicion: number;
-  /** Línea de golpe: el borde superior de todos los tubos. */
+  /** Línea de golpe: el centro de la boca de los tubos. */
   yGolpe: number;
   recorrido: number;
   anchoTubo: number;
+  /** Grosor del labio de la boca, a los lados. */
+  labio: number;
+  /** Mitad del alto de la boca, con el labio. */
+  radioBoca: number;
+  /** Como el hueco de la boca, para que el bloque quepa dentro. */
+  anchoBloque: number;
   altoBloque: number;
   columnas: Columna[];
 }
+
+/** Con pocos tubos no ocupan todo el ancho: saldrían demasiado gordos. */
+const PASO_MAXIMO = 320;
+/** El paso de ocho tubos a 1080p, para el que están pensadas las medidas. */
+const PASO_BASE = 240;
 
 export function calcularDisposicion(
   ancho: number,
@@ -32,32 +44,34 @@ export function calcularDisposicion(
   tubos: readonly Tubo[],
 ): Disposicion {
   const escala = Math.min(ancho / 1920, alto / 1080);
-  const margen = 48 * escala;
   const yAparicion = 136 * escala;
-  const util = alto - yAparicion - margen;
-  const recorrido = util * 0.56;
-  const yGolpe = yAparicion + recorrido;
+  const yGolpe = alto - 244 * escala;
 
-  // A los lados queda sitio para el número de compás.
-  const margenTubos = 120 * escala;
-  const paso = (ancho - 2 * margenTubos) / Math.max(1, tubos.length);
-  const anchoTubo = Math.min(paso * 0.68, 180 * escala);
-  const mayor = Math.max(...tubos.map((tubo) => tubo.longitud));
+  const cantidad = Math.max(1, tubos.length);
+  const paso = Math.min(ancho / cantidad, PASO_MAXIMO * escala);
+  const inicio = (ancho - paso * tubos.length) / 2;
+  const escalaTubo = Math.min(escala, paso / PASO_BASE);
+  const anchoTubo = paso - 10 * escalaTubo;
+  const labio = 11 * escalaTubo;
 
   return {
     ancho,
     alto,
     escala,
-    margen,
+    escalaTubo,
+    margen: 48 * escala,
     yAparicion,
     yGolpe,
-    recorrido,
+    recorrido: yGolpe - yAparicion,
     anchoTubo,
-    altoBloque: 68 * escala,
+    labio,
+    radioBoca: 34 * escalaTubo,
+    anchoBloque: anchoTubo - 2 * labio,
+    altoBloque: 112 * escalaTubo,
     columnas: tubos.map((tubo, i) => ({
       tubo,
-      x: margenTubos + paso * (i + 0.5) - anchoTubo / 2,
-      largo: ((util - recorrido) * tubo.longitud) / mayor,
+      x: inicio + paso * (i + 0.5) - anchoTubo / 2,
+      centro: inicio + paso * (i + 0.5),
     })),
   };
 }

@@ -69,6 +69,18 @@ def test_el_video_tiene_los_fotogramas_exactos(pagina, escena_corta, tmp_path, a
     assert video["tiempos"] == [Fraction(n, fps) for n in range(esperados)]
 
 
+@pytest.mark.parametrize("via", VIAS)
+@pytest.mark.parametrize(("fondo", "luz"), [("oscuro", (0, 60)), ("blanco", (245, 255))])
+def test_el_video_lleva_el_fondo_elegido(pagina, escena_corta, tmp_path, fondo, luz, via):
+    resultado = exportar(
+        pagina, escena_corta, 720, 30, tmp_path, sin_webcodecs=via == "ffmpeg", fondo=fondo
+    )
+    assert resultado.informe["vias"] == [via]
+    # La esquina de arriba a la izquierda, donde solo hay fondo.
+    esquina = _planos(resultado.video, 1)[0].reshape(720, 1280)[:12, :200]
+    assert luz[0] <= esquina.mean() <= luz[1]
+
+
 @pytest.fixture(scope="module")
 def audio(tmp_path_factory):
     ruta = tmp_path_factory.mktemp("audio") / "demostracion.wav"

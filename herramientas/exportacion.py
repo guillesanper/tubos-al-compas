@@ -169,6 +169,7 @@ def exportar(
     en_ventana: bool = False,
     cancelar_en: int | None = None,
     sin_webcodecs: bool = False,
+    fondo: str = "oscuro",
     limite: float = 120,
 ) -> Resultado:
     """Exporta la escena en `carpeta` y espera a que termine.
@@ -189,6 +190,7 @@ def exportar(
     prueba = {
         "escena": escena.model_dump(mode="json"),
         "anticipacion": ANTICIPACION,
+        "fondo": fondo,
         "formato": {"ancho": _ANCHOS[alto], "alto": alto, "fps": fps},
         "informe": informes.abrir_recepcion().direccion,
         "puente_por_http": not en_ventana,

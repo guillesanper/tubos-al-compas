@@ -8,12 +8,14 @@
 import { exportarVideo } from "../src/exportador/exportar";
 import type { Formato } from "../src/exportador/formato";
 import type { Via } from "../src/exportador/mensajes";
+import type { Fondo } from "../src/motor-animacion/temas";
 import type { ApiPuente, Escena } from "../src/puente/contratos";
 import { ErrorPuente } from "../src/puente/puente";
 
 interface Prueba {
   escena: Escena;
   anticipacion: number;
+  fondo: Fondo;
   formato: Formato;
   /** Donde se envía el informe. */
   informe: string;
@@ -44,7 +46,8 @@ const llamarPorHttp =
 const estado = document.querySelector("#estado")!;
 
 async function ejecutar(prueba: Prueba): Promise<object> {
-  const { escena, anticipacion, formato, puente_por_http, sin_webcodecs, cancelar_en } = prueba;
+  const { escena, anticipacion, fondo, formato } = prueba;
+  const { puente_por_http, sin_webcodecs, cancelar_en } = prueba;
   if (puente_por_http)
     window.pywebview = { api: Object.fromEntries(METODOS.map((m) => [m, llamarPorHttp(m)])) };
   if (sin_webcodecs) Object.assign(window, { VideoEncoder: undefined });
@@ -56,6 +59,7 @@ async function ejecutar(prueba: Prueba): Promise<object> {
     const video = await exportarVideo({
       escena,
       anticipacion,
+      fondo,
       formato,
       senal: control.signal,
       alElegirVia: (via) => vias.push(via),

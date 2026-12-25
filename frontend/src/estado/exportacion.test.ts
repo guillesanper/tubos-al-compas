@@ -32,7 +32,7 @@ beforeEach(() => {
   usarExportacion.setState(usarExportacion.getInitialState(), true);
   usarReproduccion.setState(usarReproduccion.getInitialState(), true);
   usarReproduccion.setState({ cancion, escena });
-  usarReproduccion.getState().ajustar({ anticipacion: 1.5, latencia: 0.2 });
+  usarReproduccion.getState().ajustar({ anticipacion: 1.5, fondo: "blanco", latencia: 0.2 });
   simulado.exportarVideo.mockReset().mockResolvedValue(video);
   consultas = [{ progreso: 0.5 }, { estado: "completado", progreso: 1, resultado: guardado }];
   publicar({
@@ -51,6 +51,7 @@ test("crea el vídeo, le une el audio y enseña dónde está", async () => {
   expect(simulado.exportarVideo.mock.lastCall![0]).toMatchObject({
     escena,
     anticipacion: 1.5,
+    fondo: "blanco",
     formato: { ancho: 1280, alto: 720, fps: 30 },
   });
   expect(unir).toHaveBeenCalledExactlyOnceWith("recepciones/1", 9, cancion.audio, 1.5, 10, "d");
@@ -59,12 +60,15 @@ test("crea el vídeo, le une el audio y enseña dónde está", async () => {
 
 test("el audio se retrasa lo mismo que el vídeo aunque cambien los ajustes", async () => {
   simulado.exportarVideo.mockImplementation(async () => {
-    usarReproduccion.getState().ajustar({ anticipacion: 4 });
+    usarReproduccion.getState().ajustar({ anticipacion: 4, fondo: "oscuro" });
     estado().elegirFormato({ fps: 30 });
     return video;
   });
   await estado().exportar();
-  expect(simulado.exportarVideo.mock.lastCall![0].anticipacion).toBe(1.5);
+  expect(simulado.exportarVideo.mock.lastCall![0]).toMatchObject({
+    anticipacion: 1.5,
+    fondo: "blanco",
+  });
   // 300 fotogramas a 60 por segundo.
   expect(unir.mock.lastCall!.slice(3, 5)).toEqual([1.5, 5]);
 });

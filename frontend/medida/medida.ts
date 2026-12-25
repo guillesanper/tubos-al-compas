@@ -3,9 +3,11 @@
  * imagen. Solo se abre con `npm run dev`: no forma parte de la aplicación.
  */
 
-import "@fontsource/lexend/latin-400.css";
 import "@fontsource/lexend/latin-600.css";
-import { AJUSTES_INICIALES, dibujar, PESOS_LEXEND } from "../src/motor-animacion/dibujar";
+import "@fontsource/lexend/latin-800.css";
+import { AJUSTES_INICIALES, dibujar } from "../src/motor-animacion/dibujar";
+import { PESOS_LEXEND } from "../src/motor-animacion/letra";
+import { FONDOS } from "../src/motor-animacion/temas";
 import type { Escena } from "../src/puente/contratos";
 import datos from "./escena.json";
 
@@ -17,7 +19,10 @@ const escena: Escena = datos;
 const lienzo = document.querySelector<HTMLCanvasElement>("#lienzo")!;
 const contexto = lienzo.getContext("2d")!;
 
-const pintar = (t: number) => dibujar(contexto, escena, t, AJUSTES_INICIALES);
+/** Con `?fondo=blanco` se mide el otro fondo. */
+const pedido = new URLSearchParams(location.search).get("fondo");
+const fondo = FONDOS.find((nombre) => nombre === pedido) ?? AJUSTES_INICIALES.fondo;
+const pintar = (t: number) => dibujar(contexto, escena, t, { ...AJUSTES_INICIALES, fondo });
 
 function resumir(tiempos: number[]) {
   const orden = tiempos.toSorted((a, b) => a - b);
@@ -56,7 +61,12 @@ async function esReproducible(): Promise<boolean> {
   for (const t of instantes) referencia.set(t, await huella(t));
   if (new Set(referencia.values()).size !== instantes.length) return false;
   const saltos = instantes.map((_, n) => instantes[(n * 7) % instantes.length]!);
-  for (const t of [...instantes.toReversed(), ...saltos]) {
+  for (const [n, t] of [...instantes.toReversed(), ...saltos].entries()) {
+    // Con otro fondo entre medias, las piezas guardadas se tienen que volver a hacer.
+    if (n % 5 === 0) {
+      const otro = FONDOS.find((nombre) => nombre !== fondo)!;
+      dibujar(contexto, escena, t, { ...AJUSTES_INICIALES, fondo: otro });
+    }
     if ((await huella(t)) !== referencia.get(t)) return false;
   }
   return true;
@@ -72,6 +82,7 @@ function tarjetaGrafica(): string {
 await Promise.all(PESOS_LEXEND.map((peso) => document.fonts.load(`${peso} 20px Lexend`)));
 const medidas = medir();
 const informe = {
+  fondo,
   tamano: `${lienzo.width} × ${lienzo.height}`,
   fotogramas: FOTOGRAMAS,
   ms: medidas,

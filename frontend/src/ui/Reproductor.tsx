@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { leerPosicion, usarReproduccion } from "../estado/reproduccion";
-import { dibujar, PESOS_LEXEND } from "../motor-animacion/dibujar";
+import { dibujar } from "../motor-animacion/dibujar";
+import { PESOS_LEXEND } from "../motor-animacion/letra";
 import type { Escena } from "../puente/contratos";
 import { formatearTiempo } from "./tiempo";
 
@@ -8,6 +9,7 @@ export function Reproductor({ escena }: { escena: Escena }) {
   const marcha = usarReproduccion((estado) => estado.marcha);
   const pausa = usarReproduccion((estado) => estado.pausa);
   const anticipacion = usarReproduccion((estado) => estado.ajustes.anticipacion);
+  const fondo = usarReproduccion((estado) => estado.ajustes.fondo);
   const { reproducir, pausar, detener, buscar } = usarReproduccion.getState();
   const letraLista = usarLetra();
   const refLienzo = useRef<HTMLCanvasElement>(null);
@@ -23,7 +25,7 @@ export function Reproductor({ escena }: { escena: Escena }) {
 
     const pintar = () => {
       const t = leerPosicion();
-      dibujar(contexto, escena, t, { anticipacion });
+      dibujar(contexto, escena, t, { anticipacion, fondo });
       barra.value = String(t);
       const tiempo = `${formatearTiempo(t)} / ${formatearTiempo(escena.duracion)}`;
       if (refTiempo.current!.textContent !== tiempo) {
@@ -56,7 +58,7 @@ export function Reproductor({ escena }: { escena: Escena }) {
       cancelAnimationFrame(pedido);
       observador.disconnect();
     };
-  }, [letraLista, escena, anticipacion, marcha, pausa]);
+  }, [letraLista, escena, anticipacion, fondo, marcha, pausa]);
 
   // Al arrastrar la barra se pausa, y al soltarla sigue si estaba sonando.
   const empezarArrastre = () => {

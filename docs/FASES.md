@@ -27,6 +27,7 @@ se entrega al autor el texto de relevo.
 | 4C | Pantalla de transporte | Hecha, pendiente de que el autor la apruebe |
 | 5A | Paquete con PyInstaller | Hecha, pendiente de que el autor la apruebe |
 | 5B | MSI | Hecha, pendiente de que el autor la apruebe |
+| V1 | Tubos más bonitos, en la sección 9 del [plan](PLAN_FASE_0.md) | Hecha, pendiente de que el autor la apruebe |
 
 ## Bloque 2. Animación y audio
 
@@ -70,14 +71,18 @@ medida.
 
 **Medida:** a 1080p y sin GPU (Chromium 159 en Linux, dibujo por software), la
 mediana es de unos 2 ms por fotograma y el percentil 95 de unos 3 ms, con el
-dibujo terminado. Falta medir en Windows con WebView2.
+dibujo terminado. Falta medir en Windows con WebView2. Con los tubos de V1 son 5,8 y 9,6 ms.
 
 Para las fases siguientes:
 
-- La anticipación llega en el cuarto argumento: `dibujar(contexto, escena, t,
-  { anticipacion })`. Es obligatorio, para que la vista previa y el vídeo no usen
+- La anticipación y el fondo llegan en el cuarto argumento: `dibujar(contexto, escena, t,
+  { anticipacion, fondo })`. Es obligatorio, para que la vista previa y el vídeo no usen
   valores distintos sin querer. El valor de partida está en `AJUSTES_INICIALES`:
-  2 segundos.
+  2 segundos y fondo oscuro. Los colores de cada fondo están en `temas.ts`.
+- Lo que no depende de `t` (fondo, tubos y bloques) se dibuja una vez en `piezas.ts` y luego se copia.
+  Todo lo que influya en esas piezas tiene que estar en su clave, o saldría una imagen antigua.
+- `herramientas/verificar_sincronia.py` mira los tubos entre la boca y el nombre: si cambia
+  `disposicion.ts`, hay que cambiar también su franja.
 - El tamaño sale de `contexto.canvas` y se dibuja en todo el lienzo. `dibujar`
   llama a `reset()`: no sirve de nada aplicar antes una escala o un recorte. En
   pantallas de alta densidad se aumenta el tamaño del lienzo.

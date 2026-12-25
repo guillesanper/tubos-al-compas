@@ -1,14 +1,31 @@
 import { usarReproduccion } from "../estado/reproduccion";
+import { type Fondo, FONDOS } from "../motor-animacion/temas";
+
+const NOMBRES: Record<Fondo, string> = { oscuro: "Oscuro", blanco: "Blanco" };
 
 const enSegundos = new Intl.NumberFormat("es", { minimumFractionDigits: 2 });
 
 export function AjustesReproduccion() {
-  const { anticipacion, latencia } = usarReproduccion((estado) => estado.ajustes);
+  const { anticipacion, fondo, latencia } = usarReproduccion((estado) => estado.ajustes);
   const ajustar = usarReproduccion((estado) => estado.ajustar);
 
   return (
     <section className="panel">
       <h2>Ajustes</h2>
+      <fieldset className="opciones">
+        <legend>Fondo</legend>
+        {FONDOS.map((opcion) => (
+          <label key={opcion}>
+            <input
+              type="radio"
+              name="fondo"
+              checked={fondo === opcion}
+              onChange={() => ajustar({ fondo: opcion })}
+            />
+            {NOMBRES[opcion]}
+          </label>
+        ))}
+      </fieldset>
       <label className="ajuste">
         <span>Anticipación</span>
         <output>{enSegundos.format(anticipacion)} s</output>

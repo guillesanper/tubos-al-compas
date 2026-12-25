@@ -29,6 +29,7 @@ def main() -> int:
     opciones.add_argument("--segundos", type=float, default=300)
     opciones.add_argument("--alto", type=int, choices=(720, 1080), default=1080)
     opciones.add_argument("--fps", type=int, choices=(30, 60), default=60)
+    opciones.add_argument("--fondo", choices=("oscuro", "blanco"), default="oscuro")
     opciones.add_argument(
         "--navegador", action="store_true", help="usa Chrome o Edge en lugar de la ventana"
     )
@@ -64,6 +65,7 @@ def main() -> int:
                 carpeta,
                 en_ventana=not elegido.navegador,
                 sin_webcodecs=elegido.ffmpeg,
+                fondo=elegido.fondo,
                 limite=_LIMITE_EXPORTAR,
             )
         if not resultado.video:

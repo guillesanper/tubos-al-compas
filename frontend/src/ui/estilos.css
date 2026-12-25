@@ -274,7 +274,8 @@ legend {
   font-weight: 600;
 }
 
-.formato label {
+.formato label,
+.opciones label {
   display: flex;
   align-items: center;
   gap: 0.5rem;

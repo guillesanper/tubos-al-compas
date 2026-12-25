@@ -192,9 +192,10 @@ modo aula, proyectos `.tubos` y modelos de inteligencia artificial.
 El documento de requisitos original está incompleto a partir de la sección 12,
 "Modo aula". Pedir el resto al autor antes de diseñar la fase 1.
 
-## 9. Mejoras visuales, pendientes de empezar
+## 9. Mejoras visuales
 
-Pedidas por el autor al cerrar la fase 0. Todavía no se ha construido nada.
+Pedidas por el autor al cerrar la fase 0. V1 está construida, pendiente de que el autor apruebe el
+aspecto. V2 no se empieza hasta entonces.
 
 ### V1. Tubos más bonitos
 
@@ -216,6 +217,23 @@ Se cambia en `frontend/src/motor-animacion`, así que la vista previa y el víde
 
 **Superado si:** el autor aprueba el aspecto en la aplicación y en un vídeo proyectado, `dibujar` sigue
 siendo una función pura, la mediana a 1080p no pasa de 8 ms y no empeora la sincronía.
+
+**Construido:** de tres propuestas, el autor eligió la C, con fondo oscuro o blanco a elegir.
+
+- Tubos cortados por abajo y a todo el ancho, con 10 píxeles entre ellos. Ya no enseñan su longitud.
+- El bloque es una cápsula con el nombre de su nota. Su borde inferior llega al centro de la boca en
+  el instante del golpe, con las fórmulas de la sección 5. Después el tubo se lo traga.
+- Sol lleva dos anillos blancos, en el tubo y en el bloque, u oscuros si su color es muy claro.
+- El golpe enciende el tubo, lo hunde hasta 13 píxeles y suelta un resplandor y chispas.
+
+| Medida, en Linux y sin GPU | Resultado |
+|---|---|
+| Mediana a 1080p, fondo oscuro y blanco | 5,8 y 5,6 ms (percentil 95: 9,6 ms) |
+| Vídeo de 5 minutos, WebCodecs en oscuro | desfase máximo de 16,3 ms, deriva de -0,1 ms |
+| Vídeo de 5 minutos, FFmpeg en blanco | desfase máximo de 16,3 ms, deriva de -0,1 ms |
+
+El vídeo pesa más, porque la imagen tiene más detalle: la demostración a 1080p60 con WebCodecs pasa de
+12 a 57 MB. Falta medirlo en Windows.
 
 ### V2. Imagen de fondo del vídeo
 

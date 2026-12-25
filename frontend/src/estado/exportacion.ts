@@ -59,7 +59,7 @@ export const usarExportacion = create<Estado>()((poner, leer) => ({
     if (leer().fase !== "parada" || !cancion || !escena) return;
     // Se guarda lo que hay ahora: los ajustes pueden cambiar mientras se exporta.
     const { formato } = leer();
-    const { anticipacion } = ajustes;
+    const { anticipacion, fondo } = ajustes;
     control = new AbortController();
     const { signal: senal } = control;
     poner({ ...SIN_EMPEZAR, fase: "destino" });
@@ -70,6 +70,7 @@ export const usarExportacion = create<Estado>()((poner, leer) => ({
       const video = await exportarVideo({
         escena,
         anticipacion,
+        fondo,
         formato,
         senal,
         alElegirVia: (via) => poner({ via, fotogramas: { hechos: 0, total: 0 } }),

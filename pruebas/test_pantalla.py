@@ -536,6 +536,19 @@ def test_cabe_en_una_ventana_pequena(aplicacion, ancho, alto):
         pagina.pedir("Emulation.clearDeviceMetricsOverride")
 
 
+def test_el_fondo_se_elige_y_se_ve(aplicacion):
+    pagina = aplicacion.pagina
+    pagina.pulsar("Abrir la demostración")
+    pagina.esperar("document.querySelector('canvas')?.width > 300")
+    # Un punto de la esquina, donde solo hay fondo.
+    esquina = "document.querySelector('canvas').getContext('2d').getImageData(3, 3, 1, 1).data[0]"
+    pagina.esperar(f"{esquina} > 0 && {esquina} < 60")
+    pagina.pulsar("Blanco")
+    pagina.esperar(f"{esquina} > 240")
+    pagina.pulsar("Oscuro")
+    pagina.esperar(f"{esquina} < 60")
+
+
 def test_la_demostracion_se_oye_y_se_exporta(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.abrir()

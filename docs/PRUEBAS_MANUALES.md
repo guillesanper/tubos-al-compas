@@ -61,7 +61,7 @@ abajo.
 1. Pulsa **Abrir la demostración** y después **Reproducir**.
 
 **Resultado esperado:** suena el *Himno de la alegría* y caen bloques de colores sobre ocho tubos.
-Cada bloque llega a su tubo justo cuando suena su nota, y el tubo destella. El movimiento es
+Cada bloque entra en la boca de su tubo justo cuando suena su nota, y el tubo se hunde y destella. El movimiento es
 fluido. El acompañamiento suena un tono más alto que las notas de los tubos: es a propósito.
 
 ### 2.2. Pausar, buscar y detener
@@ -77,11 +77,13 @@ siguen desde el sitio nuevo y a la vez. Al detener, vuelve al principio.
 
 1. Cambia la **Anticipación** a 4 segundos y reproduce.
 2. Cambia la **Latencia** hasta que el destello y la nota coincidan lo mejor posible.
-3. Cambia el nombre y el color de un tubo, y después restáuralos.
+3. Cambia el nombre y el color de un tubo, y después restáuralos. Prueba amarillo, blanco y negro.
+4. Cambia el **Fondo** a **Blanco** y exporta un vídeo.
 
 **Resultado esperado:** con más anticipación los bloques caen más despacio, pero llegan a tiempo. Con
 altavoces de cable, la latencia debería quedar cerca de 0 ms: apunta el valor. Los cambios de los
-tubos se ven al momento.
+tubos y del fondo se ven al momento, los nombres se leen con cualquier color, y el vídeo sale con el fondo
+elegido.
 
 ## 3. Exportar el vídeo
 

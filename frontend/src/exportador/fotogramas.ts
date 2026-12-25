@@ -16,14 +16,15 @@ const FOTOGRAMAS_EN_ESPERA = 2;
  * Lo usan las dos vías: así dan los mismos fotogramas. Devuelve cuántos son.
  */
 export async function dibujarFotogramas(
-  { escena, anticipacion, formato: { fps } }: Encargo,
+  { escena, anticipacion, fondo, formato: { fps } }: Encargo,
   contexto: OffscreenCanvasRenderingContext2D,
   entregar: (n: number) => Promise<void>,
   alAvanzar: AlAvanzar,
 ): Promise<number> {
   const total = contarFotogramas(escena.duracion, fps, anticipacion);
   for (let n = 0; n < total; n++) {
-    dibujar(contexto, escena, instanteDelFotograma(n, fps, anticipacion), { anticipacion });
+    const t = instanteDelFotograma(n, fps, anticipacion);
+    dibujar(contexto, escena, t, { anticipacion, fondo });
     await entregar(n);
     // Dos avisos por segundo de vídeo bastan para la barra de progreso.
     if ((n + 1) % (fps / 2) === 0) alAvanzar(n + 1, total);
