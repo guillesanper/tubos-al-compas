@@ -16,6 +16,7 @@ import {
   MIDI_MINIMO,
   type Plano,
   type Punto,
+  type Trozo,
 } from "./geometria";
 import { esNegra, nombrar } from "./nombres";
 
@@ -32,6 +33,10 @@ export interface Lamina extends Edicion {
   rejilla: number;
   /** Nula si no se está usando el teclado. */
   celda: Celda | null;
+  /** Lo que se repite al reproducir. */
+  trozo: Trozo | null;
+  /** La tecla que se está tocando, tal como suena. */
+  tecla: number | null;
   /** Esquinas del rectángulo con el que se está eligiendo. */
   rectangulo: readonly [Punto, Punto] | null;
 }
@@ -64,6 +69,7 @@ export function dibujarPianoRoll(
   pintarFilas(contexto, plano, porMidi);
   pintarRegla(contexto, plano, lamina.onda);
   pintarLineas(contexto, plano, lamina.rejilla);
+  if (lamina.trozo) pintarTrozo(contexto, plano, lamina.trozo);
   contexto.save();
   contexto.beginPath();
   contexto.rect(ANCHO_TECLADO, ALTO_REGLA, plano.ancho - ANCHO_TECLADO, plano.alto - ALTO_REGLA);
@@ -71,7 +77,7 @@ export function dibujarPianoRoll(
   pintarNotas(contexto, plano, lamina, porMidi);
   pintarSeleccion(contexto, plano, lamina);
   contexto.restore();
-  pintarTeclado(contexto, plano, porMidi);
+  pintarTeclado(contexto, plano, porMidi, lamina.tecla);
 }
 
 type PorMidi = ReadonlyMap<number, Tubo>;
@@ -135,6 +141,20 @@ function pintarLineas(contexto: CanvasRenderingContext2D, plano: Plano, rejilla:
   }
 }
 
+/** Se apaga lo que queda fuera, y en la regla hay una banda con sus dos extremos. */
+function pintarTrozo(contexto: CanvasRenderingContext2D, plano: Plano, { inicio, fin }: Trozo) {
+  const [desde, hasta] = [inicio, fin].map((tick) =>
+    Math.max(ANCHO_TECLADO, Math.min(plano.ancho, enX(plano, aSegundos(plano.ritmo, tick)))),
+  ) as [number, number];
+  contexto.fillStyle = conOpacidad(TINTA, 0.14);
+  contexto.fillRect(ANCHO_TECLADO, ALTO_REGLA, desde - ANCHO_TECLADO, plano.alto);
+  contexto.fillRect(hasta, ALTO_REGLA, plano.ancho - hasta, plano.alto);
+  contexto.fillStyle = conOpacidad(ELEGIDA, 0.18);
+  contexto.fillRect(desde, 0, hasta - desde, ALTO_REGLA);
+  contexto.fillStyle = ELEGIDA;
+  contexto.fillRect(desde, ALTO_REGLA - 5, hasta - desde, 4);
+}
+
 function pintarNotas(
   contexto: CanvasRenderingContext2D,
   plano: Plano,
@@ -193,7 +213,12 @@ function pintarSeleccion(
   }
 }
 
-function pintarTeclado(contexto: CanvasRenderingContext2D, plano: Plano, tubos: PorMidi) {
+function pintarTeclado(
+  contexto: CanvasRenderingContext2D,
+  plano: Plano,
+  tubos: PorMidi,
+  tecla: number | null,
+) {
   contexto.fillStyle = PAPEL;
   contexto.fillRect(0, 0, ANCHO_TECLADO, plano.alto);
   contexto.font = "600 11px Lexend, sans-serif";
@@ -205,6 +230,10 @@ function pintarTeclado(contexto: CanvasRenderingContext2D, plano: Plano, tubos: 
     if (tubo) {
       contexto.fillStyle = tubo.color;
       contexto.fillRect(ANCHO_TECLADO - 8, y, 8, ALTO_FILA - 1);
+    }
+    if (midi === tecla) {
+      contexto.fillStyle = conOpacidad(ELEGIDA, 0.45);
+      contexto.fillRect(0, y, ANCHO_TECLADO, ALTO_FILA - 1);
     }
     contexto.fillStyle = LINEA_PULSO;
     contexto.fillRect(0, y + ALTO_FILA - 1, ANCHO_TECLADO, 1);

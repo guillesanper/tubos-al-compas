@@ -219,6 +219,18 @@ Con el ritmo ya marcado:
 notas. La nota sin tubo sale gris y con el borde a trazos, y se avisa de que no saldrá en el vídeo. En
 el vídeo, cada bloque llega a su tubo con la música, y se oye la canción sin las notas.
 
+### 4.11. Sacar una melodía de oído
+
+1. En «Notas», pulsa varias teclas del piano de la izquierda, y arrastra por ellas.
+2. Arrastra por los números de arriba para elegir uno o dos compases, y reproduce.
+3. Elige **50 %** y espera a que termine la barra. Después, **75 %** y **100 %**.
+4. Escribe lo que oyes mientras se repite, y cambia el volumen de la canción y el de las notas.
+5. Pulsa **Dejar de repetir** y exporta el vídeo.
+
+**Resultado esperado:** el piano responde sin retraso apreciable. El trozo se repite sin chasquidos ni
+saltos. Más despacio, la canción suena en el mismo tono y las notas siguen con ella. Al volver a una
+velocidad ya usada, no tarda. El vídeo sale entero, a la velocidad normal y sin el sonido de las notas.
+
 ## 5. Cerrar, actualizar y desinstalar
 
 ### 5.1. Cerrar a mitad

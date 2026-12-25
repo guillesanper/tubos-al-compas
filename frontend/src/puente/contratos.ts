@@ -17,6 +17,14 @@ export interface AudioImportado {
   sha256: string;
 }
 
+export interface AudioLento {
+  audio: string;
+  duracion: number;
+  semitonos: number;
+  variante: VarianteTransporte;
+  velocidad: number;
+}
+
 export interface AudioTransportado {
   audio: string;
   duracion: number;
@@ -172,6 +180,7 @@ export interface ApiPuente {
   guardar_audio(audio: string, destino: string): Promise<Respuesta<TrabajoIniciado>>;
   importar_cancion(): Promise<Respuesta<ImportacionIniciada>>;
   preparar_demostracion(): Promise<Respuesta<TrabajoIniciado>>;
+  ralentizar_cancion(audio: string, semitonos: number, variante: string, velocidad: number): Promise<Respuesta<TrabajoIniciado>>;
   transportar_cancion(audio: string, semitonos: number, variante: string): Promise<Respuesta<TrabajoIniciado>>;
   unir_video(video: string, tamano: number, audio: string, anticipacion: number, duracion: number, destino: string): Promise<Respuesta<TrabajoIniciado>>;
 }

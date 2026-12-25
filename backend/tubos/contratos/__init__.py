@@ -15,6 +15,7 @@ from tubos.contratos.escena import (
 from tubos.contratos.modelos import (
     AudioGuardado,
     AudioImportado,
+    AudioLento,
     AudioTransportado,
     CodificacionIniciada,
     Destino,
@@ -36,6 +37,7 @@ from tubos.contratos.modelos import (
 __all__ = [
     "AudioGuardado",
     "AudioImportado",
+    "AudioLento",
     "AudioTransportado",
     "CodificacionIniciada",
     "Compas",

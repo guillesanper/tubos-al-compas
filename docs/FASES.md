@@ -30,7 +30,8 @@ se entrega al autor el texto de relevo.
 | V1 | Tubos más bonitos, en la sección 9 del [plan](PLAN_FASE_0.md) | Hecha y aprobada |
 | 6A | Tu canción en la vista previa y en el vídeo | Hecha y aprobada |
 | 6B | Tempo, compás y compás 1 | Hecha y aprobada |
-| 7A | Piano roll | Hecha, pendiente de que el autor la apruebe |
+| 7A | Piano roll | Hecha y aprobada |
+| 7B | Piano y escucha | Hecha, pendiente de que el autor la apruebe |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -762,8 +763,41 @@ Para las fases siguientes:
   proyecto en 7C basta con dejarla vacía.
 - `escenaAlDia` espera a la escena del último cambio. La exportación ya la usa.
 - `audio/programador.ts` hace sonar una lista de sonidos con el reloj del audio. Lo usan el metrónomo y
-  `audio/instrumento.ts`, que tiene el sonido de las notas. Para los volúmenes de la 7B está ya aparte el
-  de la canción, en `Reproductor.oirCancion`.
-- Las teclas del dibujo todavía no suenan: `mirar` ya dice cuándo se pulsa una, con `zona: "teclado"`.
+  `audio/instrumento.ts`, que tiene el sonido de las notas.
 - `pruebas/casos_de_ritmo.json` es la tabla con la que se comprueba que Python y la interfaz colocan los
   ticks en el mismo segundo.
+
+### 7B. Piano y escucha
+
+El piano de la izquierda suena al pulsarlo, y cada nota, al ponerla, elegirla o cambiarla de altura. Se
+puede repetir un trozo, oír la canción al 75 y al 50 % y elegir el volumen de la canción y el de las notas.
+
+**Medida, en Linux y en el sonido grabado:**
+
+- Las notas se separan de su sitio en la canción 0,2 ms como mucho (el límite es 5).
+- Repitiendo un trozo 52 veces, el error es de 0,18 ms en la primera vuelta y en la última.
+- Las versiones lentas se desvían del tono 0,06 cents como mucho (el límite es 5).
+- Preparar una canción de 4 minutos tarda 23 s al 75 % y 27 s al 50 %. La segunda vez sale de la caché.
+
+Falta que al autor le resulte cómodo sacar una melodía.
+
+**Un límite conocido:** al 50 %, Rubber Band adelanta un poco los golpes de la canción, y se separan de las
+notas hasta 10 ms. Las notas sí están en su sitio, y a la velocidad normal no pasa.
+
+Lo que se decidió:
+
+- **La velocidad, el trozo que se repite y los volúmenes no cambian el vídeo.**
+- La versión lenta es siempre de calidad fina: con la rápida, los golpes se adelantan 23 ms al 50 %.
+- El trozo se guarda en ticks, para que siga en su compás si se corrige el ritmo. Se elige arrastrando por
+  la regla o con la tecla R.
+- Al cambiar de tono con la canción lenta, se oye a su velocidad hasta que está lista la nueva versión.
+
+Para las fases siguientes:
+
+- `audio/recorrido.ts` relaciona el reloj del audio con la canción, con su velocidad y sus vueltas. Para
+  saber en 8A qué instante sonaba al pulsar una tecla hay que usar `Reproductor.posicion`, que ya lo tiene
+  en cuenta.
+- `tocar`, en `estado/escucha.ts`, hace sonar una nota ya. Sirve para las teclas de 8A.
+- `AudioLento` es un tipo aparte de `AudioTransportado`: así la caché conserva la última de cada uno.
+- Los volúmenes, la velocidad y el trozo están en `estado/escucha.ts` y `estado/ensayo.ts`. No son del
+  proyecto: en 7C no hay que guardarlos.

@@ -62,9 +62,10 @@ test("usa la salida medida y nunca pasa del reloj del audio", () => {
 test("volver a reproducir corta lo anterior", () => {
   const { contexto, reproductor } = crear();
   reproductor.reproducir(0);
+  contexto.currentTime = 101;
   reproductor.reproducir(20);
   expect(contexto.arranques).toHaveLength(2);
-  expect(contexto.arranques[0]!.parada).toBeCloseTo(100.01);
+  expect(contexto.arranques[0]!.parada).toBeCloseTo(101.01);
   expect(contexto.arranques[1]!.parada).toBeNull();
 });
 
@@ -113,4 +114,47 @@ test("en silencio, cambiar de versión no hace sonar nada", () => {
   reproductor.ponerTransportada(audio());
   reproductor.escuchar("original");
   expect(contexto.arranques).toHaveLength(0);
+});
+
+test("al 50 %, la canción avanza la mitad y el audio lento empieza en su sitio", () => {
+  const { contexto, reproductor } = crear();
+  reproductor.reproducir(8);
+  contexto.currentTime = 102 + MARGEN;
+  reproductor.ponerLento({ velocidad: 0.5, audio: audio() });
+  // Sigue por el segundo 10, que en el audio lento es el 20.
+  expect(contexto.arranques[1]!.desplazamiento).toBeCloseTo(20, 9);
+  contexto.currentTime += MARGEN + 3;
+  expect(reproductor.posicion(0)).toBeCloseTo(11.5, 9);
+  reproductor.ponerLento(null);
+  expect(contexto.arranques[2]!.desplazamiento).toBeCloseTo(11.5, 9);
+});
+
+test("repetir un trozo 50 veces no acumula desfase, ni al cambiar de versión a mitad", () => {
+  vi.useFakeTimers();
+  const { contexto, reproductor } = crear();
+  const tramo = { inicio: 12.345, fin: 13.577 };
+  reproductor.ponerNotas([{ t: 12.9, duracion: 0.2, midi: 60 }]);
+  reproductor.ponerTransportada(audio());
+  reproductor.ponerTramo(tramo);
+  reproductor.reproducir(0);
+  const origen = 100 + MARGEN;
+  for (let i = 0; i < 130; i++) {
+    contexto.currentTime += 0.5;
+    vi.advanceTimersByTime(500);
+    if (i === 40) reproductor.escuchar("original");
+    const pasado = (contexto.currentTime - origen) % (tramo.fin - tramo.inicio);
+    expect(reproductor.posicion(0)).toBeCloseTo(tramo.inicio + pasado, 7);
+  }
+  const suenan = contexto.arranques.filter(({ cuando, parada }) => (parada ?? Infinity) > cuando);
+  const esNota = ({ desplazamiento }: { desplazamiento: number }) => desplazamiento === 0;
+  const notas = suenan.filter(esNota);
+  expect(notas.length).toBeGreaterThan(50);
+  notas.forEach(({ cuando }, i) => expect(cuando).toBeCloseTo(origen + 0.555 + i * 1.232, 7));
+  // Cada vuelta de la canción está en el mismo sitio respecto al reloj.
+  for (const { cuando, desplazamiento } of suenan.filter((a) => !esNota(a))) {
+    const vueltas = (cuando - origen - (desplazamiento - tramo.inicio)) / 1.232;
+    expect(vueltas).toBeCloseTo(Math.round(vueltas), 6);
+  }
+  reproductor.callar();
+  vi.useRealTimers();
 });

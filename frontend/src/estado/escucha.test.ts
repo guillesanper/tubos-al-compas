@@ -21,7 +21,7 @@ const proyecto: Proyecto = {
   escena,
 };
 const notas = vi.spyOn(Reproductor.prototype, "ponerNotas");
-const cancion = vi.spyOn(Reproductor.prototype, "oirCancion");
+const cancion = vi.spyOn(Reproductor.prototype, "ponerVolumen");
 
 beforeEach(async () => {
   usarProyecto.setState(usarProyecto.getInitialState(), true);
@@ -40,10 +40,17 @@ test("se oye la canción, las notas o las dos", () => {
   expect(notas).toHaveBeenLastCalledWith([sonora]);
   usarEscucha.getState().elegir("cancion");
   expect(notas).toHaveBeenLastCalledWith([]);
-  expect(cancion).toHaveBeenLastCalledWith(true);
+  expect(cancion).toHaveBeenCalledWith("cancion", 1);
+  cancion.mockClear();
   usarEscucha.getState().elegir("notas");
   expect(notas).toHaveBeenLastCalledWith([sonora]);
-  expect(cancion).toHaveBeenLastCalledWith(false);
+  expect(cancion).toHaveBeenCalledWith("cancion", 0);
+  // El volumen elegido vuelve al oír otra vez la canción.
+  usarEscucha.getState().ponerVolumen("cancion", 0.3);
+  expect(cancion).toHaveBeenLastCalledWith("notas", 0.6);
+  expect(cancion).not.toHaveBeenCalledWith("cancion", 0.3);
+  usarEscucha.getState().elegir("las_dos");
+  expect(cancion).toHaveBeenCalledWith("cancion", 0.3);
 });
 
 test("las notas siguen al tono y a cada cambio, y otra canción vuelve a oírse entera", async () => {

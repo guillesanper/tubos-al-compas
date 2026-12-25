@@ -20,7 +20,7 @@ from tubos.audio.demostracion import preparar_demostracion
 from tubos.audio.importacion import importar_audio
 from tubos.audio.onda import crear_onda
 from tubos.audio.origenes import Origenes
-from tubos.audio.transporte import comprobar_peticion, transportar_audio
+from tubos.audio.transporte import comprobar_peticion, comprobar_velocidad, transportar_audio
 from tubos.contratos import (
     AudioGuardado,
     AudioTransportado,
@@ -164,6 +164,22 @@ class Puente:
             return transportar_audio(contexto, self._almacen, audio, semitonos, elegida)
 
         return TrabajoIniciado(job_id=self._trabajos.iniciar("transporte", transportar))
+
+    @_expuesto
+    def ralentizar_cancion(
+        self, audio: str, semitonos: int, variante: str, velocidad: int
+    ) -> TrabajoIniciado:
+        """Prepara una versión más lenta, sin cambiar el tono. El resultado es un `AudioLento`.
+
+        Los tres primeros son los de `transportar_cancion`, y `velocidad`, un tanto por ciento.
+        """
+        elegida = comprobar_peticion(semitonos, variante)
+        comprobar_velocidad(velocidad)
+
+        def ralentizar(contexto: ContextoTrabajo) -> AudioTransportado:
+            return transportar_audio(contexto, self._almacen, audio, semitonos, elegida, velocidad)
+
+        return TrabajoIniciado(job_id=self._trabajos.iniciar("ralentizado", ralentizar))
 
     @_expuesto
     def elegir_destino_audio(self, titulo: str) -> EleccionDestino:

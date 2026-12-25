@@ -5,28 +5,37 @@
  * lo puntual que sea la página. Solo se programan los de los próximos segundos.
  */
 
+import type { Recorrido } from "./recorrido";
+
 /** Segundos que se programan por adelantado. Una ventana tapada se atiende cada segundo. */
-const HORIZONTE = 2.5;
-const INTERVALO = 500;
+export const HORIZONTE = 2.5;
+export const INTERVALO = 500;
 /** Lo que tarda en apagarse lo que suena al callar, para que no haya un chasquido. */
 const FUNDIDO = 0.01;
 
 /** Programa un sonido en ese momento del reloj y da la fuente, ya conectada y en marcha. */
-export type Sonar<E> = (evento: E, cuando: number, salida: AudioNode) => AudioBufferSourceNode;
+export type Sonar<E> = (
+  evento: E,
+  cuando: number,
+  salida: AudioNode,
+  velocidad: number,
+) => AudioBufferSourceNode;
 
 export class Programador<E extends { t: number }> {
   readonly #contexto: AudioContext;
+  readonly #destino: AudioNode;
   readonly #sonar: Sonar<E>;
   #eventos: readonly E[] = [];
-  /** `origen` es el momento del reloj que corresponde a `t = 0`. Nulo si no suena nada. */
-  #marcha: { origen: number; desde: number; salida: GainNode } | null = null;
-  /** Hasta qué instante de la canción están ya programados. */
+  /** Nula si no suena nada. */
+  #marcha: { recorrido: Recorrido; salida: GainNode } | null = null;
+  /** Hasta qué momento del reloj están ya programados. */
   #hasta = 0;
   #pendientes = new Map<AudioBufferSourceNode, number>();
   #intervalo: ReturnType<typeof setInterval> | undefined;
 
-  constructor(contexto: AudioContext, sonar: Sonar<E>) {
+  constructor(contexto: AudioContext, destino: AudioNode, sonar: Sonar<E>) {
     this.#contexto = contexto;
+    this.#destino = destino;
     this.#sonar = sonar;
   }
 
@@ -40,17 +49,16 @@ export class Programador<E extends { t: number }> {
       fuente.stop();
       this.#pendientes.delete(fuente);
     }
-    const { origen, desde } = this.#marcha;
-    this.#hasta = Math.max(desde, ahora - origen);
+    this.#hasta = Math.max(this.#marcha.recorrido.comienzo, ahora);
     this.#programar();
   }
 
-  empezar(origen: number, desde: number): void {
+  empezar(recorrido: Recorrido): void {
     this.callar();
     const salida = this.#contexto.createGain();
-    salida.connect(this.#contexto.destination);
-    this.#marcha = { origen, desde, salida };
-    this.#hasta = desde;
+    salida.connect(this.#destino);
+    this.#marcha = { recorrido, salida };
+    this.#hasta = recorrido.comienzo;
     this.#programar();
     this.#intervalo = setInterval(() => this.#programar(), INTERVALO);
   }
@@ -68,15 +76,16 @@ export class Programador<E extends { t: number }> {
   }
 
   #programar(): void {
-    const { origen, salida } = this.#marcha!;
-    const hasta = this.#contexto.currentTime + HORIZONTE - origen;
+    const { recorrido, salida } = this.#marcha!;
+    const hasta = this.#contexto.currentTime + HORIZONTE;
+    if (hasta <= this.#hasta) return;
     for (const evento of this.#eventos) {
-      if (evento.t < this.#hasta || evento.t >= hasta) continue;
-      const cuando = origen + evento.t;
-      const fuente = this.#sonar(evento, cuando, salida);
-      fuente.onended = () => this.#pendientes.delete(fuente);
-      this.#pendientes.set(fuente, cuando);
+      for (const cuando of recorrido.momentos(evento.t, this.#hasta, hasta)) {
+        const fuente = this.#sonar(evento, cuando, salida, recorrido.velocidad);
+        fuente.onended = () => this.#pendientes.delete(fuente);
+        this.#pendientes.set(fuente, cuando);
+      }
     }
-    this.#hasta = Math.max(this.#hasta, hasta);
+    this.#hasta = hasta;
   }
 }

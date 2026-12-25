@@ -393,6 +393,12 @@ input[type="range"] {
   color: var(--alerta);
 }
 
+.formato > .ajuste {
+  gap: 0 1rem;
+  min-height: 0;
+  width: 18rem;
+}
+
 .ayuda {
   color: var(--tinta-suave);
 }
@@ -425,7 +431,7 @@ legend {
   font-weight: 600;
 }
 
-.formato label,
+.formato fieldset label,
 .opciones label {
   display: flex;
   align-items: center;

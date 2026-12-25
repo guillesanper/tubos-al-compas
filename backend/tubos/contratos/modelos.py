@@ -132,3 +132,10 @@ class AudioTransportado(Contrato):
     duracion: float = Field(gt=0, allow_inf_nan=False)
     semitonos: int
     variante: VarianteTransporte
+
+
+class AudioLento(AudioTransportado):
+    """Una canción más despacio, para sacar las notas. Dura más, y no va en el vídeo."""
+
+    velocidad: int
+    """En tanto por ciento de la original."""

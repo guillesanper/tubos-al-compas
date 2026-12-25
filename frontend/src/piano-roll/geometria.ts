@@ -27,6 +27,12 @@ export interface Plano {
   duracion: number;
 }
 
+/** Compases o pulsos enteros que se repiten, en ticks. */
+export interface Trozo {
+  inicio: number;
+  fin: number;
+}
+
 /** Un punto del lienzo: hacia la derecha y hacia abajo. */
 export type Punto = readonly [number, number];
 
@@ -46,7 +52,10 @@ export const enY = ({ arriba }: Plano, midi: number) => ALTO_REGLA + (arriba - m
 
 /** La nota de la fila que está a esa altura, tal como suena. */
 export const enMidi = ({ arriba }: Plano, y: number) =>
-  arriba - Math.floor((y - ALTO_REGLA) / ALTO_FILA);
+  Math.min(
+    MIDI_MAXIMO,
+    Math.max(MIDI_MINIMO, arriba - Math.floor((y - ALTO_REGLA) / ALTO_FILA)),
+  );
 
 export const filasVisibles = (alto: number) => Math.floor((alto - ALTO_REGLA) / ALTO_FILA);
 

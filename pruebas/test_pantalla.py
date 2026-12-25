@@ -1013,21 +1013,35 @@ def test_ampliada_y_en_pausa_se_puede_ver_otro_trozo(aplicacion):
         assert pagina.evaluar(f"{barra}.valueAsNumber / {barra}.max") > 0.99
 
 
-def test_se_oye_la_cancion_las_notas_o_las_dos(aplicacion):
-    """Los golpes de la canción van a mitad de cada pulso, y las notas, al principio."""
-    app, pagina = aplicacion, aplicacion.pagina
+def _borrar_grabado(pagina):
+    """Antes espera a que se apague la última nota escrita, que suena un segundo."""
+    time.sleep(1.2)
+    pagina.evaluar("window.grabado.length = 0")
+
+
+def _preparar_ensayo(app, tempo):
+    """Una canción con golpes, el compás 1 en su sitio y el piano roll en semicorcheas.
+
+    Así cada nota deja silencio antes del golpe siguiente.
+    """
+    pagina = app.pagina
     app.grabar()
     app.abrir(_crear_golpes(app, 12, PULSO / 2))
-    _escribir_tempo(pagina, "97,3")
+    _escribir_tempo(pagina, tempo)
     pagina.evaluar("document.querySelector('.marco').focus()")
     pagina.teclear("Home")
     pagina.teclear("ArrowRight", 40)
     pagina.pulsar("El compás 1 empieza aquí")
     _esperar_piano_roll(pagina)
-    # Semicorcheas, para que haya silencio antes de cada golpe.
     pagina.evaluar("document.querySelector('.herramientas select').focus()")
     pagina.teclear("ArrowDown", 2)
     pagina.evaluar("document.querySelector('.piano-roll').focus()")
+
+
+def test_se_oye_la_cancion_las_notas_o_las_dos(aplicacion):
+    """Los golpes de la canción van a mitad de cada pulso, y las notas, al principio."""
+    app, pagina = aplicacion, aplicacion.pagina
+    _preparar_ensayo(app, "97,3")
     for i in range(8):
         pagina.teclear("Enter")
         pagina.esperar_texto(f"{i + 1} nota")
@@ -1040,7 +1054,7 @@ def test_se_oye_la_cancion_las_notas_o_las_dos(aplicacion):
         pagina.pulsar(nombre)
         pagina.evaluar("document.querySelector('.marco').focus()")
         pagina.teclear("Home")
-        pagina.evaluar("window.grabado.length = 0")
+        _borrar_grabado(pagina)
         pagina.pulsar("Reproducir en el piano roll")
         time.sleep(3.6)
         pagina.pulsar("Pausar en el piano roll")
@@ -1050,3 +1064,93 @@ def test_se_oye_la_cancion_las_notas_o_las_dos(aplicacion):
         print(f"{nombre}: {len(ataques)} golpes, error máximo {error * 1000:.2f} ms")
         assert len(ataques) >= minimo
         assert error < 0.005
+
+
+def test_repetir_un_trozo_50_veces_no_acumula_desfase(aplicacion):
+    """En el trozo hay una nota al principio y, después, un golpe de la canción."""
+    app, pagina = aplicacion, aplicacion.pagina
+    _preparar_ensayo(app, "240")
+    pagina.teclear("Enter")
+    pagina.esperar_texto("1 nota.")
+    # Dos pulsos de un cuarto de segundo, arrastrando por la regla.
+    desde, hasta = (_punto_del_piano_roll(pagina, COMPAS_1 + t, 76) for t in (0.05, 0.45))
+    for punto in (desde, hasta):
+        punto["y"] -= 40
+    _arrastrar(pagina, desde, hasta)
+    pagina.esperar_texto("Se repite desde el compás 1, pulso 1, hasta el compás 1, pulso 3.")
+    _borrar_grabado(pagina)
+    pagina.pulsar("Reproducir en el piano roll")
+    time.sleep(26)
+    pagina.pulsar("Pausar en el piano roll")
+    time.sleep(0.3)
+    ataques = _ataques(app.leer_grabado()[:, 0])
+    ataques = ataques[: len(ataques) // 2 * 2]
+    vueltas = np.arange(len(ataques) // 2)
+    assert len(vueltas) >= 50
+    esperados = np.stack([vueltas * 0.5, vueltas * 0.5 + PULSO / 2], axis=1)
+    errores = 1000 * np.abs(ataques.reshape(-1, 2) - ataques[0] - esperados)
+    print(f"{len(vueltas)} vueltas: {errores[0].max():.2f} ms de error en la primera, "
+          f"{errores[-1].max():.2f} en la última y {errores.max():.2f} como mucho")  # fmt: skip
+    assert errores.max() < 1
+    pagina.pulsar("Dejar de repetir")
+
+
+def test_mas_despacio_las_notas_siguen_con_la_cancion(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    _preparar_ensayo(app, "97,3")
+    for i in range(4):
+        pagina.teclear("Enter")
+        pagina.esperar_texto(f"{i + 1} nota")
+        pagina.teclear("ArrowRight", 4)
+    pagina.pulsar("50 %")
+    pagina.esperar("!document.querySelector('progress')", 60)
+    assert pagina.evaluar("document.querySelector('[name=velocidad]:checked').parentNode.innerText")
+    pagina.evaluar("document.querySelector('.marco').focus()")
+    pagina.teclear("Home")
+    _borrar_grabado(pagina)
+    pagina.pulsar("Reproducir en el piano roll")
+    time.sleep(5)
+    pagina.pulsar("Pausar en el piano roll")
+    posicion = pagina.evaluar("Number(document.querySelector('.marco').ariaValueNow)")
+    time.sleep(0.3)
+    ataques = _ataques(app.leer_grabado()[:, 0])
+    assert 2.2 < posicion < 2.9
+    # Nota, golpe, nota, golpe… al doble de distancia.
+    notas, golpes = ataques[0::2][:3], ataques[1::2][:3]
+    assert np.abs(np.diff(notas) - 2 * PULSO).max() < 0.001
+    desfase = np.abs(golpes - notas - PULSO).max()
+    print(f"Al 50 %, la canción se separa de las notas {desfase * 1000:.1f} ms como mucho")
+    assert desfase < 0.02
+
+
+def test_el_piano_suena_al_pulsarlo_y_las_notas_al_ponerlas(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    app.grabar()
+    app.abrir(_crear_golpes(app, 12, PULSO / 2))
+    _escribir_tempo(pagina, "60")
+    _esperar_piano_roll(pagina)
+
+    def medir(accion):
+        pagina.evaluar("window.grabado.length = 0")
+        accion()
+        time.sleep(0.8)
+        onda = app.leer_grabado()[:, 0]
+        suena = np.flatnonzero(np.abs(onda) > 0.01)
+        if not len(suena):
+            return None
+        trozo = onda[suena[0] :][: FRECUENCIA // 2]
+        espectro = np.abs(np.fft.rfft(trozo * np.hanning(len(trozo)), 1 << 18))
+        return round(69 + 12 * np.log2(np.argmax(espectro) * FRECUENCIA / (1 << 18) / 440), 1)
+
+    tecla = _punto_del_piano_roll(pagina, 0, 69)
+    tecla["x"] -= 40
+    # La primera despierta el sonido.
+    _arrastrar(pagina, tecla, tecla)
+    time.sleep(1.2)
+    assert medir(lambda: _arrastrar(pagina, tecla, tecla)) == 69
+    time.sleep(0.5)
+    assert medir(lambda: _pulsar_nota(pagina, 2.5, 72)) == 72
+    time.sleep(0.5)
+    assert medir(lambda: pagina.teclear("ArrowUp")) == 73
+    time.sleep(0.5)
+    assert medir(lambda: pagina.teclear("ArrowRight")) is None

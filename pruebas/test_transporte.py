@@ -72,12 +72,12 @@ def _golpes():
     return np.stack([onda, onda], axis=1) * 0.3
 
 
-def _ataques(onda):
+def _ataques(onda, golpes=GOLPES):
     """Instante en el que cada golpe llega a la mitad de su fuerza."""
     ventana = np.ones(96) / 96
     fuerza = np.sqrt(np.convolve(onda[:, 0] ** 2, ventana, "same"))
     ataques = []
-    for inicio in GOLPES:
+    for inicio in golpes:
         desde = round((inicio - 0.05) * FRECUENCIA)
         trozo = fuerza[desde : desde + round(0.15 * FRECUENCIA)]
         ataques.append((desde + np.argmax(trozo > trozo.max() / 2)) / FRECUENCIA)
@@ -105,10 +105,10 @@ class Banco:
         )
         return direccion
 
-    def iniciar(self, audio, semitonos, variante, preparar=lambda contexto: None):
+    def iniciar(self, audio, semitonos, variante, preparar=lambda contexto: None, velocidad=100):
         def transportar(contexto):
             preparar(contexto)
-            return transportar_audio(contexto, self.almacen, audio, semitonos, variante)
+            return transportar_audio(contexto, self.almacen, audio, semitonos, variante, velocidad)
 
         return self.gestor.iniciar("transporte", transportar)
 
@@ -119,8 +119,8 @@ class Banco:
             time.sleep(0.02)
         return trabajo
 
-    def transportar(self, *argumentos):
-        trabajo = self.terminar(self.iniciar(*argumentos))
+    def transportar(self, audio, semitonos, variante, velocidad=100):
+        trabajo = self.terminar(self.iniciar(audio, semitonos, variante, velocidad=velocidad))
         assert trabajo.error is None
         return trabajo.resultado
 
@@ -501,3 +501,52 @@ def test_un_nombre_largo_no_pierde_el_tono(puente):
     assert nombre.startswith("Una canción larga")
     assert nombre.endswith(" (+2).wav")
     assert len(nombre) <= 104
+
+
+@pytest.mark.parametrize("velocidad", [75, 50])
+@pytest.mark.parametrize("variante", VARIANTES)
+def test_mas_despacio_conserva_el_tono_y_cada_golpe_en_su_sitio(banco, variante, velocidad):
+    tonos, golpes = banco.importar(), banco.importar(sha256="golpes", onda=_golpes())
+
+    def ralentizar(audio, semitonos):
+        resultado = banco.transportar(audio, semitonos, variante, velocidad)
+        onda = _leer(banco.medios.buscar(resultado["audio"]))
+        assert resultado["velocidad"] == velocidad
+        assert resultado["duracion"] == len(onda) / FRECUENCIA
+        return onda
+
+    errores = []
+    for semitonos in (0, 3):
+        onda = ralentizar(tonos, semitonos)
+        assert len(onda) == SEGUNDOS * FRECUENCIA * 100 / velocidad
+        for canal, tono in enumerate(TONOS):
+            esperado = tono * 2 ** (semitonos / 12)
+            errores.append(1200 * np.log2(_medir_tono(onda[:, canal], esperado) / esperado))
+    lenta = ralentizar(golpes, 0)
+    esperados = GOLPES * 100 / velocidad
+    desfases = 1000 * (_ataques(lenta, esperados) - esperados)
+    desfases -= np.median(1000 * (_ataques(_golpes()) - GOLPES))
+    principio, final = np.median(desfases[:9]), np.median(desfases[-9:])
+    print(f"{variante} al {velocidad} %: tono, {np.abs(errores).max():.3f} cents como mucho")
+    print(f"  golpes, {principio:+.1f} ms al principio y {final:+.1f} ms al final")
+    assert np.abs(errores).max() < 5
+    assert abs(principio - final) < 3
+
+
+def test_la_version_lenta_no_quita_de_la_cache_a_la_normal(tmp_path, ejecuciones):
+    banco = Banco(tmp_path, limite=1)
+    try:
+        audio = banco.importar(segundos=2)
+        normal = banco.transportar(audio, 2, "r2")
+        lenta = banco.transportar(audio, 2, "r2", 50)
+        assert banco.transportar(audio, 2, "r2") == normal
+        assert banco.transportar(audio, 2, "r2", 50) == lenta
+        assert len(ejecuciones) == 2
+        assert banco.medios.buscar(audio).is_file()
+    finally:
+        banco.gestor.cerrar()
+
+
+def test_una_velocidad_que_no_existe_se_rechaza(puente):
+    respuesta = puente.ralentizar_cancion("x", 0, "r3", 30)
+    assert respuesta["error"]["codigo"] == "velocidad_no_valida"

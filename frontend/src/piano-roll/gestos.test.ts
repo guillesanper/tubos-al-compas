@@ -62,3 +62,22 @@ test("con Mayúsculas se eligen varias sin escribir nada", () => {
   const inicial = { notas, seleccion: new Set(notas) };
   expect([...arrastrar(en(1.4, 60), en(1.4, 60), { varias: true, inicial }).seleccion]).toEqual([b]);
 });
+
+test("en la regla, un clic no repite nada y arrastrar repite los pulsos enteros que toca", () => {
+  const trozo = (desde: number, hasta: number) => {
+    const gesto = empezar(plano, sinElegir, 120, [en(desde, 0)[0], 10], false)!;
+    const final = continuar(gesto, plano, [en(hasta, 0)[0], 10]);
+    expect(final.alSoltar.notas).toBe(notas);
+    return final.tipo === "repetir" ? final.trozo : undefined;
+  };
+  expect(trozo(1.3, 1.3)).toBeNull();
+  expect(trozo(1.3, 3.2)).toEqual({ inicio: 480, fin: 1920 });
+  expect(trozo(3.2, 1.3)).toEqual({ inicio: 480, fin: 1920 });
+  expect(trozo(1.3, -4)).toEqual({ inicio: 0, fin: 960 });
+});
+
+test("en el teclado se toca la tecla que hay debajo, también arrastrando", () => {
+  const gesto = empezar(plano, sinElegir, 480, [20, en(0, 67)[1]], false)!;
+  expect(gesto).toMatchObject({ tipo: "tocar", midi: 67 });
+  expect(continuar(gesto, plano, [20, en(0, 65)[1]])).toMatchObject({ midi: 65 });
+});

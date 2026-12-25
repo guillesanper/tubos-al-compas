@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "./contexto.prueba";
 import { crearMetronomo } from "./metronomo";
+import { Recorrido } from "./recorrido";
 import { MARGEN, Reproductor } from "./reproductor";
 
 const pulsos = (cada: number, cuantos = 400) =>
@@ -25,7 +26,7 @@ test("cada pulso suena una vez y en su sitio, sin programarlos todos de golpe", 
   const { contexto, avanzar } = crear();
   const metronomo = crearMetronomo(contexto as unknown as AudioContext);
   metronomo.poner(pulsos(0.61));
-  metronomo.empezar(98, 2);
+  metronomo.empezar(new Recorrido(100, 2));
   expect(contexto.arranques.length).toBeLessThan(6);
   avanzar(60);
   const esperados = pulsos(0.61).filter(({ t }) => t >= 2 && t < 64.5);
@@ -36,7 +37,7 @@ test("al cambiar los pulsos en marcha se quitan los que aún no han sonado", () 
   const { contexto, avanzar } = crear();
   const metronomo = crearMetronomo(contexto as unknown as AudioContext);
   metronomo.poner(pulsos(0.5));
-  metronomo.empezar(100, 0);
+  metronomo.empezar(new Recorrido(100, 0));
   avanzar(3);
   metronomo.poner(pulsos(0.7));
   // Los que ya han sonado no se tocan.
@@ -78,7 +79,7 @@ test("las notas suenan en su sitio, y se puede quitar la canción sin perderlo",
     [origen + 2, origen + 2.5],
     [origen + 2, origen + 2.5],
   ]);
-  reproductor.oirCancion(false);
+  reproductor.ponerVolumen("cancion", 0);
   expect(cancion!.parada).toBeNull();
   contexto.currentTime = 100.2;
   expect(reproductor.posicion(0)).toBeCloseTo(1.65);

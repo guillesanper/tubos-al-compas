@@ -14,13 +14,23 @@ export type Oir = (typeof ESCUCHAS)[number]["oir"];
 interface Estado {
   /** Qué suena al reproducir. El vídeo lleva siempre la canción. */
   oir: Oir;
+  /** De 0 a 1. */
+  volumenes: { cancion: number; notas: number };
   elegir: (oir: Oir) => void;
+  ponerVolumen: (de: "cancion" | "notas", volumen: number) => void;
 }
 
-export const usarEscucha = create<Estado>()((poner) => ({
+export const usarEscucha = create<Estado>()((poner, leer) => ({
   oir: "las_dos",
+  volumenes: { cancion: 1, notas: 0.6 },
   elegir: (oir) => poner({ oir }),
+  ponerVolumen: (de, volumen) => poner({ volumenes: { ...leer().volumenes, [de]: volumen } }),
 }));
+
+/** Hace sonar una nota escrita o una tecla. `midi` es tal como suena. */
+export function tocar(midi: number): void {
+  usarProyecto.getState().reproductor?.tocar(midi);
+}
 
 /** Las notas escritas, también las que no tienen tubo, en el tono que se oye. */
 function leerNotasSonoras(): NotaSonora[] {
@@ -40,10 +50,16 @@ function ponerNotas() {
   usarProyecto.getState().reproductor?.ponerNotas(oir === "cancion" ? [] : leerNotasSonoras());
 }
 
+function ponerVolumenes() {
+  const { oir, volumenes } = usarEscucha.getState();
+  const { reproductor } = usarProyecto.getState();
+  reproductor?.ponerVolumen("cancion", oir === "notas" ? 0 : volumenes.cancion);
+  reproductor?.ponerVolumen("notas", volumenes.notas);
+}
+
 usarEscucha.subscribe((ahora, antes) => {
-  if (ahora.oir === antes.oir) return;
-  usarProyecto.getState().reproductor?.oirCancion(ahora.oir !== "notas");
-  ponerNotas();
+  ponerVolumenes();
+  if (ahora.oir !== antes.oir) ponerNotas();
 });
 
 usarProyecto.subscribe((ahora, antes) => {

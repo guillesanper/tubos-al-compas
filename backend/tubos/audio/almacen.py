@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from tubos.contratos import AudioImportado, AudioTransportado, VarianteTransporte
+from tubos.contratos import AudioImportado, AudioLento, AudioTransportado, VarianteTransporte
 from tubos.errores import ErrorTubos
 from tubos.servidor import Medios
 from tubos.trabajos.contexto import ContextoTrabajo
@@ -29,6 +29,8 @@ class Clave:
     """Del archivo original."""
     semitonos: int
     variante: VarianteTransporte
+    velocidad: int = 100
+    """En tanto por ciento."""
 
 
 @dataclass
@@ -137,12 +139,16 @@ class AlmacenAudio:
         """Se queda con un resultado ya comprobado. Antes de esto no está en la caché."""
         resumen = _resumir(archivo)
         with self._cambio:
-            datos = AudioTransportado(
-                audio=self._medios.publicar(archivo),
-                duracion=duracion,
-                semitonos=clave.semitonos,
-                variante=clave.variante,
-            )
+            comunes = {
+                "audio": self._medios.publicar(archivo),
+                "duracion": duracion,
+                "semitonos": clave.semitonos,
+                "variante": clave.variante,
+            }
+            if clave.velocidad == 100:
+                datos = AudioTransportado(**comunes)
+            else:
+                datos = AudioLento(**comunes, velocidad=clave.velocidad)
             self._guardar(datos, resumen)
             self._transportes[clave] = datos.audio
         return datos
@@ -158,7 +164,8 @@ class AlmacenAudio:
     def _hacer_sitio(self) -> None:
         """Conserva siempre lo que está en uso y lo que tiene delante el usuario.
 
-        Eso es la última canción usada y el último transporte, aunque pasen del límite.
+        Eso es la última canción usada, el último transporte y la última versión lenta, aunque
+        pasen del límite.
         """
         self._medios.borrar_retirados()
         a_la_vista = {type(g.datos): direccion for direccion, g in self._guardados.items()}

@@ -13,8 +13,8 @@ export interface NotaSonora {
 const MAXIMO = 2.5;
 const SUBIDA = 0.002;
 const BAJADA = 0.02;
-/** Deja sitio para la canción y para un acorde. */
-const VOLUMEN = 0.3;
+/** Al máximo. Lo normal es oírlas más bajas, para que quepan con la canción. */
+const VOLUMEN = 0.5;
 /** Volumen y segundos de caída de cada armónico, empezando por el fundamental. */
 const ARMONICOS = [
   [1, 0.6],
@@ -23,11 +23,45 @@ const ARMONICOS = [
   [0.08, 0.09],
 ] as const;
 
-export function crearInstrumento(contexto: AudioContext): Programador<NotaSonora> {
-  const sonidos = new Map<number, AudioBuffer>();
-  return new Programador(contexto, ({ midi, duracion }, cuando, salida) => {
-    const sonido = sonidos.get(midi) ?? crearSonido(contexto, midi);
-    sonidos.set(midi, sonido);
+/** Lo que suena una tecla o una nota al ponerla, en segundos. */
+const DE_MUESTRA = 1;
+
+export class Instrumento {
+  readonly #contexto: AudioContext;
+  readonly #destino: AudioNode;
+  readonly #sonidos = new Map<number, AudioBuffer>();
+  readonly #notas: Programador<NotaSonora>;
+  #muestra: GainNode | null = null;
+
+  constructor(contexto: AudioContext, destino: AudioNode) {
+    this.#contexto = contexto;
+    this.#destino = destino;
+    this.#notas = new Programador(contexto, destino, ({ midi, duracion }, ...donde) => {
+      const [cuando, salida, velocidad] = donde;
+      return this.#sonar(midi, cuando, duracion / velocidad, salida);
+    });
+  }
+
+  /** Las que suenan encima de la canción. */
+  get notas(): Programador<NotaSonora> {
+    return this.#notas;
+  }
+
+  /** Suena ya, una sola vez. Corta la anterior. */
+  tocar(midi: number): void {
+    const contexto = this.#contexto;
+    const ahora = contexto.currentTime;
+    this.#muestra?.gain.setValueAtTime(1, ahora);
+    this.#muestra?.gain.linearRampToValueAtTime(0, ahora + BAJADA);
+    this.#muestra = contexto.createGain();
+    this.#muestra.connect(this.#destino);
+    this.#sonar(midi, ahora, DE_MUESTRA, this.#muestra);
+  }
+
+  #sonar(midi: number, cuando: number, duracion: number, salida: AudioNode): AudioBufferSourceNode {
+    const contexto = this.#contexto;
+    const sonido = this.#sonidos.get(midi) ?? crearSonido(contexto, midi);
+    this.#sonidos.set(midi, sonido);
     const fuente = contexto.createBufferSource();
     const volumen = contexto.createGain();
     fuente.buffer = sonido;
@@ -38,7 +72,7 @@ export function crearInstrumento(contexto: AudioContext): Programador<NotaSonora
     volumen.gain.linearRampToValueAtTime(0, fin);
     fuente.stop(fin);
     return fuente;
-  });
+  }
 }
 
 export function crearSonido(contexto: AudioContext, midi: number): AudioBuffer {

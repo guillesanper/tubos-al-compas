@@ -8,7 +8,7 @@ const VOLUMEN = 0.6;
 
 export function crearMetronomo(contexto: AudioContext): Programador<Pulso> {
   let clics: { primero: AudioBuffer; otro: AudioBuffer } | null = null;
-  return new Programador(contexto, ({ numero }, cuando, salida) => {
+  return new Programador(contexto, contexto.destination, ({ numero }, cuando, salida) => {
     clics ??= { primero: crearClic(contexto, 1760), otro: crearClic(contexto, 1175) };
     const fuente = contexto.createBufferSource();
     fuente.buffer = numero === 1 ? clics.primero : clics.otro;

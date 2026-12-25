@@ -22,6 +22,8 @@ const lamina = {
   onda: crearOnda(extremos, 200),
   rejilla: 120,
   celda: null,
+  trozo: { inicio: 0, fin: 1920 },
+  tecla: null,
   rectangulo: null,
 };
 const ritmo = { negras_por_minuto: 96, numerador: 4, denominador: 4, compas_1: 0.5, margen: 0.001 };
