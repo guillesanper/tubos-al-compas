@@ -13,10 +13,14 @@ ES_WINDOWS = sys.platform == "win32"
 _ANTIGUEDAD_MAXIMA = 7 * 24 * 3600
 
 
+def empaquetada() -> bool:
+    """Si es la versión instalada y no la del repositorio."""
+    return hasattr(sys, "_MEIPASS")
+
+
 def raiz() -> Path:
     """Raíz del repositorio o, en la versión instalada, la carpeta de recursos."""
-    empaquetada = getattr(sys, "_MEIPASS", None)
-    return Path(empaquetada) if empaquetada else Path(__file__).resolve().parents[2]
+    return Path(sys._MEIPASS) if empaquetada() else Path(__file__).resolve().parents[2]
 
 
 def carpeta_frontend() -> Path:
@@ -50,10 +54,19 @@ def crear_temporales_de_sesion(base: Path | None = None) -> Path:
 
 
 def buscar_programa(nombre: str) -> Path:
-    """Devuelve la ruta de un programa externo, primero la copia propia."""
+    """Devuelve la ruta de un programa externo, primero la copia propia.
+
+    La versión instalada solo usa la suya: la del sistema puede ser cualquier otra.
+    """
     propio = raiz() / "externos" / nombre / (f"{nombre}.exe" if ES_WINDOWS else nombre)
     if propio.is_file():
         return propio
+    if empaquetada():
+        raise ErrorTubos(
+            "programa_no_encontrado",
+            f"No se encuentra el programa {nombre}.",
+            "Vuelve a instalar la aplicación.",
+        )
     del_sistema = shutil.which(nombre)
     if del_sistema:
         return Path(del_sistema)

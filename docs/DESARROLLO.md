@@ -18,6 +18,7 @@
 | Medir la sincronía de un vídeo | `uv run python herramientas/verificar_sincronia.py video.mp4`, con un vídeo exportado de la demostración o de la medida larga |
 | Exportar 5 minutos y medir sincronía, tiempo y memoria | `uv run python herramientas/medida_larga.py`, y otra vez con `--ffmpeg`. Admite `--navegador`, `--alto`, `--fps` y `--segundos`. Con `--ffmpeg --desglose` dice en qué se va el tiempo |
 | Importar una canción y medir el tiempo y la memoria | `uv run python herramientas/importacion.py "canción.mp3"`. Sin archivo, crea una de 10 minutos en los cuatro formatos; `--segundos` cambia la duración |
+| Crear el paquete de Windows | `powershell -ExecutionPolicy Bypass -File instalador\compilar.ps1`, después de `preparar.ps1` (lo deja en `build\paquete`) |
 | Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
@@ -55,6 +56,7 @@ un flujo aparte, «Medida de 5 minutos», que se inicia a mano.
 - `frontend/comprobacion`: página con la que las pruebas exportan un vídeo. No forma
   parte de la aplicación.
 - `frontend/src/estado` y `frontend/src/ui`: estado y pantallas.
+- `instalador`: receta de PyInstaller, licencias que acompañan al paquete y su comprobación.
 - `herramientas/externas.json`: versión, dirección y SHA-256 de FFmpeg y Rubber Band.
 
 Las demás carpetas están reservadas para los bloques siguientes.
@@ -97,6 +99,7 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 | hatchling | Construir el paquete de Python | MIT |
 | NumPy | Síntesis de la demostración | BSD-3-Clause, con partes 0BSD, MIT, Zlib y CC0-1.0 |
 | pytest, Ruff | Pruebas y estilo | MIT |
+| PyInstaller | Crear el paquete. Su arranque va dentro del ejecutable | GPL-2.0 o posterior, con una excepción que permite usarlo con cualquier licencia |
 | psutil | Medir la memoria en las herramientas. No llega a la aplicación | BSD-3-Clause |
 | Vite, Vitest | Compilación y pruebas de la interfaz | MIT |
 | TypeScript | Lenguaje de la interfaz | Apache-2.0 |
@@ -106,3 +109,8 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 
 Mediabunny trae los tipos `@types/dom-webcodecs` y
 `@types/dom-mediacapture-transform` (MIT), que no llegan a la aplicación.
+
+El paquete lleva además lo que traen esas dependencias. `instalador/licencias.py` reúne todas
+las licencias en su carpeta `licencias`, y falla si alguna no tiene texto. Los de
+`instalador/licencias` son los que faltan en sus paquetes: proxy_tools, las bibliotecas de
+WebView2 y libsndfile (LGPL-2.1), que viene con Rubber Band.

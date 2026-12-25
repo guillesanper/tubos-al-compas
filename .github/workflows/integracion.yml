@@ -76,3 +76,11 @@ jobs:
       - name: Medir sincronía y memoria con FFmpeg en WebView2
         timeout-minutes: 5
         run: uv run python herramientas/medida_larga.py --segundos 20 --ffmpeg --desglose
+      - name: Crear el paquete
+        timeout-minutes: 10
+        shell: powershell
+        run: ./instalador/compilar.ps1
+      - name: Arrancar el paquete
+        timeout-minutes: 3
+        shell: powershell
+        run: ./instalador/comprobar.ps1 build\paquete\TubosAlCompas\TubosAlCompas.exe

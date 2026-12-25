@@ -1,5 +1,6 @@
 """Ventana de la aplicación."""
 
+import threading
 from pathlib import Path
 
 import webview
@@ -8,10 +9,17 @@ from tubos.api.puente import Puente
 from tubos.audio.origenes import FILTRO, Origenes
 from tubos.errores import ErrorTubos
 from tubos.exportacion.destinos import Destinos
-from tubos.rutas import ES_WINDOWS, carpeta_frontend, crear_temporales_de_sesion
+from tubos.rutas import (
+    ES_WINDOWS,
+    carpeta_frontend,
+    crear_temporales_de_sesion,
+    empaquetada,
+)
 from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
 from tubos.trabajos import GestorTrabajos
-from tubos.webview2 import evitar_copia_de_peticiones
+from tubos.trabajos.comprobacion import comprobar_programas
+from tubos.trabajos.contexto import ContextoTrabajo
+from tubos.webview2 import evitar_copia_de_peticiones, exigir_webview2
 
 _ESPERA_DE_ARRANQUE = 30
 _FILTROS = {".mp4": "Vídeo MP4 (*.mp4)", ".wav": "Audio WAV (*.wav)"}
@@ -23,12 +31,15 @@ def abrir(solo_comprobar: bool = False) -> bool:
     Con `solo_comprobar`, la cierra en cuanto la interfaz ha cargado y ha
     hablado con el backend. Devuelve si eso ha llegado a ocurrir.
     """
+    exigir_webview2()
     frontend = carpeta_frontend()
     if not (frontend / "index.html").is_file():
         raise ErrorTubos(
             "interfaz_sin_compilar",
             "Falta la interfaz compilada.",
-            "Ejecuta: npm --prefix frontend run build",
+            "Vuelve a instalar la aplicación."
+            if empaquetada()
+            else "Ejecuta: npm --prefix frontend run build",
         )
     archivos = RegistroArchivos()
     archivos.registrar_carpeta("app", frontend)
@@ -79,3 +90,8 @@ def abrir(solo_comprobar: bool = False) -> bool:
         trabajos.cerrar()
         servidor.detener()
     return puente._interfaz_lista.is_set()
+
+
+def comprobar_externos() -> None:
+    """Ejecuta los programas externos. Da un error si falta alguno o no arranca."""
+    comprobar_programas(ContextoTrabajo(Path(), threading.Event(), lambda *_: None))
