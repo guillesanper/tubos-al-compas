@@ -195,8 +195,7 @@ El documento de requisitos original está incompleto a partir de la sección 12,
 
 ## 9. Mejoras visuales
 
-Pedidas por el autor al cerrar la fase 0. V1 está construida, pendiente de que el autor apruebe el
-aspecto. V2 no se empieza hasta entonces, y va después del piano roll: es la fase 9 del
+Pedidas por el autor al cerrar la fase 0. V1 está construida y aprobada. V2 va después del piano roll: es la fase 9 del
 [plan de la fase 1](PLAN_FASE_1.md).
 
 ### V1. Tubos más bonitos
