@@ -19,6 +19,7 @@
 | Exportar 5 minutos y medir sincronía, tiempo y memoria | `uv run python herramientas/medida_larga.py`, y otra vez con `--ffmpeg`. Admite `--navegador`, `--alto`, `--fps` y `--segundos`. Con `--ffmpeg --desglose` dice en qué se va el tiempo |
 | Importar una canción y medir el tiempo y la memoria | `uv run python herramientas/importacion.py "canción.mp3"`. Sin archivo, crea una de 10 minutos en los cuatro formatos; `--segundos` cambia la duración |
 | Crear el paquete de Windows | `powershell -ExecutionPolicy Bypass -File instalador\compilar.ps1`, después de `preparar.ps1` (lo deja en `build\paquete`) |
+| Crear el MSI | `powershell -ExecutionPolicy Bypass -File instalador\compilar-msi.ps1`, después de crear el paquete. Necesita .NET (`winget install Microsoft.DotNet.SDK.8`) y descarga WiX. Lo deja en `build\TubosAlCompas.msi` |
 | Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
@@ -56,7 +57,8 @@ un flujo aparte, «Medida de 5 minutos», que se inicia a mano.
 - `frontend/comprobacion`: página con la que las pruebas exportan un vídeo. No forma
   parte de la aplicación.
 - `frontend/src/estado` y `frontend/src/ui`: estado y pantallas.
-- `instalador`: receta de PyInstaller, licencias que acompañan al paquete y su comprobación.
+- `instalador`: receta de PyInstaller, licencias que acompañan al paquete, MSI y sus
+  comprobaciones.
 - `herramientas/externas.json`: versión, dirección y SHA-256 de FFmpeg y Rubber Band.
 
 Las demás carpetas están reservadas para los bloques siguientes.
@@ -72,6 +74,13 @@ No se cambian sin consultar al autor. El detalle está en el
 - Transporte con Rubber Band, siempre desde el audio original.
 - Nada de Base64 por el puente.
 - PyInstaller en modo onedir y MSI por usuario con WiX 5.0.2.
+
+## Identidad del instalador
+
+- `UpgradeCode`: `250470F4-9605-4190-AD7D-A0A55A413958`. **No se cambia nunca**, ni al cambiar el
+  nombre o la versión: con otro, Windows instalaría la versión nueva sin quitar la anterior.
+- Al publicar una versión hay que subir `__version__`, en `backend/tubos/__init__.py`, y la de
+  `pyproject.toml`. Windows solo compara los tres primeros números.
 
 ## Reglas
 
@@ -103,6 +112,7 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 | psutil | Medir la memoria en las herramientas. No llega a la aplicación | BSD-3-Clause |
 | Vite, Vitest | Compilación y pruebas de la interfaz | MIT |
 | TypeScript | Lenguaje de la interfaz | Apache-2.0 |
+| WiX 5.0.2 | Crear el MSI. No llega a la aplicación | MS-RL |
 | uv | Entorno y archivo de bloqueo de Python | MIT o Apache-2.0 |
 | FFmpeg (programa aparte) | Audio y vídeo | GPL-3.0 |
 | Rubber Band (programa aparte) | Transporte | GPL-2.0 o posterior |

@@ -8,7 +8,7 @@ import webbrowser
 
 from tubos.avisos import mostrar_error
 from tubos.errores import ErrorTubos
-from tubos.rutas import carpeta_datos
+from tubos.rutas import NOMBRE_REGISTRO, borrar_datos, carpeta_datos
 
 registro = logging.getLogger("tubos")
 _REGISTRO_MAXIMO = 1_000_000
@@ -33,7 +33,7 @@ def _preparar_registro(hay_consola: bool) -> None:
         logging.basicConfig(level=logging.WARNING)
         return
     try:
-        archivo = carpeta_datos() / "tubos.log"
+        archivo = carpeta_datos() / NOMBRE_REGISTRO
         archivo.parent.mkdir(parents=True, exist_ok=True)
         lleno = archivo.is_file() and archivo.stat().st_size > _REGISTRO_MAXIMO
         salida = logging.FileHandler(archivo, mode="w" if lleno else "a", encoding="utf-8")
@@ -61,7 +61,6 @@ def _avisar(fallo: ErrorTubos, en_ventana: bool) -> None:
 
 def principal() -> int:
     hay_consola = _preparar_salida()
-    _preparar_registro(hay_consola)
     opciones = argparse.ArgumentParser(prog="tubos", description="Tubos al compás")
     opciones.add_argument(
         "--comprobar-arranque",
@@ -69,7 +68,17 @@ def principal() -> int:
         help="abre la ventana, comprueba que la interfaz carga y que están los programas, "
         "y la cierra",
     )
-    solo_comprobar = opciones.parse_args().comprobar_arranque
+    opciones.add_argument(
+        "--borrar-datos",
+        action="store_true",
+        help="borra los archivos temporales y el registro de fallos, sin abrir la ventana",
+    )
+    elegidas = opciones.parse_args()
+    if elegidas.borrar_datos:
+        borrar_datos()
+        return 0
+    solo_comprobar = elegidas.comprobar_arranque
+    _preparar_registro(hay_consola)
     try:
         from tubos.aplicacion import abrir, comprobar_externos
 
@@ -93,7 +102,7 @@ def principal() -> int:
             "error_inesperado",
             "Tubos al compás no ha podido abrirse por un error inesperado.",
             "Reinicia el equipo o vuelve a instalar la aplicación. El detalle está en "
-            f"{carpeta_datos() / 'tubos.log'}"
+            f"{carpeta_datos() / NOMBRE_REGISTRO}"
             if not hay_consola
             else "El detalle está en el mensaje anterior.",
         )

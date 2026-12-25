@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Instalador por usuario, sin permisos de administrador. Se crea con compilar-msi.ps1. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- El UpgradeCode identifica la aplicación en todas sus versiones: no se cambia nunca.
+       Con otro, Windows no quitaría la versión anterior al actualizar. -->
+  <Package
+      Name="Tubos al compás"
+      Manufacturer="guillesanper"
+      Version="$(Version)"
+      UpgradeCode="250470F4-9605-4190-AD7D-A0A55A413958"
+      Scope="perUser"
+      Language="3082"
+      Codepage="1252">
+    <SummaryInformation Codepage="1252" Description="Tubos al compás $(Version)" />
+    <!-- La misma versión también se sustituye: así se puede probar cada compilación. -->
+    <MajorUpgrade
+        AllowSameVersionUpgrades="yes"
+        DowngradeErrorMessage="Ya hay una versión más reciente de Tubos al compás. Desinstálala antes si quieres volver a esta." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/guillesanper/tubos-al-compas" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="Programas" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="TubosAlCompas" />
+      </Directory>
+    </StandardDirectory>
+
+    <!-- La canción abierta, la caché y el registro de fallos no sirven sin la aplicación. Lo
+         borra ella misma, que sabe dónde están. Al actualizar se conservan. -->
+    <CustomAction
+        Id="BorrarDatos"
+        Directory="INSTALLFOLDER"
+        ExeCommand="&quot;[INSTALLFOLDER]TubosAlCompas.exe&quot; --borrar-datos"
+        Execute="deferred"
+        Impersonate="yes"
+        Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom
+          Action="BorrarDatos"
+          Before="RemoveFiles"
+          Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <Feature Id="Aplicacion">
+      <ComponentGroupRef Id="Archivos" />
+      <Component Id="AccesoDirecto" Directory="ProgramMenuFolder">
+        <Shortcut
+            Id="MenuInicio"
+            Name="Tubos al compás"
+            Description="Vídeos para tocar con tubos de colores"
+            Target="[INSTALLFOLDER]TubosAlCompas.exe"
+            WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue
+            Root="HKCU"
+            Key="Software\TubosAlCompas"
+            Name="AccesoDirecto"
+            Type="integer"
+            Value="1"
+            KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <ComponentGroup Id="Archivos" Directory="INSTALLFOLDER">
+      <Files Include="$(Paquete)\**" />
+    </ComponentGroup>
+  </Package>
+</Wix>

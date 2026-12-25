@@ -1,0 +1,214 @@
+# Pruebas manuales de la fase 0
+
+Pasos para comprobar en un Windows 11 de verdad lo que no se puede comprobar solo. No hace
+falta conocer el código. Todo junto lleva alrededor de una hora.
+
+Hace falta:
+
+- Un equipo con Windows 11, mejor uno **sin Python ni Node.js**. También sirve Windows Sandbox.
+- Altavoces o auriculares, mejor con cable: los de Bluetooth retrasan el sonido.
+- Dos o tres canciones tuyas, alguna con voz y alguna que suene fuerte.
+
+Marca cada prueba si pasa lo que dice «Resultado esperado». Si no, apunta el número, lo que ha
+salido y, si hay un mensaje, su texto. El último apartado dice dónde está el registro de fallos.
+
+## 1. Instalar
+
+### 1.1. Descargar el instalador
+
+1. Entra en GitHub con tu usuario y abre la
+   [lista de ejecuciones](https://github.com/guillesanper/tubos-al-compas/actions/workflows/integracion.yml).
+2. Abre la primera que tenga una marca verde y baja hasta «Artifacts».
+3. Descarga `TubosAlCompas-msi` y descomprime el ZIP.
+
+**Resultado esperado:** dentro hay un solo archivo, `TubosAlCompas.msi`. Los instaladores se borran
+de GitHub a los 30 días.
+
+### 1.2. Instalarlo
+
+1. Haz doble clic en `TubosAlCompas.msi`.
+2. Saldrá un aviso azul, «Windows protegió su PC». Es normal: es SmartScreen, que avisa de los
+   programas sin firma digital, y este no la lleva porque cuesta dinero. Pulsa **Más información** y
+   después **Ejecutar de todas formas**.
+
+**Resultado esperado:** se ve una barra de progreso y la ventana se cierra sola, sin más mensajes.
+**No pide la contraseña ni permiso de administrador.**
+
+El navegador también puede avisar al descargarlo. Si Windows lo bloquea sin ofrecer la opción de
+ejecutarlo, está activo el «Control inteligente de aplicaciones»: apúntalo y prueba en otro equipo.
+No lo desactives solo para esto, porque puede que no se pueda volver a activar.
+
+### 1.3. Abrirlo
+
+1. Abre el menú Inicio, escribe «Tubos» y abre **Tubos al compás**.
+
+**Resultado esperado:** en unos segundos se abre la ventana, con la versión arriba a la derecha y sin
+ninguna ventana negra detrás. Hay tres apartados: «Canción de demostración», «Tu canción» y
+«Programas de audio y vídeo».
+
+### 1.4. Los programas que incluye
+
+1. En «Programas de audio y vídeo», pulsa **Comprobar programas**.
+
+**Resultado esperado:** salen `ffmpeg`, versión 9.1, y `rubberband`, versión 4.0.0.
+
+## 2. Reproductor
+
+### 2.1. Ver y oír la demostración
+
+1. Pulsa **Abrir la demostración** y después **Reproducir**.
+
+**Resultado esperado:** suena el *Himno de la alegría* y caen bloques de colores sobre ocho tubos.
+Cada bloque llega a su tubo justo cuando suena su nota, y el tubo destella. El movimiento es
+fluido. El acompañamiento suena un tono más alto que las notas de los tubos: es a propósito.
+
+### 2.2. Pausar, buscar y detener
+
+1. Pausa a mitad, arrastra la barra a otro sitio y pulsa **Reproducir**.
+2. Arrastra la barra mientras suena.
+3. Pulsa **Detener**.
+
+**Resultado esperado:** al pausar se para la imagen y el sonido. Después de cada cambio, los dos
+siguen desde el sitio nuevo y a la vez. Al detener, vuelve al principio.
+
+### 2.3. Ajustes
+
+1. Cambia la **Anticipación** a 4 segundos y reproduce.
+2. Cambia la **Latencia** hasta que el destello y la nota coincidan lo mejor posible.
+3. Cambia el nombre y el color de un tubo, y después restáuralos.
+
+**Resultado esperado:** con más anticipación los bloques caen más despacio, pero llegan a tiempo. Con
+altavoces de cable, la latencia debería quedar cerca de 0 ms: apunta el valor. Los cambios de los
+tubos se ven al momento.
+
+## 3. Exportar el vídeo
+
+### 3.1. Un vídeo en 1080p
+
+1. Con la demostración abierta, elige 1080p y 60 fotogramas, y pulsa **Exportar vídeo…**
+2. Elige una carpeta. Mide cuánto tarda.
+
+**Resultado esperado:** avanzan dos barras, «Imagen» y «Audio y archivo final», y al acabar se ve la
+ruta y el tamaño. En la carpeta solo está el vídeo. Si aparece el aviso de que se usa FFmpeg,
+apúntalo: significa que este equipo no puede usar la vía rápida.
+
+### 3.2. Ver el vídeo
+
+1. Abre el vídeo con la aplicación de Windows y, si puedes, súbelo como borrador a donde lo vayas a
+   usar.
+
+**Resultado esperado:** dura unos 40 segundos, se ve igual que en la aplicación y las notas coinciden
+con los destellos al principio y al final.
+
+### 3.3. Cancelar y sustituir
+
+1. Exporta otra vez con el **mismo nombre**, acepta sustituirlo y pulsa **Cancelar** a mitad.
+2. Abre el vídeo anterior.
+3. Exporta otra vez con el mismo nombre mientras el vídeo está abierto en otro programa.
+
+**Resultado esperado:** tras cancelar, el vídeo anterior sigue entero y no hay archivos de más. Si está
+abierto, o lo sustituye o un mensaje dice que lo cierres. Nunca queda un vídeo a medias.
+
+## 4. Tu canción
+
+### 4.1. Importar
+
+1. En «Tu canción», pulsa **Elegir canción…** y elige una en MP3. Mejor si su nombre o su carpeta
+   llevan tildes, eñes o espacios.
+2. Repite con otros formatos que tengas: WAV, FLAC u OGG.
+
+**Resultado esperado:** tarda pocos segundos, se ve su nombre y su duración, y al pulsar **Reproducir**
+suena entera y bien. El archivo original no cambia.
+
+### 4.2. Un archivo que no vale
+
+1. Copia una foto, cambia el nombre de la copia para que termine en `.mp3` y elígela.
+
+**Resultado esperado:** un mensaje dice que no es una canción y qué hacer. La canción que hubiera antes
+sigue abierta.
+
+### 4.3. Transportar
+
+1. Con una canción abierta, mueve **Tono** a +2 y pulsa **Transportar**. Mide cuánto tarda.
+2. Vuelve a transportar a otro tono y pulsa **Cancelar** a mitad.
+3. Vuelve a +2 y pulsa **Transportar** otra vez, si está activo.
+
+**Resultado esperado:** la barra avanza y al acabar aparece «Escuchar», con «Transportada (+2
+semitonos)» elegida. Cancelar es inmediato y conserva el resultado anterior. Lo que ya se había
+calculado sale casi al instante.
+
+### 4.4. Comparar
+
+1. Reproduce y cambia varias veces entre **Original** y **Transportada** mientras suena.
+
+**Resultado esperado:** la canción sigue por el mismo sitio, sin saltos, huecos ni chasquidos: solo
+cambia el tono. Las canciones que suenan muy fuerte pueden quedar algo más bajas al transportarlas.
+
+### 4.5. Calidad
+
+**Esta prueba decide si se aprueba el transporte.** Con dos canciones, una de ellas con voz:
+
+1. Transporta a +2, −2 y +5 con cada **Calidad**: «Fina», «Fina, conservando el timbre» y «Rápida».
+2. Escucha sobre todo las voces, los golpes de batería y los finales de las notas largas.
+
+**Resultado esperado:** al menos una de las tres suena bien para usarla en clase con ±2 semitonos.
+Apunta cuál prefieres para cada canción y qué se oye mal en las demás.
+
+### 4.6. Guardar y restaurar
+
+1. Pulsa **Guardar el audio transportado…** y elige una carpeta.
+2. Abre el archivo con otro programa.
+3. En la aplicación, pulsa **Restaurar el original**.
+
+**Resultado esperado:** propone un nombre como `Canción (+2).wav`, y el archivo suena entero y en el tono
+nuevo. Al restaurar, el tono vuelve a 0 y se oye el original.
+
+### 4.7. Una canción larga
+
+1. Repite 4.1, 4.3 y 4.4 con una de 10 minutos o más.
+
+**Resultado esperado:** funciona igual, aunque tarda más. Apunta los minutos que dura, lo que tarda y
+si el equipo va lento.
+
+La canción importada todavía no llega a la animación ni al vídeo: es de la fase siguiente.
+
+## 5. Cerrar, actualizar y desinstalar
+
+### 5.1. Cerrar a mitad
+
+1. Cierra la ventana mientras se transporta una canción o se exporta un vídeo.
+2. Abre el Administrador de tareas.
+
+**Resultado esperado:** no quedan `TubosAlCompas`, `ffmpeg` ni `rubberband`. La aplicación se vuelve a
+abrir con normalidad.
+
+### 5.2. Actualizar
+
+1. Sin desinstalar, instala otro MSI más reciente, o el mismo otra vez.
+2. Abre **Configuración**, **Aplicaciones**, **Aplicaciones instaladas** y busca «Tubos».
+
+**Resultado esperado:** aparece una sola vez y la aplicación funciona. Si estaba abierta al actualizar,
+Windows pide cerrarla.
+
+### 5.3. Desinstalar
+
+1. Cierra la aplicación y, en esa misma pantalla, desinstálala.
+2. Pega en la barra del Explorador `%LOCALAPPDATA%\Programs\TubosAlCompas` y después
+   `%LOCALAPPDATA%\TubosAlCompas`.
+
+**Resultado esperado:** no existe ninguna de las dos carpetas ni el acceso del menú Inicio. **Los vídeos y
+audios que hayas guardado siguen en su sitio.** Al desinstalar se borran los archivos temporales y
+el registro de fallos, que no sirven sin la aplicación. Al actualizar no se borran.
+
+### 5.4. Sin WebView2
+
+Solo si tienes un equipo o una máquina virtual sin WebView2, porque Windows 11 ya lo trae.
+
+**Resultado esperado:** al abrir la aplicación, un mensaje dice que falta WebView2 y ofrece descargarlo.
+Después de instalarlo, se abre bien.
+
+## Si algo falla
+
+El registro de fallos está en `%LOCALAPPDATA%\TubosAlCompas\tubos.log`. Pega esa ruta en la barra del
+Explorador para abrirlo. Cópialo **antes de desinstalar**, porque entonces se borra. Puede contener
+rutas de tu equipo: míralo antes de enviarlo a alguien.

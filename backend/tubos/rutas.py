@@ -1,5 +1,6 @@
 """Carpetas y programas externos que usa la aplicación."""
 
+import contextlib
 import os
 import shutil
 import sys
@@ -10,6 +11,7 @@ from pathlib import Path
 from tubos.errores import ErrorTubos
 
 ES_WINDOWS = sys.platform == "win32"
+NOMBRE_REGISTRO = "tubos.log"
 _ANTIGUEDAD_MAXIMA = 7 * 24 * 3600
 
 
@@ -33,6 +35,18 @@ def carpeta_datos() -> Path:
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
     return base / "TubosAlCompas"
+
+
+def borrar_datos() -> None:
+    """Borra lo que no sirve sin la aplicación. Lo pide el desinstalador.
+
+    No borra la carpeta entera: si algún día guarda trabajo del usuario, no se pierde.
+    """
+    base = carpeta_datos()
+    shutil.rmtree(base / "temporales", ignore_errors=True)
+    with contextlib.suppress(OSError):
+        (base / NOMBRE_REGISTRO).unlink(missing_ok=True)
+        base.rmdir()
 
 
 def crear_temporales_de_sesion(base: Path | None = None) -> Path:

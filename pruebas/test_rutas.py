@@ -23,3 +23,24 @@ def test_un_programa_que_falta_da_una_solucion():
         rutas.buscar_programa("programa-inexistente")
     assert fallo.value.codigo == "programa_no_encontrado"
     assert fallo.value.solucion
+
+
+def test_al_desinstalar_se_borra_solo_lo_temporal(tmp_path, monkeypatch):
+    base = tmp_path / "TubosAlCompas"
+    monkeypatch.setattr(rutas, "carpeta_datos", lambda: base)
+    rutas.borrar_datos()
+    (base / "temporales" / "sesion-1").mkdir(parents=True)
+    (base / "tubos.log").write_text("fallo", encoding="utf-8")
+    trabajo = base / "trabajo del usuario"
+    trabajo.write_text("importante", encoding="utf-8")
+    rutas.borrar_datos()
+    assert list(base.iterdir()) == [trabajo]
+    trabajo.unlink()
+    rutas.borrar_datos()
+    assert not base.exists()
+
+
+def test_el_codigo_que_identifica_la_aplicacion_no_cambia():
+    """Con otro UpgradeCode, Windows no quitaría la versión anterior al actualizar."""
+    instalador = (rutas.raiz() / "instalador" / "Package.wxs").read_text(encoding="utf-8")
+    assert 'UpgradeCode="250470F4-9605-4190-AD7D-A0A55A413958"' in instalador

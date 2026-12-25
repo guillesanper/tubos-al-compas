@@ -41,7 +41,7 @@ jobs:
   windows:
     name: Windows
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.2.0
@@ -84,3 +84,19 @@ jobs:
         timeout-minutes: 3
         shell: powershell
         run: ./instalador/comprobar.ps1 build\paquete\TubosAlCompas\TubosAlCompas.exe
+      - name: Crear el MSI
+        timeout-minutes: 10
+        shell: powershell
+        run: ./instalador/compilar-msi.ps1
+      - name: Instalar, arrancar y desinstalar el MSI
+        timeout-minutes: 10
+        shell: powershell
+        run: ./instalador/comprobar-msi.ps1
+      - name: Guardar el MSI
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: TubosAlCompas-msi
+          path: build/TubosAlCompas.msi
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
