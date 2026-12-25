@@ -66,9 +66,6 @@ jobs:
     if: contains(fromJSON('["todo", "instalador"]'), inputs.parte)
     runs-on: windows-latest
     timeout-minutes: 60
-    env:
-      # Donde también pueda leerlo el usuario sin permisos.
-      UV_PYTHON_INSTALL_DIR: C:\python-de-uv
     steps:
       - uses: actions/checkout@v7.0.1
         timeout-minutes: 5
@@ -105,28 +102,29 @@ jobs:
           reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\Installer /v DisableMSI /t REG_DWORD /d 0 /f
           New-LocalUser $nombre -Password $clave | Out-Null
           Add-LocalGroupMember -SID S-1-5-32-545 -Member $nombre
-          foreach ($carpeta in $PWD.Path, 'C:\prueba', 'C:\python-de-uv') {
+          foreach ($carpeta in $PWD.Path, 'C:\prueba') {
             icacls $carpeta /grant "${nombre}:(OI)(CI)M" /T /Q
           }
           $credencial = [pscredential]::new($nombre, $clave)
           # El programa nuevo hereda las variables de este usuario.
-          $propias = '
-            $env:USERPROFILE = [Environment]::GetFolderPath("UserProfile")
-            $env:LOCALAPPDATA = [Environment]::GetFolderPath("LocalApplicationData")
-            $env:APPDATA = [Environment]::GetFolderPath("ApplicationData")
-            $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
-            $env:USERNAME = [Environment]::UserName
-            $env:PYTHONIOENCODING = "utf-8"
-            [Console]::OutputEncoding = [Text.Encoding]::UTF8
-            New-Item -ItemType Directory -Force $env:TEMP | Out-Null
-          '
-          $orden = "$propias; Set-Location '$PWD'; " +
-            "& .venv\Scripts\python.exe -u herramientas\instalacion.py C:\prueba\Tubos-0.1.0.msi " +
-            "C:\prueba\Tubos-0.1.1.msi *> C:\prueba\salida.txt; exit `$LASTEXITCODE"
+          @'
+          $env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+          $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+          $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+          $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
+          $env:USERNAME = [Environment]::UserName
+          $env:PYTHONIOENCODING = 'utf-8'
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          New-Item -ItemType Directory -Force $env:TEMP | Out-Null
+          Set-Location $args[0]
+          $versiones = 'C:\prueba\Tubos-0.1.0.msi', 'C:\prueba\Tubos-0.1.1.msi'
+          & .venv\Scripts\python.exe -u herramientas\instalacion.py @versiones *> C:\prueba\salida.txt
+          exit $LASTEXITCODE
+          '@ | Set-Content C:\prueba\orden.ps1
           $opciones = @{
             FilePath = "$PSHOME\pwsh.exe"
-            ArgumentList = '-NoProfile', '-EncodedCommand',
-              [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($orden))
+            ArgumentList = '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+              'C:\prueba\orden.ps1', $PWD.Path
             Credential = $credencial
             WorkingDirectory = 'C:\prueba'
           }
