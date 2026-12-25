@@ -116,5 +116,8 @@ def preparar_demostracion(
         audio=medios.publicar(ruta),
     )
     return Proyecto(
-        cancion=almacen.guardar_cancion(cancion), onda=onda, partitura=PARTITURA, escena=escena
+        cancion=almacen.guardar_cancion(cancion, mono),
+        onda=onda,
+        partitura=PARTITURA,
+        escena=escena,
     )

@@ -52,6 +52,7 @@ permisos, y transporta canciones largas. Se puede elegir solo una parte.
 - `backend/tubos/audio`: síntesis con NumPy, canción de demostración, importación de
   canciones al WAV canónico y transporte. `formatos` comprueba que el archivo está entero y
   `almacen` guarda las canciones y los transportes de la sesión.
+- `backend/tubos/proyecto`: el archivo `.tubos`, la copia automática y la pregunta al cerrar.
 - `backend/tubos/exportacion`: elección de la carpeta, plan B con FFmpeg, unión del vídeo
   y el audio en el archivo final, y copia del audio transportado.
 - `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.

@@ -3,7 +3,8 @@
     uv run python herramientas/recorrido.py build\\paquete\\TubosAlCompas\\TubosAlCompas.exe
 
 También sirve su acceso directo. Importa una canción, la transporta, la guarda y la exporta
-en vídeo, con los diálogos de Windows y en una carpeta con espacios y tildes. Después
+en vídeo, con los diálogos de Windows y en una carpeta con espacios y tildes. Guarda el
+proyecto, termina la aplicación a la fuerza con cambios sin guardar y los recupera. Después
 cierra la ventana a mitad de un transporte. Termina con error si algo no sale bien.
 """
 
@@ -11,6 +12,7 @@ import argparse
 import contextlib
 import hashlib
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -168,6 +170,56 @@ def _licencias(carpeta: Path) -> None:
     bien(not (carpeta / "_internal/psutil").exists(), "No va nada de las herramientas")
 
 
+def _esperar_copia(copias: Path, anterior: float = 0) -> float:
+    """Espera a que haya una copia automática más nueva y da su fecha."""
+    fin = time.monotonic() + 30
+    while time.monotonic() < fin:
+        for datos in copias.glob("copia-*/copia.json"):
+            with contextlib.suppress(OSError):
+                if (fecha := datos.stat().st_mtime) > anterior:
+                    return fecha
+        time.sleep(0.1)
+    raise TimeoutError("No se ha hecho la copia automática")
+
+
+def _recuperar(ruta: Path, archivo: Path) -> None:
+    """Abre un proyecto, termina a la fuerza con cambios y comprueba que vuelven."""
+    copias = carpeta_datos() / "copias"
+    with aplicacion(ruta) as (proceso, pagina):
+        pagina.pulsar("Abrir proyecto…")
+        ventanas.elegir_archivo(proceso.pid, str(archivo))
+        pagina.esperar_texto(f"{archivo.name}: guardado", 180)
+        bien("Transportada (+2" in pagina.texto(), "Abre el proyecto, con su tono")
+        pagina.pulsar("Blanco")
+        inicio = time.monotonic()
+        _esperar_copia(copias)
+        bien(True, f"Hace la copia a los {time.monotonic() - inicio:.0f} s del cambio")
+        proceso.kill()
+        proceso.wait(timeout=30)
+    # Lo temporal de la que se ha terminado. Las demás ya se han cerrado.
+    for sesion in (carpeta_datos() / "temporales").iterdir():
+        shutil.rmtree(sesion, ignore_errors=True)
+    with aplicacion(ruta) as (proceso, pagina):
+        pagina.esperar_texto("se cerró con cambios sin guardar")
+        pagina.pulsar("Recuperar")
+        pagina.esperar_texto(f"{archivo.name}: hay cambios sin guardar", 180)
+        blanco = "document.querySelector('[name=fondo]:checked').parentNode.innerText"
+        bien(pagina.evaluar(blanco).strip() == "Blanco", "Recupera lo que no se guardó")
+        ventanas.cerrar_ventana(proceso.pid)
+        pagina.esperar_texto("Hay cambios sin guardar")
+        pagina.pulsar("Cancelar", dentro="dialog")
+        time.sleep(1)
+        bien(proceso.is_running(), "Al cerrar con cambios pregunta, y se puede seguir")
+        antes = archivo.read_bytes()
+        ventanas.cerrar_ventana(proceso.pid)
+        pagina.esperar("document.querySelector('dialog[open]') !== null")
+        pagina.pulsar("Guardar y seguir")
+        proceso.wait(timeout=60)
+        bien(archivo.read_bytes() != antes, "Al cerrar se puede guardar")
+    quedan = list(copias.iterdir()) if copias.is_dir() else []
+    bien(quedan == [], f"No quedan copias de lo ya guardado {quedan or ''}")
+
+
 def _guardados(pagina: Pagina) -> list[str]:
     return pagina.evaluar("[...document.querySelectorAll('.guardado')].map(x => x.innerText)")
 
@@ -241,6 +293,11 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
             analisis["pistas"] == ["video", "audio"] and analisis["alto"] == 720,
             f"Exporta un vídeo de {float(analisis['duracion']):.1f} s en {tardado:.0f} s",
         )
+        proyecto = musica / "Proyecto de mi niño.tubos"
+        pagina.pulsar("Guardar…")
+        ventanas.elegir_archivo(proceso.pid, str(proyecto))
+        pagina.esperar_texto(f"{proyecto.name}: guardado", 60)
+        bien(proyecto.is_file(), f"Guarda el proyecto, de {proyecto.stat().st_size} bytes")
         pagina.pulsar("Abrir la demostración")
         pagina.esperar_texto("Himno de la alegría")
         pagina.esperar("!document.querySelector('progress')")
@@ -262,13 +319,14 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
     bien({"ffmpeg.exe", "rubberband.exe"} == nombres, f"Usa FFmpeg y Rubber Band: {nombres}")
     bien(all(p.is_relative_to(propia) for p in usados), "Son los suyos, no los del sistema")
     bien(hashlib.sha256(cancion.read_bytes()).hexdigest() == resumen, "El original no cambia")
-    esperados = {base.name, cancion.name, audio.name, video.name}
+    esperados = {base.name, cancion.name, audio.name, video.name, proyecto.name}
     bien({r.name for r in musica.iterdir()} == esperados, "No deja archivos junto a los guardados")
     sesiones = list((carpeta_datos() / "temporales").iterdir())
     bien(sesiones == [], f"No deja temporales al cerrar {sesiones or ''}")
     if registro.is_file():
         nuevo = registro.read_bytes()[anotado:].decode("utf-8", "replace")
         bien(not nuevo.strip(), f"No anota fallos en el registro\n{nuevo}")
+    _recuperar(ruta, proyecto)
 
 
 def principal() -> int:

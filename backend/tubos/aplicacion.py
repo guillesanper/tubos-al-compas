@@ -6,11 +6,13 @@ from pathlib import Path
 import webview
 
 from tubos.api.puente import Puente
-from tubos.audio.origenes import FILTRO, Origenes
+from tubos.audio.origenes import FILTRO, FILTRO_PROYECTO, Origenes
 from tubos.errores import ErrorTubos
 from tubos.exportacion.destinos import Destinos
+from tubos.proyecto import Cierre, Copias
 from tubos.rutas import (
     ES_WINDOWS,
+    carpeta_copias,
     carpeta_frontend,
     crear_temporales_de_sesion,
     empaquetada,
@@ -22,7 +24,11 @@ from tubos.trabajos.contexto import ContextoTrabajo
 from tubos.webview2 import evitar_copia_de_peticiones, exigir_webview2
 
 _ESPERA_DE_ARRANQUE = 30
-_FILTROS = {".mp4": "Vídeo MP4 (*.mp4)", ".wav": "Audio WAV (*.wav)"}
+_FILTROS = {
+    ".mp4": "Vídeo MP4 (*.mp4)",
+    ".wav": "Audio WAV (*.wav)",
+    ".tubos": FILTRO_PROYECTO,
+}
 
 
 def abrir(solo_comprobar: bool = False) -> bool:
@@ -57,13 +63,26 @@ def abrir(solo_comprobar: bool = False) -> bool:
         )
         return Path(elegidas[0]) if elegidas else None
 
-    def preguntar_cancion(carpeta: Path) -> Path | None:
+    def preguntar_origen(carpeta: Path, filtro: str) -> Path | None:
         elegidas = ventana.create_file_dialog(
-            webview.FileDialog.OPEN, directory=str(carpeta), file_types=(FILTRO,)
+            webview.FileDialog.OPEN, directory=str(carpeta), file_types=(filtro,)
         )
         return Path(elegidas[0]) if elegidas else None
 
-    puente = Puente(trabajos, medios, Destinos(preguntar_destino), Origenes(preguntar_cancion))
+    cierre = Cierre(
+        # La interfaz lo escucha en `estado/archivo.ts`.
+        preguntar=lambda: ventana.run_js("window.dispatchEvent(new Event('cerrar'))"),
+        cerrar=lambda: ventana.destroy(),
+    )
+    puente = Puente(
+        trabajos,
+        medios,
+        Destinos(preguntar_destino),
+        Origenes(lambda carpeta: preguntar_origen(carpeta, FILTRO)),
+        Origenes(lambda carpeta: preguntar_origen(carpeta, FILTRO_PROYECTO), "Documents"),
+        Copias(carpeta_copias()),
+        cierre,
+    )
     servidor.iniciar()
     try:
         ventana = webview.create_window(
@@ -74,6 +93,7 @@ def abrir(solo_comprobar: bool = False) -> bool:
             height=800,
             min_size=(960, 640),
         )
+        ventana.events.closing += cierre.al_cerrar
         evitar_copia_de_peticiones(ventana)
 
         def cerrar_al_cargar() -> None:
@@ -88,6 +108,7 @@ def abrir(solo_comprobar: bool = False) -> bool:
     finally:
         medios.descartar_recepciones()
         trabajos.cerrar()
+        puente._cerrar()
         servidor.detener()
     return puente._interfaz_lista.is_set()
 

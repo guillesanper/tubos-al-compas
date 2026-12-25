@@ -26,14 +26,22 @@ class Medios:
 
     def publicar(self, ruta: Path) -> str:
         """Mueve el archivo a la carpeta de medios y devuelve su dirección completa."""
+        return self._servidor.url(self._archivos.registrar(self.guardar(ruta)))
+
+    def guardar(self, ruta: Path) -> Path:
+        """Mueve el archivo a la carpeta de medios, sin que la interfaz pueda pedirlo."""
         destino = self._ruta_nueva(ruta.suffix)
         ruta.replace(destino)
-        return self._servidor.url(self._archivos.registrar(destino))
+        return destino
 
     def retirar(self, direccion: str) -> None:
         """Deja de entregar un archivo publicado y lo borra."""
         ruta = self.buscar(direccion)
         self._archivos.retirar(self._relativa(direccion))
+        self.borrar(ruta)
+
+    def borrar(self, ruta: Path) -> None:
+        """Borra un archivo de la carpeta en cuanto se pueda."""
         self._por_borrar.append(ruta)
         self.borrar_retirados()
 

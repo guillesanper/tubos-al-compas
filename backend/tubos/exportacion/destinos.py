@@ -1,4 +1,4 @@
-"""Dónde guarda el usuario los vídeos y el audio."""
+"""Dónde guarda el usuario los vídeos, el audio y los proyectos."""
 
 import re
 import secrets
@@ -23,6 +23,7 @@ class ClaseArchivo:
 
 VIDEO = ClaseArchivo(".mp4", "vídeo", "Videos")
 AUDIO = ClaseArchivo(".wav", "audio", "Music")
+PROYECTO = ClaseArchivo(".tubos", "proyecto", "Documents")
 # Lo que Windows no admite en el nombre de un archivo.
 _PROHIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 _LARGO_MAXIMO = 100

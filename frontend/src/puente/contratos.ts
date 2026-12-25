@@ -5,6 +5,11 @@ export type Respuesta<T> =
   | { ok: true; datos: T; error: null }
   | { ok: false; datos: null; error: ErrorApi };
 
+export interface AjustesProyecto {
+  anticipacion: number;
+  fondo: FondoVideo;
+}
+
 export interface AudioGuardado {
   ruta: string;
   tamano: number;
@@ -32,6 +37,10 @@ export interface AudioTransportado {
   variante: VarianteTransporte;
 }
 
+export interface BusquedaCopia {
+  copia: CopiaEncontrada | null;
+}
+
 export interface CodificacionIniciada {
   job_id: string;
   direccion: string;
@@ -40,6 +49,20 @@ export interface CodificacionIniciada {
 export interface Compas {
   t: number;
   numero: number;
+}
+
+export interface ContenidoProyecto {
+  titulo: string;
+  partitura: Partitura;
+  tono: TonoProyecto | null;
+  tubos: Array<TuboProyecto>;
+  ajustes: AjustesProyecto;
+}
+
+export interface CopiaEncontrada {
+  titulo: string;
+  ruta: string | null;
+  fecha: number;
 }
 
 export interface Destino {
@@ -73,9 +96,14 @@ export interface EstadoAplicacion {
 
 export type EstadoTrabajo = "pendiente" | "en_curso" | "completado" | "cancelado" | "error";
 
+export type FondoVideo = "oscuro" | "blanco";
+
 export interface Golpe {
   t: number;
   midi: number;
+}
+
+export interface Hecho {
 }
 
 export interface ImportacionIniciada {
@@ -110,6 +138,18 @@ export interface Proyecto {
   escena: Escena;
 }
 
+export interface ProyectoAbierto {
+  proyecto: Proyecto;
+  contenido: ContenidoProyecto;
+  transporte: AudioTransportado | null;
+  archivo: Destino | null;
+}
+
+export interface ProyectoGuardado {
+  ruta: string;
+  tamano: number;
+}
+
 export interface Pulso {
   t: number;
   numero: number;
@@ -130,6 +170,12 @@ export interface Ritmo {
   denominador: number;
   compas_1: number;
   margen: number;
+}
+
+export interface TonoProyecto {
+  semitonos: number;
+  variante: VarianteTransporte;
+  se_oye: boolean;
 }
 
 export interface Trabajo {
@@ -153,6 +199,12 @@ export interface Tubo {
   longitud: number;
 }
 
+export interface TuboProyecto {
+  midi: number;
+  nombre: string | null;
+  color: string | null;
+}
+
 export type VarianteTransporte = "r2" | "r3" | "r3_formantes";
 
 export interface VideoGuardado {
@@ -167,20 +219,29 @@ export interface VideoRecibido {
 }
 
 export interface ApiPuente {
+  abrir_proyecto(): Promise<Respuesta<ImportacionIniciada>>;
   abrir_recepcion_video(): Promise<Respuesta<RecepcionVideo>>;
   ajustar_tempo(ritmo: Ritmo, otro_compas: number): Promise<Respuesta<Ritmo>>;
+  anunciar_cambios(sin_guardar: boolean): Promise<Respuesta<Hecho>>;
+  buscar_copia(): Promise<Respuesta<BusquedaCopia>>;
   cancelar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
+  cerrar_ventana(): Promise<Respuesta<Hecho>>;
   codificar_video(ancho: number, alto: number, fps: number, fotogramas: number): Promise<Respuesta<CodificacionIniciada>>;
   componer_escena(titulo: string, duracion: number, partitura: Partitura, semitonos: number): Promise<Respuesta<Escena>>;
   comprobar_programas(): Promise<Respuesta<TrabajoIniciado>>;
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
+  descartar_copia(): Promise<Respuesta<Hecho>>;
+  elegir_archivo_proyecto(titulo: string): Promise<Respuesta<EleccionDestino>>;
   elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;
   elegir_destino_audio(titulo: string): Promise<Respuesta<EleccionDestino>>;
   estado_aplicacion(): Promise<Respuesta<EstadoAplicacion>>;
   guardar_audio(audio: string, destino: string): Promise<Respuesta<TrabajoIniciado>>;
+  guardar_copia(audio: string, archivo: string, contenido: ContenidoProyecto): Promise<Respuesta<Hecho>>;
+  guardar_proyecto(audio: string, archivo: string, contenido: ContenidoProyecto): Promise<Respuesta<TrabajoIniciado>>;
   importar_cancion(): Promise<Respuesta<ImportacionIniciada>>;
   preparar_demostracion(): Promise<Respuesta<TrabajoIniciado>>;
   ralentizar_cancion(audio: string, semitonos: number, variante: string, velocidad: number): Promise<Respuesta<TrabajoIniciado>>;
+  recuperar_copia(): Promise<Respuesta<TrabajoIniciado>>;
   transportar_cancion(audio: string, semitonos: number, variante: string): Promise<Respuesta<TrabajoIniciado>>;
   unir_video(video: string, tamano: number, audio: string, anticipacion: number, duracion: number, destino: string): Promise<Respuesta<TrabajoIniciado>>;
 }

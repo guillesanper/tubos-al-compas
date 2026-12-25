@@ -31,7 +31,8 @@ se entrega al autor el texto de relevo.
 | 6A | Tu canción en la vista previa y en el vídeo | Hecha y aprobada |
 | 6B | Tempo, compás y compás 1 | Hecha y aprobada |
 | 7A | Piano roll | Hecha y aprobada |
-| 7B | Piano y escucha | Hecha, pendiente de que el autor la apruebe |
+| 7B | Piano y escucha | Hecha y aprobada |
+| 7C | Guardar y abrir proyectos | Hecha, pendiente de que el autor la apruebe |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -801,3 +802,41 @@ Para las fases siguientes:
 - `AudioLento` es un tipo aparte de `AudioTransportado`: así la caché conserva la última de cada uno.
 - Los volúmenes, la velocidad y el trozo están en `estado/escucha.ts` y `estado/ensayo.ts`. No son del
   proyecto: en 7C no hay que guardarlos.
+
+### 7C. Guardar y abrir proyectos
+
+Arriba hay **Nuevo**, **Abrir proyecto**, **Guardar** y **Guardar como**, y dice si hay cambios sin guardar.
+Antes de quitar algo sin guardar, o de cerrar la ventana, pregunta. El proyecto es un archivo `.tubos` con la
+canción original dentro: se puede llevar a otro equipo.
+
+**Comprobada, en Linux:**
+
+- Al abrir lo guardado, la escena es idéntica, igual que el dibujo de la vista previa y las muestras de las
+  dos versiones de la canción.
+- Si el guardado falla o se cancela, el archivo anterior sigue igual, byte a byte.
+- La copia automática está hecha 4,4 s después del cambio (el límite es 30), y se recupera después de
+  terminar el proceso a la fuerza.
+- 17 formas de estropear un archivo dan un error que las explica. Ninguna escribe fuera de su carpeta.
+
+`herramientas/recorrido.py` repite en Windows guardar, abrir, terminar a la fuerza, recuperar y cerrar con
+cambios. `instalador/comprobar-msi.ps1` comprueba que al desinstalar se conserva la copia.
+
+Lo que se decidió:
+
+- **Se guarda:** la canción, el título, el ritmo, las notas, el tono, los nombres y colores de los tubos, la
+  anticipación y el fondo. **No se guarda** la latencia, que es del equipo, ni lo que solo ayuda a escuchar.
+- Se guarda el archivo original de la canción, no el audio decodificado, que ocupa unas diez veces más. Por eso
+  al abrir hay que prepararla otra vez y, si estaba transportada, volver a transportarla.
+- Una canción recién abierta, sin tocar nada, no cuenta como sin guardar.
+- La copia automática es una carpeta por ventana en `%LOCALAPPDATA%\TubosAlCompas\copias`. Se borra al guardar,
+  o al decir que no se guarda. Si se insiste en cerrar sin responder a la pregunta, se cierra y la copia queda.
+- Si se abre una canción sin responder a la oferta de recuperar, la oferta sigue ahí, también la próxima vez.
+
+Para las fases siguientes:
+
+- Lo que se guarda es `ContenidoProyecto`, en `contratos/proyecto.py`, y se lee en `leerContenido`, de
+  `estado/archivo.ts`. Un campo nuevo tiene que tener un valor de partida, para que se abran los proyectos
+  anteriores. Además hay que subir `VERSION`, en `proyecto/formato.py`, y seguir leyendo la 1: la aplicación
+  anterior no conoce el campo, y así dice que el proyecto es más nuevo.
+- La imagen de fondo de la fase 9 va en el ZIP y en la copia automática, junto a la canción.
+- Lo que quite lo que hay abierto tiene que pasar por `conPermiso`.

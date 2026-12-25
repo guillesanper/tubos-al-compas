@@ -69,7 +69,10 @@ export const usarReproduccion = create<Estado>()((poner, leer) => ({
 
 // Otra canción empieza parada. Su reproductor es nuevo y todavía no suena.
 usarProyecto.subscribe((ahora, antes) => {
-  if (ahora.reproductor !== antes.reproductor) usarReproduccion.setState({ marcha: "detenida" });
+  if (ahora.reproductor === antes.reproductor) return;
+  usarReproduccion.setState({ marcha: "detenida" });
+  const { guardado } = ahora.apertura;
+  if (guardado) usarReproduccion.getState().ajustar(guardado.contenido.ajustes);
 });
 
 /**

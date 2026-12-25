@@ -52,9 +52,14 @@ Assert ((Get-Instaladas) -eq 1) 'Aparece una vez en las aplicaciones instaladas'
 & "$PSScriptRoot\comprobar.ps1" "$carpeta\TubosAlCompas.exe"
 Assert (Test-Path $datos) 'La aplicación ha creado su carpeta de datos'
 
+# El trabajo que no se llegó a guardar no se borra al desinstalar.
+$copia = Join-Path $datos 'copias\copia-prueba\copia.json'
+New-Item $copia -ItemType File -Force -Value 'trabajo' | Out-Null
 Invoke-Msi '/x'
 Assert (-not (Test-Path $carpeta)) 'No queda nada en la carpeta del programa'
 Assert (-not (Test-Path $acceso)) 'No queda el acceso directo'
 Assert (-not (Test-Path $clave)) 'No queda nada en el registro de Windows'
 Assert ((Get-Instaladas) -eq 0) 'Ya no aparece en las aplicaciones instaladas'
-Assert (-not (Test-Path $datos)) 'No quedan datos temporales'
+Assert (Test-Path $copia) 'Se conserva la copia automática'
+Assert ((Get-ChildItem $datos).Name -eq 'copias') 'No queda nada más en la carpeta de datos'
+Remove-Item $datos -Recurse

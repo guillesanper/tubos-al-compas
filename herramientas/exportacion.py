@@ -34,6 +34,7 @@ from tubos.contratos import Escena, EstadoTrabajo, Trabajo
 from tubos.errores import ErrorTubos
 from tubos.exportacion.destinos import Destinos
 from tubos.exportacion.union import MUESTRAS_POR_SEGUNDO, unir_video
+from tubos.proyecto import Cierre, Copias
 from tubos.rutas import ES_WINDOWS, buscar_programa, raiz
 from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
 from tubos.servidor.servidor import _Peticion
@@ -183,9 +184,11 @@ def exportar(
     informes = Medios(carpeta / "informes", archivos, servidor)
     carpetas = [carpeta / "medios", carpeta / "trabajos"]
     trabajos = GestorTrabajos(carpeta / "trabajos")
-    puente = Puente(
-        trabajos, medios, Destinos(lambda carpeta, nombre: None), Origenes(lambda carpeta: None)
-    )
+    nada = Origenes(lambda carpeta: None)
+    copias = Copias(carpeta / "copias")
+    cierre = Cierre(lambda: None, lambda: None)
+    destinos = Destinos(lambda carpeta, nombre: None)
+    puente = Puente(trabajos, medios, destinos, nada, nada, copias, cierre)
     atender_puente(servidor, puente)
     prueba = {
         "escena": escena.model_dump(mode="json"),

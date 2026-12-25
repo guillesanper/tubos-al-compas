@@ -19,6 +19,7 @@ from exportacion import atender_puente, buscar_navegador
 from tubos.api.puente import Puente
 from tubos.audio.origenes import Origenes
 from tubos.exportacion.destinos import Destinos
+from tubos.proyecto import Cierre, Copias
 from tubos.rutas import ES_WINDOWS, carpeta_frontend
 from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
 from tubos.trabajos import GestorTrabajos
@@ -39,6 +40,7 @@ _TECLAS = {
     "ArrowDown": 40,
     "Delete": 46,
     "d": 68,
+    "s": 83,
     "y": 89,
     "z": 90,
 }
@@ -219,6 +221,8 @@ def servir_aplicacion(
     temporales: Path,
     preguntar_cancion: Callable[[Path], Path | None],
     preguntar_destino: Callable[[Path, str], Path | None],
+    preguntar_proyecto: Callable[[Path], Path | None] = lambda _: None,
+    copias: Path | None = None,
 ) -> Iterator[tuple[str, Puente]]:
     """El backend y la interfaz compilada, sin ventana. Da su dirección y el puente."""
     archivos = RegistroArchivos()
@@ -226,7 +230,15 @@ def servir_aplicacion(
     servidor = ServidorLocal(archivos)
     trabajos = GestorTrabajos(temporales)
     medios = Medios(temporales / "medios", archivos, servidor)
-    puente = Puente(trabajos, medios, Destinos(preguntar_destino), Origenes(preguntar_cancion))
+    puente = Puente(
+        trabajos,
+        medios,
+        Destinos(preguntar_destino),
+        Origenes(preguntar_cancion),
+        Origenes(preguntar_proyecto),
+        Copias(copias or temporales / "copias"),
+        Cierre(lambda: None, lambda: None),
+    )
     atender_puente(servidor, puente)
     servidor.iniciar()
     try:
@@ -234,6 +246,7 @@ def servir_aplicacion(
     finally:
         medios.descartar_recepciones()
         trabajos.cerrar()
+        puente._cerrar()
         servidor.detener()
 
 

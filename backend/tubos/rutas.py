@@ -37,15 +37,24 @@ def carpeta_datos() -> Path:
     return base / "TubosAlCompas"
 
 
+def carpeta_copias() -> Path:
+    """Las copias automáticas. Son trabajo del usuario."""
+    return carpeta_datos() / "copias"
+
+
 def borrar_datos() -> None:
     """Borra lo que no sirve sin la aplicación. Lo pide el desinstalador.
 
-    No borra la carpeta entera: si algún día guarda trabajo del usuario, no se pierde.
+    No borra las copias automáticas: son trabajo sin guardar.
     """
     base = carpeta_datos()
     shutil.rmtree(base / "temporales", ignore_errors=True)
     with contextlib.suppress(OSError):
         (base / NOMBRE_REGISTRO).unlink(missing_ok=True)
+    with contextlib.suppress(OSError):
+        # Solo si está vacía.
+        carpeta_copias().rmdir()
+    with contextlib.suppress(OSError):
         base.rmdir()
 
 

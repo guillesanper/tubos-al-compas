@@ -41,6 +41,8 @@ class _Guardado:
     usos: int = 0
     """Trabajos que lo están leyendo ahora."""
     resumen: str = ""
+    original: Path | None = None
+    """El archivo que eligió el usuario, copiado. Es el que se guarda en los proyectos."""
 
 
 def _resumir(ruta: Path) -> str:
@@ -58,19 +60,40 @@ class AlmacenAudio:
         self._en_curso: set[Clave] = set()
         self._cambio = threading.Condition()
 
-    def guardar_cancion(self, cancion: AudioImportado) -> AudioImportado:
-        """Se hace cargo de una canción recién importada."""
+    def guardar_cancion(
+        self, cancion: AudioImportado, original: Path | None = None
+    ) -> AudioImportado:
+        """Se hace cargo de una canción recién importada y, si se da, de su original."""
         with self._cambio:
-            self._guardar(cancion)
+            self._guardar(cancion, original=original and self._medios.guardar(original))
         return cancion
 
     @contextmanager
-    def usar_cancion(self, direccion: str) -> Iterator[tuple[AudioImportado, Path]]:
+    def usar_original(self, direccion: str) -> Iterator[tuple[AudioImportado, Path]]:
+        """Como `usar_cancion`, con el archivo original en vez del decodificado.
+
+        No cuenta como usarla: la copia automática de la canción anterior puede coincidir con la
+        apertura de otra, y la que hay que conservar es la nueva.
+        """
+        with self.usar_cancion(direccion, marcar=False) as (cancion, _):
+            original = self._guardados[direccion].original
+            if original is None:
+                raise ErrorTubos(
+                    "original_no_disponible",
+                    "No se conserva el archivo original de esa canción.",
+                    "Vuelve a elegirlo.",
+                )
+            yield cancion, original
+
+    @contextmanager
+    def usar_cancion(
+        self, direccion: str, marcar: bool = True
+    ) -> Iterator[tuple[AudioImportado, Path]]:
         """Entrega una canción importada, que no se borra mientras se usa.
 
         No admite un resultado ya transportado: siempre se parte de la canción original.
         """
-        with self.usar(direccion) as (datos, ruta):
+        with self.usar(direccion, marcar) as (datos, ruta):
             if not isinstance(datos, AudioImportado):
                 raise ErrorTubos(
                     "audio_ya_transportado",
@@ -80,8 +103,13 @@ class AlmacenAudio:
             yield datos, ruta
 
     @contextmanager
-    def usar(self, direccion: str) -> Iterator[tuple[AudioImportado | AudioTransportado, Path]]:
-        """Entrega un audio guardado, que no se borra mientras se usa."""
+    def usar(
+        self, direccion: str, marcar: bool = True
+    ) -> Iterator[tuple[AudioImportado | AudioTransportado, Path]]:
+        """Entrega un audio guardado, que no se borra mientras se usa.
+
+        Con `marcar`, pasa a ser el último usado.
+        """
         with self._cambio:
             guardado = self._guardados.get(direccion)
             if guardado is None or not guardado.ruta.is_file():
@@ -90,7 +118,8 @@ class AlmacenAudio:
                     "Esa canción ya no está disponible.",
                     "Vuelve a elegir el archivo original.",
                 )
-            self._marcar_usado(direccion)
+            if marcar:
+                self._marcar_usado(direccion)
             guardado.usos += 1
         try:
             yield guardado.datos, guardado.ruta
@@ -153,9 +182,17 @@ class AlmacenAudio:
             self._transportes[clave] = datos.audio
         return datos
 
-    def _guardar(self, datos: AudioImportado | AudioTransportado, resumen: str = "") -> None:
+    def _guardar(
+        self,
+        datos: AudioImportado | AudioTransportado,
+        resumen: str = "",
+        original: Path | None = None,
+    ) -> None:
         ruta = self._medios.buscar(datos.audio)
-        self._guardados[datos.audio] = _Guardado(datos, ruta, ruta.stat().st_size, resumen=resumen)
+        tamano = ruta.stat().st_size + (original.stat().st_size if original else 0)
+        self._guardados[datos.audio] = _Guardado(
+            datos, ruta, tamano, resumen=resumen, original=original
+        )
         self._hacer_sitio()
 
     def _marcar_usado(self, direccion: str) -> None:
@@ -179,6 +216,8 @@ class AlmacenAudio:
             self._borrar(direccion)
 
     def _borrar(self, direccion: str) -> None:
-        del self._guardados[direccion]
+        original = self._guardados.pop(direccion).original
+        if original:
+            self._medios.borrar(original)
         self._transportes = {c: d for c, d in self._transportes.items() if d != direccion}
         self._medios.retirar(direccion)

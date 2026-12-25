@@ -17,21 +17,26 @@ from pydantic import BaseModel
 from tubos import __version__
 from tubos.audio.almacen import AlmacenAudio
 from tubos.audio.demostracion import preparar_demostracion
-from tubos.audio.importacion import importar_audio
+from tubos.audio.importacion import copiar_original, importar_audio
 from tubos.audio.onda import crear_onda
 from tubos.audio.origenes import Origenes
 from tubos.audio.transporte import comprobar_peticion, comprobar_velocidad, transportar_audio
 from tubos.contratos import (
     AudioGuardado,
     AudioTransportado,
+    BusquedaCopia,
     CodificacionIniciada,
+    ContenidoProyecto,
     EleccionDestino,
     ErrorApi,
     Escena,
     EstadoAplicacion,
+    Hecho,
     ImportacionIniciada,
     Partitura,
     Proyecto,
+    ProyectoAbierto,
+    ProyectoGuardado,
     RecepcionVideo,
     Ritmo,
     Trabajo,
@@ -47,6 +52,7 @@ from tubos.exportacion.union import unir_video
 from tubos.instrumentos.tubos import tubos_diatonicos
 from tubos.musica.partitura import componer_escena
 from tubos.musica.ritmo import ajustar_tempo
+from tubos.proyecto import Cierre, Copias, Proyectos
 from tubos.servidor import Medios
 from tubos.trabajos import GestorTrabajos
 from tubos.trabajos.comprobacion import comprobar_programas
@@ -88,13 +94,22 @@ def _expuesto(metodo: Callable[..., BaseModel]) -> Callable[..., dict[str, Any]]
 
 class Puente:
     def __init__(
-        self, trabajos: GestorTrabajos, medios: Medios, destinos: Destinos, origenes: Origenes
+        self,
+        trabajos: GestorTrabajos,
+        medios: Medios,
+        destinos: Destinos,
+        origenes: Origenes,
+        origenes_proyecto: Origenes,
+        copias: Copias,
+        cierre: Cierre,
     ) -> None:
         self._trabajos = trabajos
         self._medios = medios
         self._almacen = AlmacenAudio(medios)
         self._destinos = destinos
         self._origenes = origenes
+        self._proyectos = Proyectos(medios, self._almacen, origenes_proyecto, destinos, copias)
+        self._cierre = cierre
         self._interfaz_lista = threading.Event()
 
     @_expuesto
@@ -128,13 +143,83 @@ class Puente:
 
         def importar(contexto: ContextoTrabajo) -> Proyecto:
             cancion = importar_audio(contexto, self._medios, origen)
-            self._almacen.guardar_cancion(cancion)
+            original = copiar_original(contexto, origen, cancion.sha256)
+            self._almacen.guardar_cancion(cancion, original)
             onda = crear_onda(contexto, self._medios, self._medios.buscar(cancion.audio))
             vacia = Partitura(ritmo=None, notas=[])
             escena = componer_escena(cancion.nombre, tubos_diatonicos(), vacia, cancion.duracion)
             return Proyecto(cancion=cancion, onda=onda, partitura=vacia, escena=escena)
 
         return ImportacionIniciada(job_id=self._trabajos.iniciar("importacion", importar))
+
+    @_expuesto
+    def abrir_proyecto(self) -> ImportacionIniciada:
+        """Pregunta qué proyecto abrir. El resultado del trabajo es un `ProyectoAbierto`."""
+        origen = self._proyectos.elegir_origen()
+        if origen is None:
+            return ImportacionIniciada(job_id=None)
+
+        def abrir(contexto: ContextoTrabajo) -> ProyectoAbierto:
+            return self._proyectos.abrir(contexto, origen)
+
+        return ImportacionIniciada(job_id=self._trabajos.iniciar("apertura", abrir))
+
+    @_expuesto
+    def elegir_archivo_proyecto(self, titulo: str) -> EleccionDestino:
+        """Pregunta dónde guardar el proyecto. El destino vale para guardarlo más veces."""
+        return EleccionDestino(destino=self._proyectos.elegir_destino(titulo))
+
+    @_expuesto
+    def guardar_proyecto(
+        self, audio: str, archivo: str, contenido: ContenidoProyecto
+    ) -> TrabajoIniciado:
+        """El resultado es un `ProyectoGuardado`.
+
+        `audio` es la dirección de la canción importada y `archivo`, el identificador que
+        dieron `abrir_proyecto` o `elegir_archivo_proyecto`.
+        """
+
+        def guardar(contexto: ContextoTrabajo) -> ProyectoGuardado:
+            return self._proyectos.guardar(contexto, audio, archivo, contenido)
+
+        return TrabajoIniciado(job_id=self._trabajos.iniciar("proyecto", guardar))
+
+    @_expuesto
+    def guardar_copia(self, audio: str, archivo: str, contenido: ContenidoProyecto) -> Hecho:
+        """La copia automática. `archivo` está vacío si el proyecto no se ha guardado nunca."""
+        self._proyectos.copiar(audio, archivo, contenido)
+        return Hecho()
+
+    @_expuesto
+    def anunciar_cambios(self, sin_guardar: bool) -> Hecho:
+        """Dice si al cerrar hay algo que perder. Si no lo hay, borra la copia automática."""
+        self._cierre.anunciar(sin_guardar)
+        if not sin_guardar:
+            self._proyectos.olvidar_cambios()
+        return Hecho()
+
+    @_expuesto
+    def buscar_copia(self) -> BusquedaCopia:
+        """La que quedó si la aplicación se cerró mal."""
+        return BusquedaCopia(copia=self._proyectos.buscar_copia())
+
+    @_expuesto
+    def recuperar_copia(self) -> TrabajoIniciado:
+        """El resultado es un `ProyectoAbierto`. La copia sigue ahí hasta que se descarta."""
+        return TrabajoIniciado(
+            job_id=self._trabajos.iniciar("recuperacion", self._proyectos.recuperar)
+        )
+
+    @_expuesto
+    def descartar_copia(self) -> Hecho:
+        self._proyectos.descartar_copia()
+        return Hecho()
+
+    @_expuesto
+    def cerrar_ventana(self) -> Hecho:
+        """Cierra sin preguntar. Lo que no esté guardado se pierde."""
+        self._cierre.permitir()
+        return Hecho()
 
     @_expuesto
     def componer_escena(
@@ -270,3 +355,9 @@ class Puente:
     @_expuesto
     def cancelar_trabajo(self, job_id: str) -> Trabajo:
         return self._trabajos.cancelar(job_id)
+
+    def _cerrar(self) -> None:
+        """Al terminar la aplicación. Si había cambios que nadie ha descartado, su copia queda."""
+        if not self._cierre.sin_guardar:
+            self._proyectos.olvidar_cambios()
+        self._proyectos.cerrar()

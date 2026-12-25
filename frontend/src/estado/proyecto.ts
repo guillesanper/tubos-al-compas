@@ -1,12 +1,30 @@
 import { create } from "zustand";
-import { abrirAudio, leerOnda } from "../audio/abrir";
+import { abrirAudio, leerAudio, leerOnda } from "../audio/abrir";
 import type { Reproductor } from "../audio/reproductor";
-import type { ApiPuente, ErrorApi, Escena, Partitura, Proyecto, Respuesta, Trabajo } from "../puente/contratos";
+import type {
+  ApiPuente,
+  ErrorApi,
+  Escena,
+  Partitura,
+  Proyecto,
+  ProyectoAbierto,
+  Respuesta,
+  Trabajo,
+} from "../puente/contratos";
 import { comoErrorApi, llamar, seguirTrabajo } from "../puente/puente";
 import type { DatosOnda } from "../ritmo/onda";
-import { type AspectoTubo, type AspectoTubos, personalizar } from "./tubos";
+import { type AspectoTubo, type AspectoTubos, leerAspecto, personalizar } from "./tubos";
+
+/** De dónde ha salido lo que está abierto. Es otro objeto cada vez que se abre algo. */
+export interface Apertura {
+  /** Nulo si es una canción o la demostración. */
+  guardado: ProyectoAbierto | null;
+  /** Viene de la copia automática: está sin guardar. */
+  recuperado: boolean;
+}
 
 interface Estado {
+  apertura: Apertura;
   /** Lo que está abierto. Se conserva si lo siguiente falla o se cancela. */
   proyecto: Proyecto | null;
   /** La del proyecto, con el título, los nombres y los colores elegidos. Es la que se dibuja. */
@@ -21,8 +39,13 @@ interface Estado {
   /** El que prepara la canción. Es nulo mientras se elige el archivo. */
   trabajo: Trabajo | null;
   error: ErrorApi | null;
-  elegirCancion: () => Promise<void>;
-  abrirDemostracion: () => Promise<void>;
+  elegirCancion: () => Promise<boolean>;
+  abrirDemostracion: () => Promise<boolean>;
+  /** Todas devuelven si se ha llegado a abrir. */
+  abrirProyecto: () => Promise<boolean>;
+  recuperarCopia: () => Promise<boolean>;
+  /** Cierra lo que haya abierto y empieza de cero. */
+  vaciar: () => void;
   cancelar: () => Promise<void>;
   cambiarTitulo: (titulo: string) => void;
   /** Lo transportado que está el audio que se oye. Las notas se ven en ese tono. */
@@ -34,6 +57,15 @@ interface Estado {
   restaurarTubos: () => void;
 }
 
+const NADA = {
+  proyecto: null,
+  escena: null,
+  reproductor: null,
+  onda: null,
+  titulo: "",
+  semitonos: 0,
+} as const;
+
 type Pedir = (api: ApiPuente) => Promise<Respuesta<{ job_id: string | null }>>;
 
 let peticion = 0;
@@ -43,26 +75,49 @@ let alDia: Promise<boolean> = Promise.resolve(true);
 export const escenaAlDia = (): Promise<boolean> => alDia;
 
 export const usarProyecto = create<Estado>()((poner, leer) => {
-  const abrir = async (pedir: Pedir) => {
-    if (leer().abriendo) return;
+  const cambiarLoAbierto = (nuevo: Partial<Estado>) => {
+    const anterior = leer().reproductor;
+    peticion++;
+    alDia = Promise.resolve(true);
+    poner(nuevo);
+    anterior?.cerrar().catch(console.error);
+  };
+
+  const abrir = async (pedir: Pedir, recuperado = false): Promise<boolean> => {
+    if (leer().abriendo) return false;
     poner({ abriendo: true, trabajo: null, error: null });
     try {
       const { job_id } = await llamar(pedir);
-      if (job_id === null) return;
+      if (job_id === null) return false;
       const final = await seguirTrabajo(job_id, (trabajo) => poner({ trabajo }));
-      if (final.estado !== "completado") return poner({ error: final.error });
-      const proyecto = final.resultado as Proyecto;
+      if (final.estado !== "completado") {
+        poner({ error: final.error });
+        return false;
+      }
+      const resultado = final.resultado as Proyecto | ProyectoAbierto;
+      const guardado = "contenido" in resultado ? resultado : null;
+      const proyecto = "contenido" in resultado ? resultado.proyecto : resultado;
       const onda = await leerOnda(proyecto.onda);
       const reproductor = await abrirAudio(proyecto.cancion.audio);
-      const anterior = leer().reproductor;
+      if (guardado) await ponerTransporte(reproductor, guardado);
+      // Con lo guardado vuelven sus tubos. Una canción nueva usa los que haya.
+      const aspecto = guardado ? leerAspecto(guardado.contenido.tubos) : leer().aspecto;
       const { titulo } = proyecto.escena;
-      const escena = componer(proyecto, titulo, leer().aspecto);
-      peticion++;
-      alDia = Promise.resolve(true);
-      poner({ proyecto, reproductor, onda, titulo, escena, semitonos: 0 });
-      anterior?.cerrar().catch(console.error);
+      const tono = guardado?.contenido.tono;
+      cambiarLoAbierto({
+        apertura: { guardado, recuperado },
+        proyecto,
+        reproductor,
+        onda,
+        titulo,
+        aspecto,
+        escena: componer(proyecto, titulo, aspecto),
+        semitonos: tono?.se_oye ? tono.semitonos : 0,
+      });
+      return true;
     } catch (fallo) {
       poner({ error: comoErrorApi(fallo) });
+      return false;
     } finally {
       poner({ abriendo: false });
     }
@@ -96,19 +151,22 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
   };
 
   return {
-    proyecto: null,
-    escena: null,
-    reproductor: null,
-    onda: null,
-    titulo: "",
+    ...NADA,
+    apertura: { guardado: null, recuperado: false },
     aspecto: {},
-    semitonos: 0,
     abriendo: false,
     trabajo: null,
     error: null,
 
     elegirCancion: () => abrir((api) => api.importar_cancion()),
     abrirDemostracion: () => abrir((api) => api.preparar_demostracion()),
+    abrirProyecto: () => abrir((api) => api.abrir_proyecto()),
+    recuperarCopia: () => abrir((api) => api.recuperar_copia(), true),
+    vaciar: () => {
+      if (leer().abriendo) return;
+      const apertura = { guardado: null, recuperado: false };
+      cambiarLoAbierto({ ...NADA, apertura, trabajo: null, error: null });
+    },
 
     cancelar: async () => {
       const { trabajo, abriendo } = leer();
@@ -144,4 +202,15 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
 
 function componer({ escena }: Proyecto, titulo: string, aspecto: AspectoTubos): Escena {
   return { ...personalizar(escena, aspecto), titulo: titulo.trim() };
+}
+
+async function ponerTransporte(reproductor: Reproductor, { transporte, contenido }: ProyectoAbierto) {
+  if (!transporte) return;
+  try {
+    reproductor.ponerTransportada(await leerAudio(reproductor.contexto, transporte.audio));
+  } catch (fallo) {
+    await reproductor.cerrar();
+    throw fallo;
+  }
+  if (!contenido.tono?.se_oye) reproductor.escuchar("original");
 }

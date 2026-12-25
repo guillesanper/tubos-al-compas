@@ -110,7 +110,17 @@ export const usarTransporte = create<Estado>()((poner, leer) => ({
 }));
 
 usarProyecto.subscribe((ahora, antes) => {
-  if (ahora.reproductor !== antes.reproductor) usarTransporte.setState(SIN_TRANSPORTAR);
+  if (ahora.reproductor === antes.reproductor) return;
+  usarTransporte.setState(SIN_TRANSPORTAR);
+  const { guardado } = ahora.apertura;
+  const tono = guardado?.contenido.tono;
+  if (!tono) return;
+  usarTransporte.setState({
+    semitonos: tono.semitonos,
+    variante: tono.variante,
+    resultado: guardado.transporte,
+    version: tono.se_oye ? "transportada" : "original",
+  });
 });
 
 /** Dirección del audio que se oye, para que el vídeo lleve el mismo. */

@@ -231,6 +231,18 @@ el vídeo, cada bloque llega a su tubo con la música, y se oye la canción sin 
 saltos. Más despacio, la canción suena en el mismo tono y las notas siguen con ella. Al volver a una
 velocidad ya usada, no tarda. El vídeo sale entero, a la velocidad normal y sin el sonido de las notas.
 
+### 4.12. Guardar y recuperar
+
+1. Escribe unas notas, cambia el tono y pulsa **Guardar…**. Elige una carpeta.
+2. Pulsa **Nuevo** y después **Abrir proyecto…**, y elige el archivo.
+3. Cambia algo y cierra la ventana con la X. Pulsa **Cancelar**.
+4. Espera 30 segundos. En el Administrador de tareas, elige «Tubos al compás» y **Finalizar tarea**.
+5. Abre la aplicación y pulsa **Recuperar**.
+6. Copia el archivo `.tubos` a otro equipo que tenga la aplicación y ábrelo.
+
+**Resultado esperado:** al abrirlo está todo como lo dejaste: la canción, el tono, las notas, los tubos y el
+fondo. Al cerrar pregunta si quieres guardar. Lo recuperado tiene el último cambio.
+
 ## 5. Cerrar, actualizar y desinstalar
 
 ### 5.1. Cerrar a mitad

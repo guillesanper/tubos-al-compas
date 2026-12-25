@@ -485,3 +485,32 @@ input[type="radio"] {
     align-items: start;
   }
 }
+
+.estado-proyecto {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.recuperacion,
+dialog[open] {
+  display: grid;
+  gap: 1rem;
+}
+
+.recuperacion {
+  border-left: 4px solid currentColor;
+  padding-left: 1rem;
+}
+
+dialog {
+  background: var(--papel);
+  border: 0;
+  border-radius: 0.75rem;
+  color: inherit;
+  max-width: 34rem;
+  padding: 1.5rem;
+}
+
+dialog::backdrop {
+  background: rgb(9 12 21 / 55%);
+}

@@ -93,6 +93,7 @@ class Aplicacion:
     canciones: list = field(default_factory=list)
     destinos: list = field(default_factory=list)
     propuestos: list = field(default_factory=list)
+    proyectos: list = field(default_factory=list)
 
     def preguntar_destino(self, carpeta, nombre):
         self.propuestos.append(nombre)
@@ -133,8 +134,14 @@ class Aplicacion:
         ruta = ruta or self.crear_cancion()
         self.canciones.append(ruta)
         self.pagina.pulsar("Elegir otra canción…" if self.hay_cancion() else "Elegir canción…")
+        self.no_guardar()
         self.pagina.esperar_texto(ruta.stem)
         self.pagina.esperar("!document.querySelector('progress')")
+
+    def no_guardar(self):
+        """Si pregunta por los cambios, los pierde."""
+        if self.pagina.evaluar("document.querySelector('dialog[open]') !== null"):
+            self.pagina.pulsar("No guardar")
 
     def hay_cancion(self):
         return "Elegir otra canción…" in self.pagina.texto()
@@ -176,7 +183,10 @@ def aplicacion(puerto, tmp_path):
     with conectar(puerto) as pagina:
         app = Aplicacion(pagina, "", None, carpeta, tmp_path / "temporales")
         with servir_aplicacion(
-            app.temporales, lambda _: app.canciones.pop(0), app.preguntar_destino
+            app.temporales,
+            lambda _: app.canciones.pop(0),
+            app.preguntar_destino,
+            lambda _: app.proyectos.pop(0),
         ) as (direccion, puente):
             app.direccion, app.puente = direccion, puente
             cargar(pagina, direccion)
@@ -272,6 +282,7 @@ def test_cerrar_los_dialogos_sin_elegir_no_cambia_nada(aplicacion):
     app.transportar()
     app.canciones.append(None)
     pagina.pulsar("Elegir otra canción…")
+    app.no_guardar()
     app.esperar_dialogos()
     pagina.esperar(f"({_ACTIVO})('Elegir otra canción…')")
     assert "Transportada (+2" in pagina.texto()
@@ -312,6 +323,7 @@ def test_cada_error_se_ve_y_se_puede_seguir(aplicacion, monkeypatch):
     # Otra canción que falla no quita la que hay ni su resultado.
     app.canciones.append(mala)
     pagina.pulsar("Elegir otra canción…")
+    app.no_guardar()
     pagina.esperar_texto("«mala.mp3» no es una canción")
     assert "Canción de prueba" in pagina.texto()
     assert "Transportada (+2" in pagina.texto()
@@ -489,6 +501,7 @@ def test_se_guarda_lo_pedido_aunque_se_abra_otra_cancion(aplicacion, monkeypatch
     pagina.esperar("!!document.querySelector('progress')")
     app.canciones.append(app.crear_cancion("Otra.wav", segundos=8, semilla=2))
     pagina.pulsar("Elegir otra canción…")
+    app.no_guardar()
     pagina.esperar_texto("Otra (0:08)")
     app.transportar(3)
     seguir.set()
@@ -602,7 +615,8 @@ def test_la_demostracion_sustituye_a_la_cancion_y_se_exporta(aplicacion):
     app.abrir()
     app.transportar()
     app.reproducir()
-    pagina.pulsar("Abrir la demostración", veces=3)
+    pagina.pulsar("Abrir la demostración")
+    app.no_guardar()
     pagina.esperar_texto("Himno de la alegría")
     # La anterior se ha callado, y no queda nada de ella.
     assert pagina.esta("Reproducir")
@@ -1154,3 +1168,128 @@ def test_el_piano_suena_al_pulsarlo_y_las_notas_al_ponerlas(aplicacion):
     assert medir(lambda: pagina.teclear("ArrowUp")) == 73
     time.sleep(0.5)
     assert medir(lambda: pagina.teclear("ArrowRight")) is None
+
+
+def _capturar(pagina, destino):
+    imagen = pagina.pedir("Page.captureScreenshot")["data"]
+    destino.write_bytes(base64.b64decode(imagen))
+
+
+def _escribir_melodia(app):
+    """Una canción transportada, con ritmo, dos notas, otro título y otro fondo."""
+    pagina = app.pagina
+    app.abrir()
+    app.transportar(2)
+    _escribir_tempo(pagina, "97,3")
+    _esperar_piano_roll(pagina)
+    pagina.evaluar("document.querySelector('.piano-roll').focus()")
+    for i in range(2):
+        pagina.teclear("Enter")
+        pagina.esperar_texto(f"{i + 1} nota")
+        pagina.teclear("ArrowRight", 2)
+    pagina.pulsar("Blanco")
+    pagina.esperar_texto("hay cambios sin guardar")
+
+
+_DIBUJO = "document.querySelector('.marco canvas').toDataURL()"
+
+
+def _dibujo(pagina):
+    """La vista previa, cuando ha dejado de cambiar."""
+    anterior = None
+    fin = time.monotonic() + 30
+    while (actual := pagina.evaluar(_DIBUJO)) != anterior:
+        assert time.monotonic() < fin
+        anterior = actual
+        time.sleep(0.3)
+    return actual
+
+
+def test_un_proyecto_se_guarda_y_se_abre_igual(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    _escribir_melodia(app)
+    antes = _dibujo(pagina)
+    ruta = app.carpeta / "Mi melodía.tubos"
+    app.destinos.append(ruta)
+    pagina.teclear("s", con=CONTROL)
+    pagina.esperar_texto("Mi melodía.tubos: guardado")
+    assert app.propuestos[-1] == "Canción de prueba.tubos"
+
+    pagina.pulsar("Nuevo")
+    pagina.esperar_texto("Elegir canción…")
+    assert "Mi melodía" not in pagina.texto()
+    assert "2 notas" not in pagina.texto()
+
+    app.proyectos.append(ruta)
+    pagina.pulsar("Abrir proyecto…")
+    pagina.esperar_texto("Mi melodía.tubos: guardado", 60)
+    pagina.esperar_texto("2 notas.")
+    assert "Transportada (+2" in pagina.texto()
+    assert _dibujo(pagina) == antes
+
+    # Con cambios, pregunta. Cancelar no quita nada y guardar los conserva.
+    pagina.pulsar("Oscuro")
+    pagina.esperar_texto("hay cambios sin guardar")
+    pagina.pulsar("Nuevo")
+    pagina.pulsar("Cancelar", dentro="dialog")
+    assert "2 notas." in pagina.texto()
+    pagina.pulsar("Nuevo")
+    pagina.teclear("Escape")
+    pagina.esperar("!document.querySelector('dialog[open]')")
+    antes = _dibujo(pagina)
+    pagina.pulsar("Nuevo")
+    if carpeta := os.environ.get("TUBOS_CAPTURAS"):
+        _capturar(pagina, Path(carpeta) / "pregunta.png")
+    pagina.pulsar("Guardar y seguir")
+    pagina.esperar_texto("Elegir canción…")
+    app.proyectos.append(ruta)
+    pagina.pulsar("Abrir proyecto…")
+    pagina.esperar_texto("Mi melodía.tubos: guardado", 60)
+    assert _dibujo(pagina) == antes
+
+    # Uno que no vale se explica, y sigue abierto lo que había.
+    malo = app.carpeta / "malo.tubos"
+    malo.write_bytes(b"no es un proyecto")
+    app.proyectos.append(malo)
+    pagina.pulsar("Abrir proyecto…")
+    pagina.esperar_texto("«malo.tubos» no es un proyecto")
+    assert "Mi melodía.tubos: guardado" in pagina.texto()
+
+
+def test_si_se_cierra_mal_se_recupera_lo_hecho(aplicacion, tmp_path):
+    app, pagina = aplicacion, aplicacion.pagina
+    _escribir_melodia(app)
+    antes = _dibujo(pagina)
+    copias = app.temporales / "copias"
+    ultimo = time.monotonic()
+    fin = ultimo + 30
+    while not list(copias.glob("copia-*/copia.json")):
+        assert time.monotonic() < fin, "No se ha hecho la copia"
+        time.sleep(0.05)
+    print(f"La copia está hecha a los {time.monotonic() - ultimo:.1f} s del último cambio")
+    # Al terminar el proceso, el sistema suelta la copia.
+    app.puente._proyectos.cerrar()
+
+    otra = tmp_path / "otra sesión"
+    with servir_aplicacion(otra, lambda _: None, app.preguntar_destino, copias=copias) as (
+        direccion,
+        _,
+    ):
+        cargar(pagina, direccion)
+        pagina.esperar_texto("se cerró con cambios sin guardar")
+        if carpeta := os.environ.get("TUBOS_CAPTURAS"):
+            _capturar(pagina, Path(carpeta) / "recuperar.png")
+        pagina.pulsar("Recuperar")
+        pagina.esperar_texto("Proyecto nuevo: hay cambios sin guardar", 60)
+        pagina.esperar_texto("2 notas.")
+        assert _dibujo(pagina) == antes
+        pagina.esperar("!document.querySelector('.recuperacion')")
+        ruta = app.carpeta / "Recuperada.tubos"
+        app.destinos.append(ruta)
+        pagina.pulsar("Guardar…")
+        pagina.esperar_texto("Recuperada.tubos: guardado")
+        fin = time.monotonic() + 10
+        while list(copias.iterdir()):
+            assert time.monotonic() < fin, "Al guardar no se borran las copias"
+            time.sleep(0.05)
+        pagina.pedir("Page.navigate", url="about:blank")

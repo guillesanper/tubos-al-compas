@@ -1,3 +1,4 @@
+import { usarArchivo } from "../estado/archivo";
 import { usarProyecto } from "../estado/proyecto";
 import { usarTransporte } from "../estado/transporte";
 import { Avance } from "./Avance";
@@ -9,6 +10,8 @@ import { formatearTiempo } from "./tiempo";
 export function PanelCancion() {
   const { proyecto, titulo, abriendo, trabajo, error } = usarProyecto();
   const { elegirCancion, abrirDemostracion, cancelar, cambiarTitulo } = usarProyecto.getState();
+  const { conPermiso } = usarArchivo.getState();
+  const guardando = usarArchivo((estado) => estado.guardando);
   const transportando = usarTransporte((estado) => estado.transportando);
   // Cuando el trabajo ya ha terminado queda abrir el audio, y eso no se puede cancelar.
   const preparada = trabajo?.estado === "completado";
@@ -25,6 +28,7 @@ export function PanelCancion() {
             <span>Título del vídeo</span>
             <input
               type="text"
+              maxLength={200}
               value={titulo}
               onChange={(evento) => cambiarTitulo(evento.target.value)}
             />
@@ -49,16 +53,16 @@ export function PanelCancion() {
           <button
             type="button"
             className={proyecto ? "secundario" : undefined}
-            disabled={abriendo || transportando}
-            onClick={() => void elegirCancion()}
+            disabled={abriendo || transportando || guardando}
+            onClick={() => conPermiso(elegirCancion)}
           >
             {proyecto ? "Elegir otra canción…" : "Elegir canción…"}
           </button>
           <button
             type="button"
             className="secundario"
-            disabled={abriendo || transportando}
-            onClick={() => void abrirDemostracion()}
+            disabled={abriendo || transportando || guardando}
+            onClick={() => conPermiso(abrirDemostracion)}
           >
             Abrir la demostración
           </button>

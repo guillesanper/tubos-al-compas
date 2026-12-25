@@ -122,3 +122,26 @@ def importar_audio(contexto: ContextoTrabajo, medios: Medios, origen: Path) -> A
     return AudioImportado(
         nombre=origen.stem, audio=medios.publicar(canonico), duracion=duracion, sha256=sha256
     )
+
+
+def copiar_original(contexto: ContextoTrabajo, origen: Path, sha256: str) -> Path:
+    """Copia el archivo del usuario, que luego puede moverlo o borrarlo."""
+    copia = contexto.carpeta / f"original{origen.suffix}"
+    resumen = hashlib.sha256()
+    try:
+        with origen.open("rb") as entrada, copia.open("xb") as salida:
+            while trozo := entrada.read(_LEER_DE_UNA_VEZ):
+                contexto.comprobar_cancelacion()
+                resumen.update(trozo)
+                salida.write(trozo)
+        if resumen.hexdigest() == sha256:
+            return copia
+        motivo = None
+    except OSError as fallo:
+        motivo = fallo
+    raise ErrorTubos(
+        "audio_sin_acceso",
+        f"No se puede copiar «{origen.name}».",
+        "Comprueba que sigue en su sitio, que no lo está cambiando otro programa y que queda "
+        "espacio en el disco.",
+    ) from motivo
