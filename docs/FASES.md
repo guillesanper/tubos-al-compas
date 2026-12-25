@@ -444,10 +444,23 @@ Trabajo en: `backend/tubos/audio`.
 
 **Terminada si:** duración a menos de 10 ms, dos canales y error menor de 5 cents.
 
-**Medida:** un tono de 4 segundos, distinto en cada canal, subido y bajado 2 semitonos con las tres
-variantes, sale con el número exacto de muestras y un error máximo de 0,06 cents. Es igual en
-Linux, con la 3.3, y en Windows, con la 4.0
-([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51695030683)).
+**Medidas**, con la 3.3 en Linux y la 4.0 en Windows:
+
+| Criterio | R2 (rápida) | R3 (fina) | R3 con formantes |
+|---|---|---|---|
+| Diferencia de duración, de −12 a +12 | 0 muestras | 0 muestras | 0 muestras |
+| Error de afinación máximo, de −12 a +12 | 0,15 cents | 0,15 cents | 0,15 cents |
+| Desfase de un golpe hasta ±2 semitonos | 3 ms | 0,5 ms | 0,6 ms |
+| Tiempo por minuto de canción en Linux | 1,3 a 1,5 s | 4,2 a 5,6 s | 4,6 a 6 s |
+| Tiempo por minuto de canción en Windows (Actions) | 1,8 a 2 s | 7,6 a 8,8 s | 8,7 a 10,4 s |
+| Memoria en Windows, 10 minutos | 62 MB | 56 MB | 54 MB |
+
+Los dos canales no se mezclan ni se cambian: si uno está en silencio, sale en silencio. En una canción
+de una hora (Linux) no hay muestras de más ni deriva, y la memoria no pasa de 125 MB. El desfase es
+igual al principio y al final. El original conserva su SHA-256.
+
+**Con R2 el desfase crece con el salto:** 8 ms a −5, unos −11 ms a +12 y 24 ms a −12. A partir de −10
+pasa de un fotograma a 60 por segundo. Es del propio motor. R3 no llega a 4 ms en ningún tono.
 
 Lo que se decidió:
 
@@ -465,25 +478,31 @@ Lo que se decidió:
   segunda.
 - **Con 0 semitonos no se usa Rubber Band:** el resultado es el propio WAV canónico.
 - Se admiten de −12 a 12 semitonos, enteros.
-- **Volumen:** si al cambiar el tono el sonido satura, Rubber Band vuelve a empezar con menos
-  volumen, hasta 2,5 dB menos. Pasa con canciones grabadas muy alto. Se deja así porque la otra
-  opción es distorsionar, pero al comparar de oído la transportada puede sonar más baja.
+- **Volumen:** al cambiar el tono crecen los picos. Rubber Band solo baja el volumen 2,5 dB y lo que
+  sobra lo recorta sin avisar, y se oía distorsionado. Ahora trabaja con una copia de 32 bits con 18 dB
+  de margen, y al final se baja el volumen de toda la canción, lo justo y solo si hace falta. Por eso
+  una canción muy fuerte puede quedar algo más baja.
+- **Sonidos muy cortos:** R3 no devuelve nada con pocas muestras. Se rellenan con silencio hasta un
+  segundo y después se recorta. Funciona desde una sola muestra.
+- El límite es de 3 horas por canción.
 - Rubber Band recibe rutas relativas. Abre los archivos con funciones que en Windows no entienden
   todas las letras, y la ruta contiene el nombre del usuario.
 - El progreso es igual en la 3.3 y en la 4.0: su programa es el mismo salvo el año del aviso de
-  derechos. Escribe «Pass 1» y «Pass 2», cada uno con su porcentaje, y los repite si baja el volumen.
+  derechos. Escribe «Pass 1» y «Pass 2», cada uno con su porcentaje.
 
 Para las fases siguientes:
 
 - `transportar_cancion(audio, semitonos, variante)` inicia el trabajo. `audio` es la dirección que
   dio la importación: con la de un transporte da un error. El resultado es un `AudioTransportado`.
-- Un minuto de canción tarda unos 1,5 s con R2 y de 6 a 8 s con R3, en el equipo de Linux.
 - Para leer un audio desde un trabajo, `almacen.usar(direccion)`: mientras dura, no se borra.
 - La demostración no pasa por el almacén: su audio se queda hasta cerrar.
 
-Sin probar: canciones reales, la calidad de oído, canciones de más de un minuto, el disco lleno de
-verdad (se simula), varias canciones hasta llegar a 1 GB, y un usuario de Windows con letras
-fuera del alfabeto latino.
+Probado también: disco lleno de verdad en cada paso (Linux), carpeta de solo lectura, cancelar a
+medias, dos peticiones iguales a la vez, archivos de la caché a medias, dañados o borrados, llegar al
+límite sin borrar lo que se usa, y rutas con espacios, tildes, cirílico y japonés.
+
+Sin probar: canciones reales y la calidad de oído. Un usuario de Windows con letras fuera del alfabeto
+latino.
 
 ### 4C. Pantalla de transporte
 
@@ -493,11 +512,17 @@ Trabajo en: `frontend/src/ui`, `estado` y `audio`.
 
 **Terminada si:** el flujo completo funciona y el autor aprueba la calidad de oído.
 
-**Comprobado:** el flujo completo, una vez, en Chromium en Linux con el backend real y su CSP, sin
-errores en la consola: importar un MP3 de un minuto, transportarlo, cancelar, repetir, cambiar de
-versión mientras suena, guardar y restaurar. El diálogo del sistema estaba simulado. Las pruebas
-pasan en Linux y Windows
-([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51696083394)).
+**Comprobado:** `pruebas/test_pantalla.py` maneja la pantalla en un navegador con el backend real, en
+Chrome en Linux y en Edge en Windows. Los diálogos del sistema están simulados; los de Windows los usa
+`herramientas/recorrido.py` con la aplicación empaquetada.
+
+- El flujo completo, con errores y cancelaciones en cada paso, pulsaciones repetidas, cambio de canción
+  a mitad y diálogos cerrados sin elegir.
+- **Al comparar no salta:** 0 muestras de diferencia en 8 cambios.
+- El audio guardado es igual, byte a byte, al que se oye. Si falla el guardado, el archivo anterior
+  sigue entero.
+- Se puede usar solo con el teclado y en la ventana más pequeña, de 960×640.
+- La demostración y la exportación del vídeo siguen funcionando.
 
 Lo que se decidió:
 
@@ -522,8 +547,9 @@ Para las fases siguientes:
 - `elegir_destino_audio(titulo)` y `guardar_audio(audio, destino)` son las funciones nuevas del
   puente. Por él solo van direcciones e identificadores.
 
-Sin probar: la calidad de oído, que tiene que aprobar el autor; la comparación con altavoces; la
-pantalla en WebView2; los diálogos de Windows para elegir y guardar; y canciones largas.
+Sin probar: la calidad de oído, que tiene que aprobar el autor, y la comparación con altavoces. Con una
+pantalla de 1080p al 150 % la ventana inicial, de 1280×800, no cabe entera: hay que ver cómo queda en
+el equipo del autor.
 
 ## Bloque 5. Instalador
 
@@ -536,10 +562,17 @@ Leer: plan, sección 6 (bloque 5). Trabajo en: `instalador`.
 
 **Terminada si:** Actions arranca el paquete con `--comprobar-arranque`.
 
-**Comprobado:** Actions crea el paquete en 20 s y lo arranca en 4 s, en WebView2 y sin Python, Node
-ni los programas externos en el PATH
-([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51696858520)). Ocupa
-170 MB, casi todos de FFmpeg.
+**Comprobado en Actions**, con la aplicación empaquetada en `C:\Programas de José\Tubos al compás` y sin
+Python, Node ni los programas externos en el PATH
+([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51761172930)):
+
+- `herramientas/recorrido.py` importa un MP3, lo transporta con las tres calidades, lo compara, guarda
+  el audio y exporta un vídeo, con los diálogos de Windows y en una carpeta con espacios y tildes. Usa
+  sus propios FFmpeg y Rubber Band. Al cerrarla a mitad de un transporte no quedan procesos ni
+  temporales.
+- `herramientas/averias.py` lee los avisos que salen sin consola: si falta WebView2 (simulado en el
+  registro de Windows), si falta la interfaz y si no se puede escribir en la carpeta de datos.
+- Ocupa 168 MB, casi todos de FFmpeg.
 
 Lo que se decidió:
 
@@ -555,18 +588,20 @@ Lo que se decidió:
 - La versión instalada solo usa sus propios programas, nunca los del PATH.
 - **Licencias:** están en la carpeta `licencias`, con un `LEEME.txt` que dice de dónde sale cada
   componente. `instalador/licencias.py` falla si alguno no tiene texto. `sndfile.dll` lleva dentro
-  LAME, mpg123, FLAC, Ogg, Vorbis y Opus, y sus licencias también están.
+  LAME, mpg123, FLAC, Ogg, Vorbis y Opus, y sus licencias también están. Las de lo que incorpora
+  Python (Expat, zlib y otras) se añaden aparte, porque su `LICENSE.txt` no las trae.
+- **Las herramientas de desarrollo no entran:** `ajenos()` las excluye todas. NumPy arrastraba psutil.
 
 Para las fases siguientes:
 
 - `instalador/compilar.ps1` deja el paquete en `build\paquete\TubosAlCompas`, y
   `instalador/comprobar.ps1` arranca cualquier copia y muestra su registro.
-- Una dependencia nueva de Python o de la interfaz entra sola en el paquete y en las licencias. Un
+- Una dependencia nueva de Python (en `dependencies`) o de la interfaz entra sola en el paquete y en las licencias. Un
   programa externo nuevo hay que añadirlo en `instalador/tubos.spec`.
 - El ejecutable tiene el icono de PyInstaller. Falta uno propio.
 
-Sin probar: el cuadro de los errores y el aviso de WebView2 en un Windows de verdad (las pruebas los
-simulan), importar, transportar y exportar desde el paquete, y un equipo sin Python ni Node.
+Sin probar: un Windows 11 de verdad, sin Python ni Node. Actions usa Windows Server 2025, y ahí WebView2
+está instalado: su falta se simula.
 
 ### 5B. MSI
 

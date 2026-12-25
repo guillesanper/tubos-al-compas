@@ -21,14 +21,20 @@
 | Transportar una canción y medir el tiempo, la memoria y el desfase | `uv run python herramientas/transporte.py "canción.mp3"`. Sin archivo, crea una de 10 minutos; `--segundos` y `--semitonos` lo cambian |
 | Crear el paquete de Windows | `powershell -ExecutionPolicy Bypass -File instalador\compilar.ps1`, después de `preparar.ps1` (lo deja en `build\paquete`) |
 | Crear el MSI | `powershell -ExecutionPolicy Bypass -File instalador\compilar-msi.ps1`, después de crear el paquete. Necesita .NET (`winget install Microsoft.DotNet.SDK.8`) y descarga WiX. Lo deja en `build\TubosAlCompas.msi` |
+| Usar la aplicación empaquetada como un usuario | `uv run python herramientas/recorrido.py ruta\al\TubosAlCompas.exe`, solo en Windows |
+| Leer los avisos de un arranque estropeado | `uv run python herramientas/averias.py ruta\al\TubosAlCompas.exe`, solo en Windows y como administrador |
+| Instalar, actualizar y desinstalar buscando restos | `uv run python herramientas/instalacion.py anterior.msi nueva.msi`. Solo en Actions: quita la aplicación si está instalada |
 | Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
 rápida, pero no equivale a probar en WebView2.
 
 `uv run pytest` exporta vídeos cortos de verdad y maneja la interfaz en un navegador: necesita
-FFmpeg, npm, Chrome, Chromium o Edge con H.264, y la interfaz compilada. La medida de 5 minutos no está en las pruebas: en Actions es
-un flujo aparte, «Medida de 5 minutos», que se inicia a mano.
+FFmpeg, npm, Chrome, Chromium o Edge con H.264, y la interfaz compilada.
+
+En Actions hay dos flujos más, que se inician a mano: «Medida de 5 minutos» y «Pruebas a fondo». Este
+último recorre la aplicación empaquetada, prueba el instalador con dos versiones y un usuario sin
+permisos, y transporta canciones largas. Se puede elegir solo una parte.
 
 ## Cómo está organizado
 

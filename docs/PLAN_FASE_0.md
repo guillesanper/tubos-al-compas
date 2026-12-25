@@ -191,3 +191,45 @@ modo aula, proyectos `.tubos` y modelos de inteligencia artificial.
 
 El documento de requisitos original está incompleto a partir de la sección 12,
 "Modo aula". Pedir el resto al autor antes de diseñar la fase 1.
+
+## 9. Mejoras visuales, pendientes de empezar
+
+Pedidas por el autor al cerrar la fase 0. Todavía no se ha construido nada.
+
+### V1. Tubos más bonitos
+
+Como inspiración, los vídeos *play along* con tubos que indicó el autor («Boomwhackers, Emil, play
+along»), por lo cuidados que se ven los tubos. Según la sección 1, el diseño tiene que ser propio: no se
+copian sus dibujos, personajes, fondos ni logotipos.
+
+Antes de empezar, el autor aporta el enlace y dos o tres capturas, y dice qué le gusta de cada una.
+
+- Tubos que parezcan de plástico: volumen con degradados, un brillo a lo largo, boca abierta arriba y
+  sombra suave, en vez del relleno plano con borde de ahora.
+- Bloques que caen a juego con su tubo, y un golpe más vistoso: el tubo se mueve un poco y salta un
+  destello.
+- Sol se sigue distinguiendo de Fa sin depender del color, y los nombres se leen a distancia.
+- Los colores siguen siendo configurables: brillos y sombras se calculan a partir del color del tubo.
+- Se presentan dos o tres propuestas en imagen para que el autor elija antes de construir la definitiva.
+
+Se cambia en `frontend/src/motor-animacion`, así que la vista previa y el vídeo mejoran a la vez.
+
+**Superado si:** el autor aprueba el aspecto en la aplicación y en un vídeo proyectado, `dibujar` sigue
+siendo una función pura, la mediana a 1080p no pasa de 8 ms y no empeora la sincronía.
+
+### V2. Imagen de fondo del vídeo
+
+- Elegir una imagen PNG, JPG o WebP con el diálogo de Windows, verla en la vista previa y quitarla.
+- Encaje: rellenar recortando, sin deformarla. Un control la aclara u oscurece, para que se lean los
+  tubos, las líneas y el título.
+- La imagen llega por el servidor local, nunca en Base64 por el puente. Se respeta la orientación de las
+  fotos y se reduce una sola vez, no en cada fotograma.
+- El mismo fondo por las dos vías de exportación, WebCodecs y FFmpeg.
+- Errores claros si el archivo no es una imagen, está dañado o es demasiado grande. El original no se
+  modifica.
+
+**Superado si:** el vídeo sale con el mismo fondo que la vista previa por las dos vías, los textos se leen
+con fotos claras y oscuras, y la mediana a 1080p no pasa de 8 ms.
+
+**Por decidir con el autor:** si el fondo se recuerda entre sesiones o por canción, y si hacen falta
+fondos incluidos. Si los hay, tienen que ser propios o de licencia libre, y anotarse.
