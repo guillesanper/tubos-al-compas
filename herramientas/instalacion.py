@@ -52,8 +52,8 @@ def msi(opcion: str, archivo: Path, *, ventana: bool = False, limite: float = 18
                 if dialogo not in vistos:
                     vistos.add(dialogo)
                     print(f"  Windows pregunta: {partes}")
-                    if botones:
-                        ventanas.aceptar(dialogo)
+                if botones:
+                    ventanas.aceptar(dialogo)
         time.sleep(1)
     print(f"  msiexec {opcion} {archivo.name}: código {proceso.returncode}", flush=True)
     if proceso.returncode not in (0, _REINICIAR):

@@ -10,6 +10,7 @@ _CERRAR = 0x0010
 _ORDEN = 0x0111
 _SELECCIONAR = 0x00B1
 _LETRA = 0x0102
+_PULSAR = 0x00F5
 _LEER_TEXTO = 0x000D
 _CLASE_DIALOGO = "#32770"
 
@@ -92,8 +93,10 @@ def contenido(dialogo: int) -> list[tuple[str, str]]:
 
 
 def aceptar(dialogo: int) -> None:
-    """Pulsa el botón que está elegido al abrirse."""
-    _user32.PostMessageW(dialogo, _ORDEN, ACEPTAR, 0)
+    """Pulsa «Aceptar». Los diálogos del instalador numeran sus botones a su manera."""
+    for hija in _recorrer(dialogo):
+        if _clase(hija) == "Button" and _texto(hija).replace("&", "") in ("Aceptar", "OK"):
+            _user32.PostMessageW(hija, _PULSAR, 0, 0)
 
 
 def esperar_dialogo(pid: int, limite: float = 30) -> int:
