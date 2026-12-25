@@ -47,6 +47,20 @@ def _dependencias(paquete: str) -> set[str]:
     return encontradas
 
 
+def ajenos() -> list[str]:
+    """Los módulos instalados que no son de la aplicación, como los de desarrollo.
+
+    PyInstaller recoge también lo que una biblioteca usa solo si lo encuentra. NumPy, por
+    ejemplo, usa psutil en sus propias pruebas, y acabaría en el paquete sin su licencia.
+    """
+    propios = _dependencias("tubos-al-compas") | {"tubos-al-compas"}
+    return sorted(
+        modulo
+        for modulo, paquetes in metadatos.packages_distributions().items()
+        if not {paquete.lower().replace("_", "-") for paquete in paquetes} & propios
+    )
+
+
 def _copiar(archivos: list[Path], destino: Path) -> None:
     if not archivos:
         raise SystemExit(

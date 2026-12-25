@@ -4,7 +4,8 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(SPECPATH).parent
-sys.path.insert(0, str(RAIZ / "backend"))
+sys.path[:0] = [str(RAIZ / "backend"), str(RAIZ / "instalador")]
+from licencias import ajenos  # noqa: E402
 from tubos import __version__  # noqa: E402
 
 NOMBRE = "TubosAlCompas"
@@ -52,7 +53,7 @@ analisis = Analysis(
     [str(RAIZ / "instalador" / "arranque.py")],
     pathex=[str(RAIZ / "backend")],
     datas=[(str(RAIZ / "frontend" / "dist"), "frontend/dist")],
-    excludes=["tkinter"],
+    excludes=["tkinter", *ajenos()],
 )
 # La biblioteca para Android de pywebview.
 datos = [dato for dato in analisis.datas if not dato[0].endswith(".jar")]
