@@ -190,12 +190,14 @@ Análisis musical, detección de acordes, editor, grabación de golpes, generado
 modo aula, proyectos `.tubos` y modelos de inteligencia artificial.
 
 El documento de requisitos original está incompleto a partir de la sección 12,
-"Modo aula". Pedir el resto al autor antes de diseñar la fase 1.
+"Modo aula". El autor ha pedido planear la fase 1 sin él: está en el
+[plan de la fase 1](PLAN_FASE_1.md).
 
 ## 9. Mejoras visuales
 
 Pedidas por el autor al cerrar la fase 0. V1 está construida, pendiente de que el autor apruebe el
-aspecto. V2 no se empieza hasta entonces.
+aspecto. V2 no se empieza hasta entonces, y va después del piano roll: es la fase 9 del
+[plan de la fase 1](PLAN_FASE_1.md).
 
 ### V1. Tubos más bonitos
 

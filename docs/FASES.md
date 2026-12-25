@@ -29,6 +29,9 @@ se entrega al autor el texto de relevo.
 | 5B | MSI | Hecha, pendiente de que el autor la apruebe |
 | V1 | Tubos más bonitos, en la sección 9 del [plan](PLAN_FASE_0.md) | Hecha, pendiente de que el autor la apruebe |
 
+Las fases de la 6A a la 10 están propuestas en el [plan de la fase 1](PLAN_FASE_1.md). No se empiezan
+hasta que el autor lo apruebe.
+
 ## Bloque 2. Animación y audio
 
 ### 2A. Tiempo, tubos y escena

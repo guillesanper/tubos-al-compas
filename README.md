@@ -33,7 +33,7 @@ uv run tubos
 ## Más información
 
 - [Desarrollo](docs/DESARROLLO.md): comandos, estructura, decisiones y reglas.
-- [Plan de la fase 0](docs/PLAN_FASE_0.md).
+- [Plan de la fase 0](docs/PLAN_FASE_0.md) y [plan de la fase 1](docs/PLAN_FASE_1.md), sin empezar.
 - [Pruebas manuales](docs/PRUEBAS_MANUALES.md): cómo instalarla y qué comprobar en Windows.
 - [Fases de trabajo](docs/FASES.md): reparto y estado.
 
