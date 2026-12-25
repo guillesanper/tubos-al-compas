@@ -62,12 +62,19 @@ def ventanas(pid: int) -> list[int]:
     return [v for v in _recorrer(None) if _proceso(v) == pid and _user32.IsWindowVisible(v)]
 
 
+def dialogos(pid: int) -> list[int]:
+    return [ventana for ventana in ventanas(pid) if _clase(ventana) == _CLASE_DIALOGO]
+
+
+def botones(dialogo: int) -> list[str]:
+    return [_texto(hija) for hija in _recorrer(dialogo) if _clase(hija) == "Button"]
+
+
 def esperar_dialogo(pid: int, limite: float = 30) -> int:
     fin = time.monotonic() + limite
     while time.monotonic() < fin:
-        for ventana in ventanas(pid):
-            if _clase(ventana) == _CLASE_DIALOGO:
-                return ventana
+        if encontrados := dialogos(pid):
+            return encontrados[0]
         time.sleep(0.1)
     abiertas = [(_clase(v), _texto(v)) for v in ventanas(pid)]
     raise TimeoutError(f"No ha salido ningún diálogo. Ventanas abiertas: {abiertas}")

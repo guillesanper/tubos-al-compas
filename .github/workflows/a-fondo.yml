@@ -60,3 +60,97 @@ jobs:
         timeout-minutes: 5
         shell: pwsh
         run: uv run python herramientas/averias.py build\paquete\TubosAlCompas\TubosAlCompas.exe
+
+  instalador:
+    name: Instalador
+    if: contains(fromJSON('["todo", "instalador"]'), inputs.parte)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      # Donde también pueda leerlo el usuario sin permisos.
+      UV_PYTHON_INSTALL_DIR: C:\python-de-uv
+    steps:
+      - uses: actions/checkout@v7.0.1
+        timeout-minutes: 5
+      - uses: astral-sh/setup-uv@v10.4.2
+        timeout-minutes: 5
+      - name: Preparar el equipo
+        timeout-minutes: 15
+        shell: powershell
+        run: ./preparar.ps1
+      - name: Crear dos versiones
+        timeout-minutes: 15
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\prueba | Out-Null
+          foreach ($version in '0.1.0', '0.1.1') {
+            Set-Content backend\tubos\__init__.py "__version__ = `"$version`""
+            powershell -ExecutionPolicy Bypass -File instalador\compilar.ps1
+            if ($LASTEXITCODE) { exit 1 }
+            if ($version -eq '0.1.0') {
+              Set-Content 'build\paquete\TubosAlCompas\solo en la anterior.txt' 'x'
+            }
+            powershell -ExecutionPolicy Bypass -File instalador\compilar-msi.ps1
+            if ($LASTEXITCODE) { exit 1 }
+            Copy-Item build\TubosAlCompas.msi "C:\prueba\Tubos-$version.msi"
+          }
+      - name: Instalar, actualizar y desinstalar con un usuario sin permisos
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $nombre = 'José Ñandú'
+          $clave = ConvertTo-SecureString "Tubos-$([guid]::NewGuid())" -AsPlainText -Force
+          New-LocalUser $nombre -Password $clave | Out-Null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member $nombre
+          foreach ($carpeta in $PWD.Path, 'C:\prueba', 'C:\python-de-uv') {
+            icacls $carpeta /grant "${nombre}:(OI)(CI)M" /T /Q
+          }
+          $credencial = [pscredential]::new($nombre, $clave)
+          $orden = "Set-Location '$PWD'; `$env:PYTHONIOENCODING = 'utf-8'; " +
+            "& .venv\Scripts\python.exe -u herramientas\instalacion.py C:\prueba\Tubos-0.1.0.msi " +
+            "C:\prueba\Tubos-0.1.1.msi *> C:\prueba\salida.txt; exit `$LASTEXITCODE"
+          $opciones = @{
+            FilePath = "$PSHOME\pwsh.exe"
+            ArgumentList = '-NoProfile', '-EncodedCommand',
+              [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($orden))
+            Credential = $credencial
+            WorkingDirectory = 'C:\prueba'
+          }
+          $proceso = Start-Process @opciones -LoadUserProfile -PassThru
+          $null = $proceso.Handle
+          $aTiempo = $proceso.WaitForExit(25 * 60 * 1000)
+          Get-Content C:\prueba\salida.txt -Encoding utf8
+          if (-not $aTiempo) { throw 'No ha terminado a tiempo.' }
+          exit $proceso.ExitCode
+
+  transporte:
+    name: Transporte en ${{ matrix.equipo }}
+    if: contains(fromJSON('["todo", "transporte"]'), inputs.parte)
+    strategy:
+      fail-fast: false
+      matrix:
+        equipo: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.equipo }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7.0.1
+        timeout-minutes: 5
+      - uses: astral-sh/setup-uv@v10.4.2
+        timeout-minutes: 5
+      - name: Preparar Linux
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg rubberband-cli
+          uv sync --locked
+      - name: Preparar Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 15
+        shell: powershell
+        run: ./preparar.ps1
+      - name: Subir la canción y medir
+        timeout-minutes: 30
+        run: uv run python herramientas/transporte.py --segundos ${{ inputs.segundos }}
+      - name: Bajarla y medir
+        timeout-minutes: 30
+        run: uv run python herramientas/transporte.py --segundos ${{ inputs.segundos }} --semitonos -2
