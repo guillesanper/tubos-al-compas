@@ -102,8 +102,7 @@ jobs:
           $clave = ConvertTo-SecureString "Tubos-$([guid]::NewGuid())" -AsPlainText -Force
           # Actions usa Windows Server, donde solo un administrador puede instalar un MSI. Con
           # este valor hace lo mismo que Windows 11.
-          New-Item HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer -Force |
-            Set-ItemProperty -Name DisableMSI -Value 0 -Type DWord
+          reg add HKLM\SOFTWARE\Policies\Microsoft\Windows\Installer /v DisableMSI /t REG_DWORD /d 0 /f
           New-LocalUser $nombre -Password $clave | Out-Null
           Add-LocalGroupMember -SID S-1-5-32-545 -Member $nombre
           foreach ($carpeta in $PWD.Path, 'C:\prueba', 'C:\python-de-uv') {

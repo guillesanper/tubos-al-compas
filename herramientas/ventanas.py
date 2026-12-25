@@ -112,6 +112,8 @@ def leer_aviso(dialogo: int) -> str:
 
 def responder(dialogo: int, boton: int, limite: float = 15) -> None:
     """Pulsa un botón y espera a que el diálogo se cierre."""
+    if boton == ACEPTAR and not _user32.GetDlgItem(dialogo, ACEPTAR):
+        boton = CANCELAR  # Si solo hay un «Aceptar», Windows le pone el número de cancelar.
     _user32.PostMessageW(dialogo, _ORDEN, boton, 0)
     fin = time.monotonic() + limite
     while _user32.IsWindow(dialogo) and _user32.IsWindowVisible(dialogo):
