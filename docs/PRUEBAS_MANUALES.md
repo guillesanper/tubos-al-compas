@@ -186,6 +186,22 @@ si el equipo va lento.
 la canción más dos segundos y lleva el sonido elegido, entero hasta el final. Al abrir la demostración, tu
 canción se calla y la sustituye.
 
+### 4.9. El ritmo de tu canción
+
+Con una canción de tempo fijo, mejor grabada con metrónomo o hecha por ordenador:
+
+1. En «Ritmo», elige el compás, pulsa **Reproducir** y ve pulsando **Marcar el ritmo** con cada pulso,
+   unas 16 veces.
+2. Pausa, haz clic en la onda donde empieza el primer compás, pulsa **Acercar** varias veces y afina con
+   las flechas del teclado. Pulsa **El compás 1 empieza aquí**.
+3. Busca el principio de otro compás antes del punto que dice el mensaje y pulsa **Aquí empieza otro
+   compás**. Repítelo cerca del final.
+4. Activa el **Metrónomo** y escucha el principio, la mitad y el final.
+
+**Resultado esperado:** sale «Tempo ajustado», el metrónomo coincide con la música en toda la canción y
+en la vista previa las líneas llegan a los tubos con cada pulso. Si se va separando poco a poco, apunta
+la canción: puede que no tenga un tempo fijo.
+
 ## 5. Cerrar, actualizar y desinstalar
 
 ### 5.1. Cerrar a mitad

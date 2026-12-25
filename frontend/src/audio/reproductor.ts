@@ -8,6 +8,9 @@
  * en segundos: pueden ser negativos, y entonces hay silencio hasta `t = 0`.
  */
 
+import type { Pulso } from "../puente/contratos";
+import { Metronomo } from "./metronomo";
+
 /** Margen, en segundos, para que el audio esté programado antes de sonar. */
 export const MARGEN = 0.05;
 
@@ -23,6 +26,7 @@ interface Sonando {
 
 export class Reproductor {
   readonly #contexto: AudioContext;
+  readonly #metronomo: Metronomo;
   readonly #audios: Record<Version, AudioBuffer | null>;
   #version: Version = "original";
   #sonando: Sonando | null = null;
@@ -33,6 +37,7 @@ export class Reproductor {
 
   constructor(contexto: AudioContext, original: AudioBuffer) {
     this.#contexto = contexto;
+    this.#metronomo = new Metronomo(contexto);
     this.#audios = { original, transportada: null };
   }
 
@@ -44,6 +49,11 @@ export class Reproductor {
   ponerTransportada(audio: AudioBuffer | null): void {
     this.#audios.transportada = audio;
     this.#cambiar(audio ? "transportada" : "original");
+  }
+
+  /** Los que marca el metrónomo. Sin ninguno, está callado. */
+  ponerPulsos(pulsos: readonly Pulso[]): void {
+    this.#metronomo.poner(pulsos);
   }
 
   /** Cambia de una versión a otra sin moverse del instante que está sonando. */
@@ -60,9 +70,11 @@ export class Reproductor {
     this.#desde = desde;
     this.#origen = comienzo - desde;
     this.#empezar(comienzo);
+    this.#metronomo.empezar(this.#origen, desde);
   }
 
   callar(): void {
+    this.#metronomo.callar();
     this.#terminar(this.#contexto.currentTime);
   }
 

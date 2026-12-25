@@ -515,9 +515,10 @@ def test_todo_se_puede_hacer_con_el_teclado(aplicacion):
     pagina.esperar_texto("Audio guardado")
     # El botón se quita mientras se guarda, pero el foco no vuelve al principio de la página.
     pagina.teclear("Tab")
-    assert pagina.evaluar("document.activeElement.textContent") in (
+    assert pagina.evaluar("""document.activeElement.ariaLabel
+      ?? document.activeElement.textContent""") in (
         "Guardar el audio transportado…",
-        "Reproducir",
+        "Forma de onda",
     )
     # Y se ve dónde está.
     assert pagina.evaluar("getComputedStyle(document.activeElement).outlineStyle") == "solid"
@@ -540,8 +541,6 @@ def test_cabe_en_una_ventana_pequena(aplicacion, ancho, alto):
         app.destinos.append(app.carpeta / ("Sin_espacios_" * 12 + ".wav"))
         pagina.pulsar("Guardar el audio transportado…")
         pagina.esperar_texto("Audio guardado")
-        pagina.pulsar("Abrir la demostración")
-        pagina.esperar_texto("Exportar vídeo…")
         fuera = pagina.evaluar("""[...document.querySelectorAll("main *")]
           .filter((e) => e.getBoundingClientRect().right > innerWidth + 1
             || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline"
@@ -558,9 +557,10 @@ def test_cabe_en_una_ventana_pequena(aplicacion, ancho, alto):
 def test_el_fondo_se_elige_y_se_ve(aplicacion):
     pagina = aplicacion.pagina
     pagina.pulsar("Abrir la demostración")
-    pagina.esperar("document.querySelector('canvas')?.width > 300")
+    pagina.esperar("document.querySelector('.reproductor canvas')?.width > 300")
     # Un punto de la esquina, donde solo hay fondo.
-    esquina = "document.querySelector('canvas').getContext('2d').getImageData(3, 3, 1, 1).data[0]"
+    contexto = "document.querySelector('.reproductor canvas').getContext('2d')"
+    esquina = f"{contexto}.getImageData(3, 3, 1, 1).data[0]"
     pagina.esperar(f"{esquina} > 0 && {esquina} < 60")
     pagina.pulsar("Blanco")
     pagina.esperar(f"{esquina} > 240")
@@ -640,7 +640,7 @@ def test_una_cancion_propia_se_ve_y_se_exporta(aplicacion, monkeypatch, extensio
         subprocess.run(orden, check=True, timeout=60)
     app.abrir(ruta)
     # Se ven los ocho tubos aunque no haya notas.
-    pagina.esperar("document.querySelector('canvas')?.width > 300")
+    pagina.esperar("document.querySelector('.reproductor canvas')?.width > 300")
     pagina.esperar(f"({_COLORES}) > 6")
     _preparar_exportacion(pagina)
     [sin_cambiar] = app.guardados()
@@ -681,8 +681,8 @@ def _duracion(ruta):
 
 # Cuántos colores vivos y distintos hay a media altura de los tubos.
 _COLORES = """(() => {
-  const { width, height } = document.querySelector("canvas");
-  const contexto = document.querySelector("canvas").getContext("2d");
+  const { width, height } = document.querySelector(".reproductor canvas");
+  const contexto = document.querySelector(".reproductor canvas").getContext("2d");
   const colores = new Set();
   for (const fila of [0.8, 0.85, 0.9]) {
     const { data } = contexto.getImageData(0, Math.round(height * fila), width, 1);
@@ -709,3 +709,144 @@ def test_el_titulo_se_cambia_y_llega_al_video(aplicacion):
     assert app.propuestos == ["Canción de 3.º B.mp4"]
     # El nombre del archivo sigue a la vista.
     assert "Canción de prueba" in pagina.texto()
+
+
+TEMPO = 97.3
+PULSO = 60 / TEMPO
+COMPAS_1 = 0.4
+
+
+def _crear_golpes(app, segundos, retraso):
+    """Silencio con un golpe seco en cada pulso, `retraso` segundos después de su sitio."""
+    onda = np.zeros((round(segundos * FRECUENCIA), 2), "<i2")
+    for i in range(int((segundos - COMPAS_1 - retraso - 0.1) / PULSO)):
+        desde = round((COMPAS_1 + i * PULSO + retraso) * FRECUENCIA)
+        onda[desde : desde + 200] = 9000
+    ruta = app.carpeta / "Golpes.wav"
+    with wave.open(str(ruta), "wb") as archivo:
+        archivo.setparams((2, 2, FRECUENCIA, 0, "NONE", ""))
+        archivo.writeframes(onda.tobytes())
+    return ruta
+
+
+def _situar(pagina, segundos):
+    """Pone el cursor en ese instante, de 10 en 10 ms, como quien amplía y usa las flechas."""
+    marco = "document.querySelector('.marco')"
+    x, y, ancho, desde, total = pagina.evaluar(f"""(() => {{
+      {marco}.scrollIntoView({{ block: "center" }});
+      const r = {marco}.getBoundingClientRect();
+      return [r.x, r.y + r.height / 2, r.width, 0, Number({marco}.ariaValueMax)];
+    }})()""")
+    raton = {"x": x + ancho * segundos / total, "y": y, "button": "left", "clickCount": 1}
+    pagina.pedir("Input.dispatchMouseEvent", type="mousePressed", **raton)
+    pagina.pedir("Input.dispatchMouseEvent", type="mouseReleased", **raton)
+    aqui = f"Number({marco}.ariaValueNow)"
+    pagina.esperar(f"Math.abs({aqui} - {segundos}) < {2 * total / ancho + 0.01}")
+    pasos = round((segundos - pagina.evaluar(aqui)) / 0.01)
+    pagina.teclear("ArrowRight" if pasos > 0 else "ArrowLeft", abs(pasos))
+    pagina.esperar(f"Math.abs({aqui} - {segundos}) < 0.0061")
+
+
+def _escribir_tempo(pagina, tempo):
+    pagina.pulsar("Pulsos por minuto")
+    pagina.evaluar("document.activeElement.select()")
+    pagina.pedir("Input.insertText", text=tempo)
+    pagina.teclear("Enter")
+
+
+def test_el_metronomo_coincide_con_la_cuadricula(aplicacion):
+    """Los golpes de la canción van justo a mitad de cada pulso: así se distinguen los clics."""
+    app, pagina = aplicacion, aplicacion.pagina
+    app.grabar()
+    app.abrir(_crear_golpes(app, 240, PULSO / 2))
+    _situar(pagina, COMPAS_1)
+    pagina.pulsar("El compás 1 empieza aquí")
+    _escribir_tempo(pagina, "97,3")
+    pagina.pulsar("Metrónomo sobre la canción. No sale en el vídeo.")
+    marcado = pagina.evaluar("Number(document.querySelector('.marco').ariaValueNow)")
+    for desde in (0.2, 233):
+        _situar(pagina, desde)
+        pagina.evaluar("window.grabado.length = 0")
+        pagina.pulsar("Reproducir la canción")
+        time.sleep(5)
+        pagina.pulsar("Pausar la canción")
+        time.sleep(0.3)
+        ataques = _ataques(app.leer_grabado()[:, 0])
+        assert len(ataques) >= 12
+        entre = np.diff(ataques)
+        # La marca se ha puesto con las flechas, y puede no caer justo en 0,4.
+        desvio = marcado - COMPAS_1
+        errores = [min(abs(e - PULSO / 2 - desvio), abs(e - PULSO / 2 + desvio)) for e in entre]
+        print(f"Desde {desde} s: {len(ataques)} golpes, error máximo {max(errores) * 1000:.2f} ms")
+        assert max(errores) < 0.005
+
+
+def _ataques(onda):
+    """Segundos en los que empieza cada sonido después de un silencio."""
+    suena = np.flatnonzero(np.abs(onda) > 0.02)
+    primeros = suena[np.diff(suena, prepend=-FRECUENCIA) > FRECUENCIA // 10]
+    return primeros / FRECUENCIA
+
+
+def test_se_ajusta_el_tempo_marcando_compases(aplicacion, monkeypatch):
+    """Partiendo de un tempo redondo, como el que se marca a mano."""
+    app, pagina = aplicacion, aplicacion.pagina
+    ritmos = []
+    original = modulo_puente.componer_escena
+
+    def componer(titulo, tubos, partitura, duracion):
+        ritmos.append(partitura.ritmo)
+        return original(titulo, tubos, partitura, duracion)
+
+    monkeypatch.setattr(modulo_puente, "componer_escena", componer)
+    app.abrir(_crear_golpes(app, 240, 0))
+    assert "Reproduce la canción y pulsa «Marcar el ritmo»" in pagina.texto()
+    _escribir_tempo(pagina, "97")
+    pagina.esperar_texto("Tempo aproximado")
+    _situar(pagina, COMPAS_1)
+    pagina.pulsar("El compás 1 empieza aquí")
+
+    ultimo = COMPAS_1 + 96 * 4 * PULSO
+    _situar(pagina, ultimo)
+    pagina.pulsar("Aquí empieza otro compás")
+    pagina.esperar_texto("todavía no se sabe cuántos compases")
+    for compases in (30, 96):
+        _situar(pagina, COMPAS_1 + compases * 4 * PULSO)
+        antes = len(ritmos)
+        pagina.pulsar("Aquí empieza otro compás")
+        fin = time.monotonic() + 10
+        while len(ritmos) == antes:
+            assert time.monotonic() < fin
+            time.sleep(0.02)
+    pagina.esperar_texto("Tempo ajustado")
+    assert not pagina.evaluar("document.querySelector('.aviso')?.innerText ?? ''")
+    ritmo = ritmos[-1]
+    final = ritmo.compas_1 + 387 * 60 / ritmo.negras_por_minuto
+    error = abs(final - COMPAS_1 - 387 * PULSO)
+    print(f"{ritmo.negras_por_minuto:.4f} pulsos, el último a {error * 1000:.1f} ms de su sitio")
+    assert error < 0.030
+    if captura := os.environ.get("TUBOS_CAPTURAS"):
+        for _ in range(5):
+            pagina.pulsar("Acercar")
+        imagen = pagina.pedir("Page.captureScreenshot", captureBeyondViewport=True)["data"]
+        Path(captura, "ritmo.png").write_bytes(base64.b64decode(imagen))
+
+
+def test_marcar_el_ritmo_con_el_raton_y_con_el_teclado(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    app.abrir()
+    pagina.pulsar("Reproducir la canción")
+    pagina.pulsar("Marcar el ritmo")
+    pagina.esperar_texto("Sigue marcando…")
+    for _ in range(7):
+        time.sleep(0.5)
+        pagina.teclear(" ")
+    pagina.esperar_texto("Tempo aproximado")
+    valor = "document.querySelector('.tempo input').value"
+    # Lo que tarda cada orden se suma al medio segundo.
+    assert 80 < float(pagina.evaluar(valor).replace(",", ".")) <= 121
+    _escribir_tempo(pagina, "mucho")
+    pagina.esperar_texto("Escribe un número entre 20 y 300.")
+    pagina.pulsar("6/8")
+    pagina.pulsar("Metrónomo sobre la canción. No sale en el vídeo.")
+    pagina.pulsar("Pausar la canción")

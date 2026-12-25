@@ -1,4 +1,6 @@
 import { ErrorPuente } from "../puente/puente";
+import type { Onda } from "../puente/contratos";
+import { crearOnda, type DatosOnda } from "../ritmo/onda";
 import { Reproductor } from "./reproductor";
 
 /** Descarga el audio del servidor local y lo deja listo para reproducir. */
@@ -10,6 +12,12 @@ export async function abrirAudio(direccion: string): Promise<Reproductor> {
     await contexto.close();
     throw fallo;
   }
+}
+
+/** Descarga la forma de onda, para dibujarla. */
+export async function leerOnda(onda: Onda): Promise<DatosOnda> {
+  const datos = await descargar(onda.direccion);
+  return crearOnda(new Int8Array(datos), onda.tramos_por_segundo);
 }
 
 /** Descarga y decodifica un audio para un contexto que ya existe. */

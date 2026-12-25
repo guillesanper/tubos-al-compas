@@ -6,6 +6,8 @@ import { usarProyecto } from "./proyecto";
 
 const tubo = { midi: 60, nombre: "Do", color: "#e53935", longitud: 1 };
 const crear = (nombre: string): Proyecto => ({
+  onda: { direccion: "http://x/medios/onda", tramos_por_segundo: 200 },
+  partitura: { ritmo: null, notas: [] },
   cancion: { nombre, audio: `http://x/medios/${nombre}`, duracion: 60, sha256: "ab" },
   escena: { titulo: nombre, duracion: 60, tubos: [tubo], golpes: [], pulsos: [], compases: [] },
 });

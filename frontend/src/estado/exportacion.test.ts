@@ -13,7 +13,7 @@ vi.mock("../exportador/exportar", () => ({ exportarVideo: simulado.exportarVideo
 
 const escena = { titulo: "Prueba", duracion: 8 } as Escena;
 const cancion = { nombre: "Archivo", audio: "http://x/medios/1", duracion: 8, sha256: "ab" };
-const proyecto: Proyecto = { cancion, escena };
+const proyecto = { cancion, escena } as Proyecto;
 const video: VideoExportado = { id: "recepciones/1", fotogramas: 300, tamano: 9 };
 const guardado = { ruta: "C:\\Vídeos\\Prueba.mp4", tamano: 10 };
 const error = { codigo: "x", mensaje: "Qué ha pasado.", solucion: "Cómo se arregla." };

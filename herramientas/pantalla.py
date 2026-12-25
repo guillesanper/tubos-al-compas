@@ -30,6 +30,8 @@ _TECLAS = {
     "Tab": 9,
     "Enter": 13,
     " ": 32,
+    "End": 35,
+    "Home": 36,
     "ArrowLeft": 37,
     "ArrowUp": 38,
     "ArrowRight": 39,

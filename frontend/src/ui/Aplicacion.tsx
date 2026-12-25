@@ -3,6 +3,7 @@ import { usarAplicacion } from "../estado/aplicacion";
 import { AvisoError } from "./AvisoError";
 import { PanelCancion } from "./PanelCancion";
 import { PanelProgramas } from "./PanelProgramas";
+import { PanelRitmo } from "./PanelRitmo";
 import { PanelVideo } from "./PanelVideo";
 
 export function Aplicacion() {
@@ -24,6 +25,7 @@ export function Aplicacion() {
       </header>
       {error && <AvisoError error={error} />}
       {aplicacion && <PanelCancion />}
+      {aplicacion && <PanelRitmo />}
       {aplicacion && <PanelVideo />}
       {aplicacion && <PanelProgramas />}
     </main>

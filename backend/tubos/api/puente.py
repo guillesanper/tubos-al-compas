@@ -10,7 +10,7 @@ import logging
 import platform
 import threading
 from collections.abc import Callable
-from typing import Any
+from typing import Any, get_type_hints
 
 from pydantic import BaseModel
 
@@ -18,6 +18,7 @@ from tubos import __version__
 from tubos.audio.almacen import AlmacenAudio
 from tubos.audio.demostracion import preparar_demostracion
 from tubos.audio.importacion import importar_audio
+from tubos.audio.onda import crear_onda
 from tubos.audio.origenes import Origenes
 from tubos.audio.transporte import comprobar_peticion, transportar_audio
 from tubos.contratos import (
@@ -26,10 +27,13 @@ from tubos.contratos import (
     CodificacionIniciada,
     EleccionDestino,
     ErrorApi,
+    Escena,
     EstadoAplicacion,
     ImportacionIniciada,
+    Partitura,
     Proyecto,
     RecepcionVideo,
+    Ritmo,
     Trabajo,
     TrabajoIniciado,
     VideoGuardado,
@@ -41,7 +45,8 @@ from tubos.exportacion.codificacion import abrir_entrada, codificar_video
 from tubos.exportacion.destinos import AUDIO, Destinos
 from tubos.exportacion.union import unir_video
 from tubos.instrumentos.tubos import tubos_diatonicos
-from tubos.musica.escena import escena_sin_ritmo
+from tubos.musica.partitura import componer_escena
+from tubos.musica.ritmo import ajustar_tempo
 from tubos.servidor import Medios
 from tubos.trabajos import GestorTrabajos
 from tubos.trabajos.comprobacion import comprobar_programas
@@ -53,9 +58,16 @@ registro = logging.getLogger(__name__)
 def _expuesto(metodo: Callable[..., BaseModel]) -> Callable[..., dict[str, Any]]:
     """Envuelve el resultado o el error en una respuesta uniforme."""
 
+    tipos = [tipo for nombre, tipo in get_type_hints(metodo).items() if nombre != "return"]
+
     @functools.wraps(metodo)
     def envoltorio(self, *argumentos):
         try:
+            # Los modelos llegan como diccionarios.
+            argumentos = [
+                tipo.model_validate(dato) if issubclass(tipo, BaseModel) else dato
+                for tipo, dato in zip(tipos, argumentos, strict=True)
+            ]
             datos = metodo(self, *argumentos).model_dump(mode="json")
             return {"ok": True, "datos": datos, "error": None}
         except ErrorTubos as fallo:
@@ -117,10 +129,22 @@ class Puente:
         def importar(contexto: ContextoTrabajo) -> Proyecto:
             cancion = importar_audio(contexto, self._medios, origen)
             self._almacen.guardar_cancion(cancion)
-            escena = escena_sin_ritmo(cancion.nombre, tubos_diatonicos(), cancion.duracion)
-            return Proyecto(cancion=cancion, escena=escena)
+            onda = crear_onda(contexto, self._medios, self._medios.buscar(cancion.audio))
+            vacia = Partitura(ritmo=None, notas=[])
+            escena = componer_escena(cancion.nombre, tubos_diatonicos(), vacia, cancion.duracion)
+            return Proyecto(cancion=cancion, onda=onda, partitura=vacia, escena=escena)
 
         return ImportacionIniciada(job_id=self._trabajos.iniciar("importacion", importar))
+
+    @_expuesto
+    def componer_escena(self, titulo: str, duracion: float, partitura: Partitura) -> Escena:
+        """La escena de una canción después de cambiar su ritmo o sus notas."""
+        return componer_escena(titulo, tubos_diatonicos(), partitura, duracion)
+
+    @_expuesto
+    def ajustar_tempo(self, ritmo: Ritmo, otro_compas: float) -> Ritmo:
+        """Calcula el tempo sabiendo en qué segundo empieza otro compás."""
+        return ajustar_tempo(ritmo, otro_compas)
 
     @_expuesto
     def transportar_cancion(self, audio: str, semitonos: int, variante: str) -> TrabajoIniciado:

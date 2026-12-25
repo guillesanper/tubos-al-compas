@@ -62,9 +62,45 @@ class Escena(Contrato):
         return self
 
 
+class Ritmo(Contrato):
+    """Tempo fijo, compás y sitio del compás 1. Con esto se sitúa la cuadrícula en el audio."""
+
+    # Siempre en negras, también en 6/8.
+    negras_por_minuto: float = Field(gt=0, le=1000, allow_inf_nan=False)
+    numerador: int = Field(ge=1, le=32)
+    denominador: int = Field(ge=1, le=32)
+    # Segundo del audio en el que empieza.
+    compas_1: Segundos
+    # Cuánto puede equivocarse el tempo, en tanto por uno. Baja al marcar compases lejanos.
+    margen: float = Field(gt=0, lt=1)
+
+
+class Nota(Contrato):
+    # Desde el compás 1. Es negativo en la anacrusa.
+    tick: int
+    duracion: int = Field(gt=0)
+    midi: NotaMidi
+
+
+class Partitura(Contrato):
+    # Nulo mientras no se conoce. Sin él no hay dónde poner las notas.
+    ritmo: Ritmo | None
+    notas: list[Nota]
+
+
+class Onda(Contrato):
+    """Forma de onda reducida, para dibujarla."""
+
+    # Dos enteros de 8 bits con signo por tramo, el mínimo y el máximo, seguidos.
+    direccion: str
+    tramos_por_segundo: int
+
+
 class Proyecto(Contrato):
     """Lo que está abierto: una canción, propia o la de demostración, y su animación."""
 
     cancion: AudioImportado
+    onda: Onda
+    partitura: Partitura
     # Dura lo mismo que la canción. Su título se puede cambiar; el nombre de la canción, no.
     escena: Escena

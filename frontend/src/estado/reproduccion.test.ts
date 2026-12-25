@@ -9,6 +9,8 @@ import { usarProyecto } from "./proyecto";
 import { leerPosicion, usarReproduccion } from "./reproduccion";
 
 const proyecto: Proyecto = {
+  onda: { direccion: "http://x/medios/onda", tramos_por_segundo: 200 },
+  partitura: { ritmo: null, notas: [] },
   cancion: { nombre: "Archivo", audio: "http://x/medios/1.wav", duracion: 8, sha256: "ab" },
   escena: {
     titulo: "Prueba",

@@ -1,6 +1,17 @@
 """Datos que se intercambian con el frontend. Son la fuente de los tipos de TypeScript."""
 
-from tubos.contratos.escena import Compas, Escena, Golpe, Proyecto, Pulso, Tubo
+from tubos.contratos.escena import (
+    Compas,
+    Escena,
+    Golpe,
+    Nota,
+    Onda,
+    Partitura,
+    Proyecto,
+    Pulso,
+    Ritmo,
+    Tubo,
+)
 from tubos.contratos.modelos import (
     AudioGuardado,
     AudioImportado,
@@ -36,11 +47,15 @@ __all__ = [
     "EstadoTrabajo",
     "Golpe",
     "ImportacionIniciada",
+    "Nota",
+    "Onda",
+    "Partitura",
     "ProgramaExterno",
     "Proyecto",
     "Pulso",
     "RecepcionVideo",
     "ResultadoComprobacion",
+    "Ritmo",
     "Trabajo",
     "TrabajoIniciado",
     "Tubo",

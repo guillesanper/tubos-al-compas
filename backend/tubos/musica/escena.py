@@ -52,6 +52,8 @@ def construir_escena(
 
     def situar(tick: int) -> float | None:
         """Segundo del audio en el que cae, o nulo si queda fuera."""
+        if tick < 0:
+            return None
         t = desplazo + tempo.a_segundos(tick)
         if -_REDONDEO < t < 0:
             t = 0.0
@@ -76,11 +78,4 @@ def construir_escena(
         golpes=golpes,
         pulsos=[Pulso(t=t, numero=numero) for t, _, numero in pulsos],
         compases=[Compas(t=t, numero=compas) for t, compas, numero in pulsos if numero == 1],
-    )
-
-
-def escena_sin_ritmo(titulo: str, tubos: Sequence[Tubo], duracion: float) -> Escena:
-    """La de una canción de la que todavía no se conocen ni el tempo ni las notas."""
-    return Escena(
-        titulo=titulo, duracion=duracion, tubos=list(tubos), golpes=[], pulsos=[], compases=[]
     )

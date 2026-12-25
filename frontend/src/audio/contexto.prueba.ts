@@ -11,6 +11,7 @@ export class ContextoSimulado {
 
   state = "suspended";
   currentTime = 0;
+  sampleRate = 48000;
   /** Lo que el sistema dice que tarda en salir el sonido. */
   outputLatency = 0;
   destination = {};
@@ -37,6 +38,11 @@ export class ContextoSimulado {
     return {};
   }
 
+  createBuffer(_canales: number, longitud: number) {
+    const muestras = new Float32Array(longitud);
+    return { getChannelData: () => muestras };
+  }
+
   createGain() {
     const gain = {
       value: 1,
@@ -53,11 +59,11 @@ export class ContextoSimulado {
     return {
       buffer: null,
       connect: (destino: unknown) => destino,
-      start(cuando: number, desplazamiento: number) {
+      start(cuando: number, desplazamiento = 0) {
         arranque = { cuando, desplazamiento, parada: null };
         arranques.push(arranque);
       },
-      stop(cuando: number) {
+      stop: (cuando = this.currentTime) => {
         arranque.parada = cuando;
       },
     };

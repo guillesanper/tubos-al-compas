@@ -4,7 +4,7 @@ from tubos.contratos import Escena, Golpe, Pulso
 from tubos.errores import ErrorTubos
 from tubos.instrumentos.tubos import tubos_diatonicos
 from tubos.musica.compases import CambioCompas, TipoCompas
-from tubos.musica.escena import Nota, construir_escena, escena_sin_ritmo
+from tubos.musica.escena import Nota, construir_escena
 from tubos.musica.tempo import CambioTempo, MapaTempo
 
 
@@ -110,12 +110,6 @@ def test_lo_que_cae_justo_al_final_no_entra():
     escena = _construir([Nota(2880, 60)], duracion=3)
     assert escena.golpes == []
     assert max(p.t for p in escena.pulsos) == pytest.approx(2.5)
-
-
-def test_una_cancion_sin_ritmo_solo_tiene_tubos():
-    escena = escena_sin_ritmo("Mía", tubos_diatonicos(), 61.7)
-    assert (escena.titulo, escena.duracion, len(escena.tubos)) == ("Mía", 61.7, 8)
-    assert escena.golpes == escena.pulsos == escena.compases == []
 
 
 @pytest.mark.parametrize(

@@ -59,6 +59,10 @@ def _declaracion(nombre: str, esquema: dict[str, Any]) -> str:
     return f"export interface {nombre} {{\n{campos}}}\n"
 
 
+def _parametro(tipo: type) -> str:
+    return tipo.__name__ if issubclass(tipo, BaseModel) else _PARAMETROS[tipo]
+
+
 def _interfaz_del_puente() -> str:
     lineas = []
     for nombre, metodo in inspect.getmembers(Puente, inspect.isfunction):
@@ -66,7 +70,7 @@ def _interfaz_del_puente() -> str:
             continue
         tipos = get_type_hints(metodo)
         devuelto = tipos.pop("return").__name__
-        argumentos = ", ".join(f"{n}: {_PARAMETROS[t]}" for n, t in tipos.items())
+        argumentos = ", ".join(f"{n}: {_parametro(t)}" for n, t in tipos.items())
         lineas.append(f"  {nombre}({argumentos}): Promise<Respuesta<{devuelto}>>;\n")
     return f"export interface ApiPuente {{\n{''.join(lineas)}}}\n"
 

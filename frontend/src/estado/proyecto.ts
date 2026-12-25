@@ -1,8 +1,9 @@
 import { create } from "zustand";
-import { abrirAudio } from "../audio/abrir";
+import { abrirAudio, leerOnda } from "../audio/abrir";
 import type { Reproductor } from "../audio/reproductor";
-import type { ApiPuente, ErrorApi, Escena, Proyecto, Respuesta, Trabajo } from "../puente/contratos";
+import type { ApiPuente, ErrorApi, Escena, Proyecto, Respuesta, Ritmo, Trabajo } from "../puente/contratos";
 import { comoErrorApi, llamar, seguirTrabajo } from "../puente/puente";
+import type { DatosOnda } from "../ritmo/onda";
 import { type AspectoTubo, type AspectoTubos, personalizar } from "./tubos";
 
 interface Estado {
@@ -11,6 +12,7 @@ interface Estado {
   /** La del proyecto, con el título, los nombres y los colores elegidos. Es la que se dibuja. */
   escena: Escena | null;
   reproductor: Reproductor | null;
+  onda: DatosOnda | null;
   titulo: string;
   /** Es del aula, no de la canción: se conserva al abrir otra. */
   aspecto: AspectoTubos;
@@ -23,6 +25,8 @@ interface Estado {
   abrirDemostracion: () => Promise<void>;
   cancelar: () => Promise<void>;
   cambiarTitulo: (titulo: string) => void;
+  /** Termina cuando la escena ya lo tiene. */
+  ponerRitmo: (ritmo: Ritmo) => Promise<void>;
   cambiarTubo: (midi: number, cambios: Partial<AspectoTubo>) => void;
   restaurarTubos: () => void;
 }
@@ -39,10 +43,12 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
       const final = await seguirTrabajo(job_id, (trabajo) => poner({ trabajo }));
       if (final.estado !== "completado") return poner({ error: final.error });
       const proyecto = final.resultado as Proyecto;
+      const onda = await leerOnda(proyecto.onda);
       const reproductor = await abrirAudio(proyecto.cancion.audio);
       const anterior = leer().reproductor;
       const { titulo } = proyecto.escena;
-      poner({ proyecto, reproductor, titulo, escena: componer(proyecto, titulo, leer().aspecto) });
+      const escena = componer(proyecto, titulo, leer().aspecto);
+      poner({ proyecto, reproductor, onda, titulo, escena });
       anterior?.cerrar().catch(console.error);
     } catch (fallo) {
       poner({ error: comoErrorApi(fallo) });
@@ -60,6 +66,7 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
     proyecto: null,
     escena: null,
     reproductor: null,
+    onda: null,
     titulo: "",
     aspecto: {},
     abriendo: false,
@@ -80,6 +87,24 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
     },
 
     cambiarTitulo: (titulo) => cambiar({ titulo }),
+
+    ponerRitmo: async (ritmo) => {
+      const { proyecto } = leer();
+      if (!proyecto) return;
+      const partitura = { ...proyecto.partitura, ritmo };
+      poner({ proyecto: { ...proyecto, partitura }, error: null });
+      try {
+        const { titulo, duracion } = proyecto.escena;
+        const escena = await llamar((api) => api.componer_escena(titulo, duracion, partitura));
+        // Si ya hay otro ritmo u otra canción, su escena viene detrás.
+        const actual = leer().proyecto;
+        if (actual?.partitura !== partitura) return;
+        const compuesto = { ...actual, escena };
+        poner({ proyecto: compuesto, escena: componer(compuesto, leer().titulo, leer().aspecto) });
+      } catch (fallo) {
+        poner({ error: comoErrorApi(fallo) });
+      }
+    },
     cambiarTubo: (midi, cambios) => {
       const { aspecto } = leer();
       cambiar({ aspecto: { ...aspecto, [midi]: { ...aspecto[midi], ...cambios } } });

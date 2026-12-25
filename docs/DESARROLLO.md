@@ -47,7 +47,7 @@ permisos, y transporta canciones largas. Se puede elegir solo una parte.
 - `backend/tubos/api`: funciones que la interfaz puede llamar. Solo datos
   pequeños; el audio y el vídeo van por el servidor.
 - `backend/tubos/contratos`: modelos Pydantic, fuente de los tipos de TypeScript.
-- `backend/tubos/musica`: mapa de tempo, compases y construcción de la escena.
+- `backend/tubos/musica`: mapa de tempo, compases, ajuste del ritmo y construcción de la escena.
 - `backend/tubos/audio`: síntesis con NumPy, canción de demostración, importación de
   canciones al WAV canónico y transporte. `formatos` comprueba que el archivo está entero y
   `almacen` guarda las canciones y los transportes de la sesión.
@@ -59,6 +59,7 @@ permisos, y transporta canciones largas. Se puede elegir solo una parte.
 - `frontend/medida`: página para medir el motor. No forma parte de la aplicación.
 - `frontend/src/audio`: descarga y reproducción del audio, el reloj de la vista previa y el
   cambio entre la canción original y la transportada.
+- `frontend/src/ritmo`: cuentas al marcar el ritmo y dibujo de la forma de onda, sin React.
 - `frontend/src/exportador`: elección de la vía, y creación del vídeo o de sus
   fotogramas en un worker y su envío al servidor.
 - `frontend/comprobacion`: página con la que las pruebas exportan un vídeo. No forma

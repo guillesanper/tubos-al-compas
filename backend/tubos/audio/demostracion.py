@@ -12,18 +12,19 @@ from pathlib import Path
 import numpy as np
 
 from tubos.audio.almacen import AlmacenAudio
+from tubos.audio.onda import crear_onda
 from tubos.audio.sintesis import ACOMPANAMIENTO, TUBO, Sonido, escribir_wav, sintetizar
-from tubos.contratos import AudioImportado, Escena, Proyecto
+from tubos.contratos import AudioImportado, Escena, Nota, Partitura, Proyecto, Ritmo
 from tubos.instrumentos.tubos import tubos_diatonicos
-from tubos.musica.compases import CambioCompas, TipoCompas
-from tubos.musica.escena import Nota, construir_escena
+from tubos.musica.partitura import componer_escena
 from tubos.musica.tempo import TICKS_POR_NEGRA, CambioTempo, MapaTempo
 from tubos.servidor import Medios
 from tubos.trabajos.contexto import ContextoTrabajo
 
 TITULO = "Himno de la alegría"
 SEMITONOS_DEL_AUDIO = 2
-TEMPO = MapaTempo([CambioTempo(0, 100)])
+NEGRAS_POR_MINUTO = 100
+TEMPO = MapaTempo([CambioTempo(0, NEGRAS_POR_MINUTO)])
 
 _DO, _RE, _MI, _FA, _SOL = 60, 62, 64, 65, 67
 _N = TICKS_POR_NEGRA
@@ -57,15 +58,24 @@ _INICIOS = list(accumulate((ticks for _, ticks in _MELODIA), initial=0))
 TICK_FINAL = _INICIOS.pop()
 
 
+PARTITURA = Partitura(
+    ritmo=Ritmo(
+        negras_por_minuto=NEGRAS_POR_MINUTO,
+        numerador=4,
+        denominador=4,
+        compas_1=0,
+        # El audio se crea con este tempo: es exacto.
+        margen=1e-6,
+    ),
+    notas=[
+        Nota(tick=tick, duracion=ticks, midi=midi)
+        for tick, (midi, ticks) in zip(_INICIOS, _MELODIA, strict=True)
+    ],
+)
+
+
 def crear_escena() -> Escena:
-    return construir_escena(
-        titulo=TITULO,
-        tubos=tubos_diatonicos(),
-        notas=[Nota(tick, midi) for tick, (midi, _) in zip(_INICIOS, _MELODIA, strict=True)],
-        tempo=TEMPO,
-        compases=[CambioCompas(0, TipoCompas(4, 4))],
-        duracion=TEMPO.a_segundos(TICK_FINAL),
-    )
+    return componer_escena(TITULO, tubos_diatonicos(), PARTITURA, TEMPO.a_segundos(TICK_FINAL))
 
 
 def crear_audio(ruta: Path) -> None:
@@ -99,6 +109,7 @@ def preparar_demostracion(
     crear_audio(mono)
     _pasar_a_canonico(mono, ruta)
     contexto.comprobar_cancelacion()
+    onda = crear_onda(contexto, medios, ruta)
     escena = crear_escena()
     cancion = AudioImportado(
         nombre=TITULO,
@@ -106,4 +117,6 @@ def preparar_demostracion(
         sha256=hashlib.sha256(mono.read_bytes()).hexdigest(),
         audio=medios.publicar(ruta),
     )
-    return Proyecto(cancion=almacen.guardar_cancion(cancion), escena=escena)
+    return Proyecto(
+        cancion=almacen.guardar_cancion(cancion), onda=onda, partitura=PARTITURA, escena=escena
+    )

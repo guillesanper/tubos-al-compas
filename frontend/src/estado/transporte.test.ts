@@ -9,8 +9,9 @@ import { leerAudioElegido, usarTransporte } from "./transporte";
 
 const CANCION = { nombre: "Canción", audio: "http://x/medios/1", duracion: 60, sha256: "ab" };
 const escena = { titulo: "Canción", duracion: 60, tubos: [] } as unknown as Escena;
-const PROYECTO = { cancion: CANCION, escena };
-const OTRO = { cancion: { ...CANCION, nombre: "Otra" }, escena };
+const onda = { direccion: "http://x/medios/onda", tramos_por_segundo: 200 };
+const PROYECTO = { cancion: CANCION, escena, onda };
+const OTRO = { cancion: { ...CANCION, nombre: "Otra" }, escena, onda };
 const RESULTADO = {
   audio: "http://x/medios/2",
   duracion: 60,

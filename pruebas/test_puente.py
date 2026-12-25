@@ -93,6 +93,10 @@ def audio(puente):
     return _esperar(puente, puente.preparar_demostracion()["datos"]["job_id"])["cancion"]["audio"]
 
 
+def _que_queda(tmp_path):
+    return sorted(ruta.suffix for ruta in (tmp_path / "temporales").rglob("*.*"))
+
+
 def test_el_video_enviado_se_guarda_donde_elige_el_usuario(puente, audio, tmp_path):
     video = tmp_path / "enviado.mp4"
     orden = [buscar_programa("ffmpeg"), "-v", "error", "-f", "lavfi", "-i", "testsrc=r=30"]
@@ -105,9 +109,8 @@ def test_el_video_enviado_se_guarda_donde_elige_el_usuario(puente, audio, tmp_pa
     guardado = _esperar(puente, respuesta["datos"]["job_id"])
     assert guardado["ruta"] == destino["ruta"] == str(tmp_path / "Prueba.mp4")
     assert guardado["tamano"] == (tmp_path / "Prueba.mp4").stat().st_size
-    # De lo temporal solo queda el audio de la canción.
-    [queda] = (tmp_path / "temporales").rglob("*.*")
-    assert queda.suffix == ".wav"
+    # De lo temporal solo quedan el audio de la canción y su forma de onda.
+    assert _que_queda(tmp_path) == [".onda", ".wav"]
 
 
 @pytest.mark.parametrize("caso", ["destino", "audio", "incompleto", "cancelado"])
@@ -137,6 +140,5 @@ def test_si_no_se_puede_unir_se_borra_el_video_recibido(puente, audio, tmp_path,
         assert final["estado"] in ("cancelado", "error")
     else:
         assert final["error"]["codigo"] == esperado[caso]
-    [queda] = (tmp_path / "temporales").rglob("*.*")
-    assert queda.suffix == ".wav"
+    assert _que_queda(tmp_path) == [".onda", ".wav"]
     assert not (tmp_path / "Prueba.mp4").exists()

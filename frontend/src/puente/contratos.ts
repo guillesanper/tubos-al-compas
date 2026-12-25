@@ -74,6 +74,22 @@ export interface ImportacionIniciada {
   job_id: string | null;
 }
 
+export interface Nota {
+  tick: number;
+  duracion: number;
+  midi: number;
+}
+
+export interface Onda {
+  direccion: string;
+  tramos_por_segundo: number;
+}
+
+export interface Partitura {
+  ritmo: Ritmo | null;
+  notas: Array<Nota>;
+}
+
 export interface ProgramaExterno {
   nombre: string;
   version: string;
@@ -81,6 +97,8 @@ export interface ProgramaExterno {
 
 export interface Proyecto {
   cancion: AudioImportado;
+  onda: Onda;
+  partitura: Partitura;
   escena: Escena;
 }
 
@@ -96,6 +114,14 @@ export interface RecepcionVideo {
 
 export interface ResultadoComprobacion {
   programas: Array<ProgramaExterno>;
+}
+
+export interface Ritmo {
+  negras_por_minuto: number;
+  numerador: number;
+  denominador: number;
+  compas_1: number;
+  margen: number;
 }
 
 export interface Trabajo {
@@ -134,8 +160,10 @@ export interface VideoRecibido {
 
 export interface ApiPuente {
   abrir_recepcion_video(): Promise<Respuesta<RecepcionVideo>>;
+  ajustar_tempo(ritmo: Ritmo, otro_compas: number): Promise<Respuesta<Ritmo>>;
   cancelar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   codificar_video(ancho: number, alto: number, fps: number, fotogramas: number): Promise<Respuesta<CodificacionIniciada>>;
+  componer_escena(titulo: string, duracion: number, partitura: Partitura): Promise<Respuesta<Escena>>;
   comprobar_programas(): Promise<Respuesta<TrabajoIniciado>>;
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;

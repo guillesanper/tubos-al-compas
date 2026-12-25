@@ -28,7 +28,8 @@ se entrega al autor el texto de relevo.
 | 5A | Paquete con PyInstaller | Hecha, pendiente de que el autor la apruebe |
 | 5B | MSI | Hecha, pendiente de que el autor la apruebe |
 | V1 | Tubos más bonitos, en la sección 9 del [plan](PLAN_FASE_0.md) | Hecha y aprobada |
-| 6A | Tu canción en la vista previa y en el vídeo | Hecha, pendiente de que el autor la apruebe |
+| 6A | Tu canción en la vista previa y en el vídeo | Hecha y aprobada |
+| 6B | Tempo, compás y compás 1 | Hecha, pendiente de que el autor la apruebe |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -693,3 +694,38 @@ Para las fases siguientes:
 - El audio de la demostración sigue sonando un tono por encima de sus golpes, a propósito. Al bajarla 2
   semitonos coinciden. Con las notas en el tono original, como pide el plan, hay que decidir en 7A
   cómo se guardan las suyas.
+
+### 6B. Tempo, compás y compás 1
+
+El apartado «Ritmo» enseña la forma de onda, con los compases encima. El tempo se marca a pulso o se
+escribe, y se afina marcando el principio de otro compás. El metrónomo suena sobre la canción.
+
+**Medida, en Linux:**
+
+- Con una canción de 4 minutos a 97,3 pulsos por minuto, un tempo a mano con hasta un 1,5 % de error y
+  marcas con hasta 20 ms, ningún pulso se desvía más de 19,9 ms (el límite es 30). Son 100 simulaciones
+  por cada compás, y bastan 3 marcas.
+- En el sonido grabado, el metrónomo se separa de la cuadrícula 0,03 ms como mucho, al principio y al
+  final de la canción (el límite es 5).
+
+Falta que el autor lo consiga con una canción suya.
+
+Lo que se decidió:
+
+- **Dos marcas no bastan si la segunda está lejos.** Con el tempo a mano no se sabe cuántos compases hay
+  hasta ella, y contar uno de más daría un tempo falso sin avisar. `Ritmo.margen` guarda cuánto puede
+  equivocarse el tempo: si una marca es dudosa se rechaza y se pide antes una más cercana.
+- Una marca que daría un tempo menos exacto que el que hay también se rechaza.
+- En 6/8, la pantalla cuenta pulsos de negra con puntillo. El contrato sigue en negras.
+- El metrónomo solo se oye en la aplicación, no en el vídeo.
+
+Para las fases siguientes:
+
+- `Partitura`, en `contratos/escena.py`, tiene el ritmo y las notas. **Los ticks de sus notas se cuentan
+  desde el compás 1**, y son negativos en la anacrusa: así no se mueven de compás al corregir el
+  compás 1. `musica/partitura.py` los pasa a la cuadrícula, donde todos son positivos.
+- `usarProyecto.ponerRitmo` pide la escena a Python. Si llegan varias respuestas, vale la del último
+  cambio. Las notas de 7A pueden seguir el mismo camino.
+- `Reproductor.ponerPulsos` programa los clics con el reloj del audio. Sirve de modelo para oír las
+  notas en 7B.
+- Una nota sin tubo todavía hace fallar `componer_escena`. En 7A hay que dejarla fuera y contarla.
