@@ -8,7 +8,7 @@ from tubos.audio.onda import crear_onda
 from tubos.audio.transporte import transportar_audio
 from tubos.contratos import Destino, Proyecto, ProyectoAbierto
 from tubos.errores import ErrorTubos
-from tubos.instrumentos.tubos import tubos_diatonicos
+from tubos.instrumentos.tubos import crear_tubos
 from tubos.musica.partitura import componer_escena
 from tubos.proyecto.archivo import proyecto_danado
 from tubos.proyecto.formato import DatosProyecto
@@ -44,7 +44,7 @@ def montar_proyecto(
     try:
         escena = componer_escena(
             contenido.titulo,
-            tubos_diatonicos(),
+            crear_tubos(contenido.instrumento.tubos),
             contenido.partitura,
             cancion.duracion,
             tono.semitonos if tono and tono.se_oye else 0,

@@ -33,6 +33,7 @@ from tubos.contratos import (
     EstadoAplicacion,
     Hecho,
     ImportacionIniciada,
+    Instrumento,
     Partitura,
     Proyecto,
     ProyectoAbierto,
@@ -49,7 +50,7 @@ from tubos.exportacion.audio import guardar_audio
 from tubos.exportacion.codificacion import abrir_entrada, codificar_video
 from tubos.exportacion.destinos import AUDIO, Destinos
 from tubos.exportacion.union import unir_video
-from tubos.instrumentos.tubos import tubos_diatonicos
+from tubos.instrumentos.tubos import crear_tubos, tubos_diatonicos
 from tubos.musica.partitura import componer_escena
 from tubos.musica.ritmo import ajustar_tempo
 from tubos.proyecto import Cierre, Copias, Proyectos
@@ -223,13 +224,20 @@ class Puente:
 
     @_expuesto
     def componer_escena(
-        self, titulo: str, duracion: float, partitura: Partitura, semitonos: int
+        self,
+        titulo: str,
+        duracion: float,
+        partitura: Partitura,
+        semitonos: int,
+        instrumento: Instrumento,
     ) -> Escena:
-        """La escena de una canción después de cambiar su ritmo, sus notas o su tono.
+        """La escena de una canción después de cambiar su ritmo, sus notas, su tono o los tubos.
 
         `semitonos` es lo transportado que está el audio que se oye.
         """
-        return componer_escena(titulo, tubos_diatonicos(), partitura, duracion, semitonos)
+        return componer_escena(
+            titulo, crear_tubos(instrumento.tubos), partitura, duracion, semitonos
+        )
 
     @_expuesto
     def ajustar_tempo(self, ritmo: Ritmo, otro_compas: float) -> Ritmo:

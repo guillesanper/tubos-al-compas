@@ -2,8 +2,10 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import type { Nota, Proyecto } from "../puente/contratos";
 import { bien, publicar, trabajo } from "../puente/puente.prueba";
-import { contarSinTubo, leerNotas, usarNotas } from "./notas";
+import { leerNotas, usarNotas } from "./notas";
 import { escenaAlDia, usarProyecto } from "./proyecto";
+import { contarLasQueCaben } from "./tonos";
+import { LOS_OCHO } from "./tubos";
 
 const escena = { titulo: "Mía", duracion: 60, tubos: [], golpes: [], pulsos: [], compases: [] };
 // Un segundo por negra: con la canción de 60 s, la última empieza en el tick 28799.
@@ -16,6 +18,7 @@ const proyecto: Proyecto = {
   },
   escena,
 };
+const OCHO = { tubos: LOS_OCHO };
 const nota = (tick: number, midi: number, duracion = 480): Nota => ({ tick, midi, duracion });
 const estado = () => usarNotas.getState();
 const componer = vi.fn(() => bien(escena));
@@ -75,7 +78,7 @@ test("deshacer hasta el principio y rehacer deja las mismas notas", async () => 
   expect(estado().futuro).toEqual([]);
   // La escena que se pidió la última es la de estas notas.
   await escenaAlDia();
-  expect(componer).toHaveBeenLastCalledWith("Mía", 60, usarProyecto.getState().proyecto!.partitura, 0);
+  expect(componer).toHaveBeenLastCalledWith("Mía", 60, usarProyecto.getState().proyecto!.partitura, 0, OCHO);
 });
 
 test("un cambio nuevo quita lo que se podía rehacer, y elegir no cuenta como cambio", () => {
@@ -94,10 +97,11 @@ test("se escribe tal como suena, y al volver al original la nota baja con la can
   estado().escribir(0, 67);
   expect(leerNotas()).toEqual([nota(0, 65)]);
   await escenaAlDia();
-  expect(componer).toHaveBeenLastCalledWith("Mía", 60, expect.anything(), 2);
+  expect(componer).toHaveBeenLastCalledWith("Mía", 60, expect.anything(), 2, OCHO);
   usarProyecto.getState().ponerTono(0);
   await escenaAlDia();
-  expect(componer).toHaveBeenLastCalledWith("Mía", 60, { ...proyecto.partitura, notas: [nota(0, 65)] }, 0);
+  const partitura = { ...proyecto.partitura, notas: [nota(0, 65)] };
+  expect(componer).toHaveBeenLastCalledWith("Mía", 60, partitura, 0, OCHO);
 });
 
 test("no se escribe fuera de la canción, pero sí en la anacrusa", () => {
@@ -135,7 +139,25 @@ test("otra canción empieza sin nada que deshacer", async () => {
 });
 
 test("cuenta las notas que no tienen tubo en el tono que se oye", () => {
-  const tubos = [60, 62].map((midi) => ({ midi, nombre: "x", color: "#000000", longitud: 1 }));
   const notas = [nota(0, 60), nota(1, 61), nota(2, 62)];
-  expect([0, 1, 5].map((semitonos) => contarSinTubo(notas, tubos, semitonos))).toEqual([1, 2, 3]);
+  expect([0, 1, 5].map((semitonos) => contarLasQueCaben(notas, [60, 62], semitonos))).toEqual([2, 1, 0]);
+});
+
+test("se eligen las que no tienen tubo y se cambian de octava sin deformarse", () => {
+  estado().escribir(0, 60);
+  estado().escribir(480, 74);
+  estado().escribir(960, 76);
+  estado().elegirSinTubo();
+  expect([...estado().seleccion].map(({ midi }) => midi)).toEqual([74, 76]);
+  estado().cambiarOctava(-1);
+  expect(leerNotas().map(({ midi }) => midi)).toEqual([60, 62, 64]);
+  estado().deshacer();
+  expect(leerNotas().map(({ midi }) => midi)).toEqual([60, 74, 76]);
+
+  // Media octava no serviría: si una no cabe en el piano, no se mueve ninguna.
+  estado().escribir(1440, 100);
+  const antes = leerNotas();
+  estado().elegir(antes);
+  estado().cambiarOctava(1);
+  expect(leerNotas()).toBe(antes);
 });

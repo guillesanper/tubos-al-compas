@@ -14,8 +14,9 @@ import {
 import { limitesDe, MIDI_MAXIMO, MIDI_MINIMO } from "../piano-roll/geometria";
 import { DURACION_LIBRE } from "../piano-roll/gestos";
 import type { Celda } from "../piano-roll/dibujar";
-import type { Nota, Tubo } from "../puente/contratos";
+import type { Nota } from "../puente/contratos";
 import { usarProyecto } from "./proyecto";
+import { contarLasQueCaben } from "./tonos";
 
 /** A qué se ajustan las notas, en ticks. */
 export const REJILLAS = [
@@ -48,6 +49,10 @@ interface Estado {
   /** Escribe una nota tal como suena. */
   escribir: (tick: number, midi: number) => void;
   mover: (pasos: number, semitonos: number) => void;
+  /** Sube o baja octavas enteras. Si alguna nota se saliera del piano, no hace nada. */
+  cambiarOctava: (octavas: number) => void;
+  /** Elige las que no tienen tubo en el tono que se oye. */
+  elegirSinTubo: () => void;
   alargar: (pasos: number) => void;
   borrar: () => void;
   copiar: () => void;
@@ -150,6 +155,20 @@ export const usarNotas = create<Estado>()((poner, leer) => {
       const limites = leerLimites();
       if (limites) leer().aplicar(mover(editar(), pasos * paso(), semitonos, limites));
     },
+    cambiarOctava: (octavas) => {
+      const limites = leerLimites();
+      const edicion = editar();
+      if (!limites) return;
+      const salto = 12 * octavas;
+      const caben = [...edicion.seleccion].every(
+        ({ midi }) => midi + salto >= limites.midi[0] && midi + salto <= limites.midi[1],
+      );
+      if (caben) leer().aplicar(mover(edicion, 0, salto, limites));
+    },
+    elegirSinTubo: () => {
+      const { tubos, semitonos } = usarProyecto.getState();
+      leer().elegir(leerNotas().filter(({ midi }) => !tubos.includes(midi + semitonos)));
+    },
     alargar: (pasos) => leer().aplicar(alargar(editar(), pasos * paso(), paso())),
     borrar: () => {
       if (leer().seleccion.size) leer().aplicar(borrar(editar()));
@@ -173,17 +192,12 @@ function ajustar(tick: number, rejilla: number, redondear = Math.round): number 
   return redondear(tick / rejilla) * rejilla + 0;
 }
 
-/** Cuántas notas no tienen tubo en el tono que se oye. */
-export function contarSinTubo(notas: Notas, tubos: readonly Tubo[], semitonos: number): number {
-  const alturas = new Set(tubos.map(({ midi }) => midi));
-  return notas.filter(({ midi }) => !alturas.has(midi + semitonos)).length;
-}
-
 /** Cuántas de las notas de ahora se quedan fuera del vídeo. */
 export function usarSinTubo(): number {
-  return usarProyecto(({ proyecto, escena, semitonos }) =>
-    proyecto && escena ? contarSinTubo(proyecto.partitura.notas, escena.tubos, semitonos) : 0,
-  );
+  return usarProyecto(({ proyecto, tubos, semitonos }) => {
+    const notas = proyecto?.partitura.notas ?? VACIO;
+    return notas.length - contarLasQueCaben(notas, tubos, semitonos);
+  });
 }
 
 export function avisarSinTubo(cuantas: number): string {

@@ -243,6 +243,19 @@ velocidad ya usada, no tarda. El vídeo sale entero, a la velocidad normal y sin
 **Resultado esperado:** al abrirlo está todo como lo dejaste: la canción, el tono, las notas, los tubos y el
 fondo. Al cerrar pregunta si quieres guardar. Lo recuperado tiene el último cambio.
 
+### 4.13. Notas sin tubo
+
+1. Con una canción y su ritmo, pon varias notas en filas sin color, por ejemplo en Fa♯4 y Do♯5.
+2. Mira lo que dice bajo el piano roll y pulsa **Cambiar al mejor tono**. Reproduce con **Las dos**.
+3. Vuelve al tono 0 en **Cuántas notas caben en cada tono**. Pulsa **Elegir las que no tienen tubo** y
+   **Bajar una octava**. Después, deshaz.
+4. Pulsa **Añadir los tubos que faltan**. En **Tubos**, prueba **Añadir sostenidos** y las octavas, y quita alguno
+   en **Elegir tubo a tubo**.
+5. Con 13 tubos, exporta un vídeo y míralo a la distancia a la que lo verá la clase.
+
+**Resultado esperado:** el mejor tono nunca deja más notas fuera que el de antes, y la canción y las notas siguen
+sonando juntas. Los tubos nuevos salen en la vista previa y en el vídeo, y sus nombres se leen.
+
 ## 5. Cerrar, actualizar y desinstalar
 
 ### 5.1. Cerrar a mitad

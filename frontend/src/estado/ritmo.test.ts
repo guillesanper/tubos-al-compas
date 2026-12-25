@@ -18,7 +18,7 @@ const proyecto: Proyecto = {
 const estado = () => usarRitmo.getState();
 const ritmo = () => usarProyecto.getState().proyecto!.partitura.ritmo;
 /** Una escena reconocible: un solo pulso, en el compás 1. */
-const componer = (_: string, __: number, { ritmo }: Partitura, ____: number) =>
+const componer = (_: string, __: number, { ritmo }: Partitura) =>
   bien({ ...escena, pulsos: [{ t: ritmo!.compas_1, numero: 1 }] });
 
 const abrir = async (api: Partial<ApiPuente> = {}, abierto = proyecto) => {
@@ -90,7 +90,7 @@ test("si las respuestas llegan desordenadas, vale la del último ritmo", async (
   await abrirApi({
     componer_escena: async (...datos) => {
       await new Promise<void>((seguir) => soltar.push(seguir));
-      return componer(...datos);
+      return componer(datos[0], datos[1], datos[2]);
     },
   });
   estado().escribirTempo("100");

@@ -29,6 +29,8 @@ interface Estado extends Ajuste {
   error: ErrorApi | null;
   ajustar: (cambios: Partial<Ajuste>) => void;
   transportar: () => Promise<void>;
+  /** Pasa a oír la canción en ese tono, y las notas con ella. */
+  cambiarA: (semitonos: number) => Promise<void>;
   cancelar: () => Promise<void>;
   restaurar: () => void;
   escuchar: (version: Version) => void;
@@ -80,6 +82,14 @@ export const usarTransporte = create<Estado>()((poner, leer) => ({
     } finally {
       poner({ transportando: false });
     }
+  },
+
+  cambiarA: async (semitonos) => {
+    const { transportando, resultado } = leer();
+    if (transportando) return;
+    poner({ semitonos });
+    if (semitonos !== 0 && resultado?.semitonos === semitonos) leer().escuchar("transportada");
+    else await leer().transportar();
   },
 
   cancelar: async () => {

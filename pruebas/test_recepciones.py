@@ -115,7 +115,8 @@ def test_rechaza_los_trozos_mal_descritos(medios, recepcion):
     assert pedir(direccion, cuerpo=b"datos") == 400
     for rango in ("bytes 0-5/*", "bytes 4-0/*", "bytes 0-4/5", "bytes -5/*", "0-4"):
         assert pedir(direccion, cuerpo=b"datos", Content_Range=rango) == 400, rango
-    assert pedir(direccion, cuerpo=iter([b"datos"]), Content_Range="bytes 0-4/*") == 411
+    # Solo las cabeceras: el servidor responde y cierra sin esperar a los datos.
+    assert pedir(direccion, Transfer_Encoding="chunked", Content_Range="bytes 0-4/*") == 411
     assert pedir(direccion, Content_Length=str(17 * 1024**2), Content_Range="bytes 0-4/*") == 413
     assert medios.completar_recepcion(recepcion.id, 0).read_bytes() == b""
 

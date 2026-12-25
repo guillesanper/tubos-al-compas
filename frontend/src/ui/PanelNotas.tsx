@@ -1,9 +1,10 @@
 import { usarEnsayo, VELOCIDADES } from "../estado/ensayo";
 import { ESCUCHAS, usarEscucha } from "../estado/escucha";
-import { avisarSinTubo, REJILLAS, usarNotas, usarSinTubo } from "../estado/notas";
+import { REJILLAS, usarNotas } from "../estado/notas";
 import { usarProyecto } from "../estado/proyecto";
 import { Avance } from "./Avance";
 import { AvisoError } from "./AvisoError";
+import { NotasYTubos } from "./NotasYTubos";
 import { PianoRoll } from "./PianoRoll";
 
 /** Escribir la melodía sobre la canción. */
@@ -11,7 +12,6 @@ export function PanelNotas() {
   const proyecto = usarProyecto((estado) => estado.proyecto);
   const onda = usarProyecto((estado) => estado.onda);
   const escena = usarProyecto((estado) => estado.escena);
-  const sinTubo = usarSinTubo();
   if (!proyecto || !onda || !escena) return null;
   const { ritmo, notas } = proyecto.partitura;
 
@@ -40,7 +40,7 @@ export function PanelNotas() {
               ? "Todavía no hay notas. Haz clic en la cuadrícula para poner la primera."
               : `${notas.length} ${notas.length === 1 ? "nota" : "notas"}.`}
           </p>
-          {sinTubo > 0 && <p className="atencion">{avisarSinTubo(sinTubo)}</p>}
+          {notas.length > 0 && <NotasYTubos notas={notas} />}
           <Ayuda />
         </>
       ) : (
@@ -60,6 +60,8 @@ function Herramientas() {
     ["Pegar", estado.pegar, estado.portapapeles.length === 0],
     ["Duplicar", estado.duplicar, nada],
     ["Borrar", estado.borrar, nada],
+    ["Bajar una octava", () => estado.cambiarOctava(-1), nada],
+    ["Subir una octava", () => estado.cambiarOctava(1), nada],
   ] as const;
 
   return (

@@ -22,6 +22,22 @@ class Tubo(Contrato):
     longitud: float = Field(gt=0, allow_inf_nan=False)
 
 
+DIATONICOS = (60, 62, 64, 65, 67, 69, 71, 72)
+"""Notas MIDI de los ocho tubos de partida, de Do4 a Do5."""
+
+
+class Instrumento(Contrato):
+    """Los tubos que se tienen, según su nota MIDI: de Do3 a Do6."""
+
+    tubos: list[Annotated[int, Field(ge=48, le=84)]] = Field(min_length=1, max_length=37)
+
+    @model_validator(mode="after")
+    def _comprobar(self) -> Self:
+        if len(set(self.tubos)) != len(self.tubos):
+            raise ValueError("Hay dos tubos con la misma nota.")
+        return self
+
+
 class Golpe(Contrato):
     t: Segundos
     midi: NotaMidi

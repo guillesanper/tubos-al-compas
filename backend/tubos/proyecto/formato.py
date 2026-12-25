@@ -16,7 +16,8 @@ from tubos.contratos.modelos import Contrato
 from tubos.errores import ErrorTubos
 
 FORMATO = "tubos-al-compas"
-VERSION = 1
+VERSION = 2
+"""La 2 añade qué tubos hay. La 1 se sigue abriendo."""
 
 
 class NoEsProyecto(Exception):
@@ -36,7 +37,7 @@ class CancionGuardada(Contrato):
 
 class DatosProyecto(Contrato):
     formato: Literal["tubos-al-compas"] = FORMATO
-    version: Literal[1] = VERSION
+    version: Literal[1, 2] = VERSION
     cancion: CancionGuardada
     contenido: ContenidoProyecto
 

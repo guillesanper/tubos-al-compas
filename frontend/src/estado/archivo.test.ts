@@ -26,6 +26,7 @@ const abierto: ProyectoAbierto = {
     tono: { semitonos: 2, variante: "r2", se_oye: true },
     tubos: [{ midi: 60, nombre: "C", color: null }],
     ajustes: { anticipacion: 3, fondo: "blanco" },
+    instrumento: { tubos: [60, 61, 62] },
   },
   transporte: { audio: "http://x/medios/2", duracion: 60, semitonos: 2, variante: "r2" },
   archivo: { id: "a", ruta: "C:\\Mío.tubos" },

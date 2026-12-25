@@ -56,6 +56,7 @@ export interface ContenidoProyecto {
   partitura: Partitura;
   tono: TonoProyecto | null;
   tubos: Array<TuboProyecto>;
+  instrumento: Instrumento;
   ajustes: AjustesProyecto;
 }
 
@@ -108,6 +109,10 @@ export interface Hecho {
 
 export interface ImportacionIniciada {
   job_id: string | null;
+}
+
+export interface Instrumento {
+  tubos: Array<number>;
 }
 
 export interface Nota {
@@ -227,7 +232,7 @@ export interface ApiPuente {
   cancelar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   cerrar_ventana(): Promise<Respuesta<Hecho>>;
   codificar_video(ancho: number, alto: number, fps: number, fotogramas: number): Promise<Respuesta<CodificacionIniciada>>;
-  componer_escena(titulo: string, duracion: number, partitura: Partitura, semitonos: number): Promise<Respuesta<Escena>>;
+  componer_escena(titulo: string, duracion: number, partitura: Partitura, semitonos: number, instrumento: Instrumento): Promise<Respuesta<Escena>>;
   comprobar_programas(): Promise<Respuesta<TrabajoIniciado>>;
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   descartar_copia(): Promise<Respuesta<Hecho>>;

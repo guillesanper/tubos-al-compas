@@ -32,7 +32,8 @@ se entrega al autor el texto de relevo.
 | 6B | Tempo, compás y compás 1 | Hecha y aprobada |
 | 7A | Piano roll | Hecha y aprobada |
 | 7B | Piano y escucha | Hecha y aprobada |
-| 7C | Guardar y abrir proyectos | Hecha, pendiente de que el autor la apruebe |
+| 7C | Guardar y abrir proyectos | Hecha y aprobada |
+| 7D | Notas sin tubo | Hecha, pendiente de que el autor la apruebe |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -840,3 +841,36 @@ Para las fases siguientes:
   anterior no conoce el campo, y así dice que el proyecto es más nuevo.
 - La imagen de fondo de la fase 9 va en el ZIP y en la copia automática, junto a la canción.
 - Lo que quite lo que hay abierto tiene que pasar por `conPermiso`.
+
+### 7D. Notas sin tubo
+
+Bajo el piano roll, si hay notas sin tubo, dice cuántas y en qué tono caben más, con un botón para pasar a él.
+También se pueden elegir de una vez y cambiarlas de octava, o añadir los tubos que faltan. En «Tubos» se ponen y
+se quitan: por grupos (sostenidos, octava grave y aguda) o uno a uno, de Do3 a Do6.
+
+**Comprobada, en Linux:**
+
+- Una melodía en Re mayor, con 3 notas sin tubo, se arregla con un botón: −2 semitonos. En cada golpe, la nota
+  que suena en la canción transportada es la del tubo, con menos de una décima de semitono de diferencia.
+- Con 13 tubos los nombres se leen, y el dibujo a 1080p tarda una mediana de 3,3 ms con el fondo oscuro y 4,3 ms
+  con el blanco (el límite es 8), con la tarjeta gráfica simulada. Se mide en `/medida/?tubos=13`.
+- Los tubos se guardan en el proyecto, y uno de la versión 1 se abre con los ocho de partida.
+
+La prueba de 7C que comparaba el dibujo miraba la forma de onda, no la vista previa. Ahora compara la vista previa
+con bloques cayendo, y es idéntica.
+
+Lo que se decidió:
+
+- **El mejor tono** es en el que caben más notas. Si hay varios, el que menos cambia la canción, y a igualdad, el
+  de subir. No tiene en cuenta cuánto duran las notas.
+- Se transporta con la calidad que haya elegida en el panel del tono.
+- Los sostenidos se escriben con «#»: la letra del vídeo no tiene el signo «♯». La octava grave lleva un 3 («Do3»)
+  y las agudas, comillas («Do'», «Do''»). Cada nota tiene el mismo color en todas las octavas.
+- **Los colores de los sostenidos son provisionales**, como los demás: no están confirmados con el fabricante.
+- Los tubos son del aula, como sus nombres y colores: una canción nueva sale con los que haya.
+- Con más de unos 25 tubos los nombres salen pequeños. No se impide.
+
+Para las fases siguientes:
+
+- Los tubos que hay están en `usarProyecto().tubos`. La escena los tiene cuando Python la ha vuelto a componer.
+- El formato de los proyectos va por la versión 2. Sigue leyendo la 1.

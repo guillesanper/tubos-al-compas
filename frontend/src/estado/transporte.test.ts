@@ -136,3 +136,15 @@ test("un transporte que acaba tarde no cambia la canción que se ha abierto desp
   expect(usarProyecto.getState().proyecto).toBe(OTRO);
   expect(estado()).toMatchObject({ resultado: null, version: "original", transportando: false });
 });
+
+test("cambiar de tono con un botón transporta, y al volver a él no repite el trabajo", async () => {
+  await estado().cambiarA(2);
+  expect(estado()).toMatchObject({ semitonos: 2, version: "transportada" });
+  expect(usarProyecto.getState().semitonos).toBe(2);
+  estado().escuchar("original");
+  await estado().cambiarA(2);
+  expect(estado().version).toBe("transportada");
+  expect(window.pywebview!.api!.transportar_cancion).toHaveBeenCalledTimes(1);
+  await estado().cambiarA(0);
+  expect(usarProyecto.getState().semitonos).toBe(0);
+});

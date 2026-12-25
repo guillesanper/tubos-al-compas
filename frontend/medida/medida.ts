@@ -9,18 +9,21 @@ import { AJUSTES_INICIALES, dibujar } from "../src/motor-animacion/dibujar";
 import { PESOS_LEXEND } from "../src/motor-animacion/letra";
 import { FONDOS } from "../src/motor-animacion/temas";
 import type { Escena } from "../src/puente/contratos";
-import datos from "./escena.json";
+import ocho from "./escena.json";
+import trece from "./escena-13.json";
 
 const FPS = 60;
 const CALENTAMIENTO = 60;
 const FOTOGRAMAS = 1200;
 
-const escena: Escena = datos;
+/** Con `?tubos=13` se mide con los sostenidos. */
+const parametros = new URLSearchParams(location.search);
+const escena: Escena = parametros.get("tubos") === "13" ? trece : ocho;
 const lienzo = document.querySelector<HTMLCanvasElement>("#lienzo")!;
 const contexto = lienzo.getContext("2d")!;
 
 /** Con `?fondo=blanco` se mide el otro fondo. */
-const pedido = new URLSearchParams(location.search).get("fondo");
+const pedido = parametros.get("fondo");
 const fondo = FONDOS.find((nombre) => nombre === pedido) ?? AJUSTES_INICIALES.fondo;
 const pintar = (t: number) => dibujar(contexto, escena, t, { ...AJUSTES_INICIALES, fondo });
 

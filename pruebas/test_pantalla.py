@@ -960,6 +960,125 @@ def test_un_video_con_las_notas_escritas_a_mano_va_sincronizado(aplicacion):
     assert len(medida.desfases) == len(alturas)
 
 
+def _tono_de(onda, desde, hasta):
+    """La nota MIDI más fuerte de ese trozo."""
+    trozo = onda[round(desde * FRECUENCIA) : round(hasta * FRECUENCIA)]
+    espectro = np.abs(np.fft.rfft(trozo * np.hanning(len(trozo)), 1 << 18))
+    espectro[: round(200 * (1 << 18) / FRECUENCIA)] = 0
+    return 69 + 12 * np.log2(espectro.argmax() * FRECUENCIA / (1 << 18) / 440)
+
+
+def test_una_melodia_en_re_mayor_se_arregla_con_un_boton(aplicacion, monkeypatch):
+    app, pagina = aplicacion, aplicacion.pagina
+    escenas = []
+    original = modulo_puente.componer_escena
+
+    def componer(*argumentos):
+        escenas.append(original(*argumentos))
+        return escenas[-1]
+
+    monkeypatch.setattr(modulo_puente, "componer_escena", componer)
+    alturas = [62, 64, 66, 67, 69, 71, 73, 74]
+    t = np.arange(FRECUENCIA) / FRECUENCIA
+    notas = [np.sin(2 * np.pi * 440 * 2 ** ((m - 69) / 12) * t) * np.exp(-2 * t) for m in alturas]
+    onda = (np.concatenate([*notas, np.zeros(3 * FRECUENCIA)]) * 12_000).astype("<i2")
+    ruta = app.carpeta / "En Re.wav"
+    with wave.open(str(ruta), "wb") as archivo:
+        archivo.setparams((1, 2, FRECUENCIA, 0, "NONE", ""))
+        archivo.writeframes(onda.tobytes())
+    app.abrir(ruta)
+    _escribir_tempo(pagina, "60")
+    _esperar_piano_roll(pagina)
+    for i, midi in enumerate(alturas):
+        _pulsar_nota(pagina, i + 0.5, midi)
+        pagina.esperar_texto(f"{i + 1} nota")
+    pagina.esperar_texto("Hay 3 notas sin tubo")
+    assert "Con −2 semitonos caben todas." in pagina.texto()
+    if carpeta := os.environ.get("TUBOS_CAPTURAS"):
+        pagina.evaluar("document.querySelector('.tonos').closest('details').open = true")
+        pagina.evaluar("document.querySelector('.atencion').scrollIntoView()")
+        _capturar(pagina, Path(carpeta) / "sin-tubo.png")
+
+    pagina.pulsar("Cambiar al mejor tono (−2)")
+    pagina.esperar("!/sin tubo/.test(document.body.innerText)", 60)
+    pagina.esperar_texto("Transportada (−2")
+    fin = time.monotonic() + 10
+    while len(escenas[-1].golpes) != len(alturas):
+        assert time.monotonic() < fin
+        time.sleep(0.02)
+    # Lo que suena y lo que se golpea es la misma nota, en el mismo instante.
+    with wave.open(str(app.guardados()[-1])) as archivo:
+        canales = archivo.getnchannels()
+        assert (archivo.getframerate(), archivo.getsampwidth()) == (FRECUENCIA, 2)
+        audio = np.frombuffer(archivo.readframes(archivo.getnframes()), "<i2")[::canales] / 32768
+    for i, golpe in enumerate(escenas[-1].golpes):
+        assert golpe.t == pytest.approx(i, abs=0.002)
+        assert golpe.midi == alturas[i] - 2
+        assert _tono_de(audio, golpe.t + 0.1, golpe.t + 0.9) == pytest.approx(golpe.midi, abs=0.1)
+
+
+def test_anadir_y_quitar_tubos(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    app.abrir()
+    _escribir_tempo(pagina, "60")
+    _esperar_piano_roll(pagina)
+    for i, midi in enumerate((61, 74)):
+        _pulsar_nota(pagina, i + 0.5, midi)
+        pagina.esperar_texto(f"{i + 1} nota")
+    pagina.esperar_texto("Hay 2 notas sin tubo")
+    antes = _dibujo(pagina)
+
+    # Las dos sin tubo se arreglan añadiéndolos.
+    pagina.pulsar("Añadir los tubos que faltan (2)")
+    pagina.esperar_texto("Hay 10 tubos.")
+    pagina.esperar("!/sin tubo/.test(document.body.innerText)")
+    assert _dibujo(pagina) != antes
+    pagina.pulsar("Dejar los ocho de partida")
+    pagina.esperar_texto("Hay 8 tubos.")
+    assert _dibujo(pagina) == antes
+
+    # O cambiando de octava las elegidas: Re5 baja a Re4 y Do♯ sigue sin tubo.
+    pagina.pulsar("Elegir las que no tienen tubo")
+    pagina.esperar_texto("2 notas elegidas")
+    pagina.pulsar("Bajar una octava")
+    pagina.esperar_texto("Hay 1 nota sin tubo")
+
+    pagina.pulsar("Añadir sostenidos")
+    pagina.esperar_texto("Hay 13 tubos.")
+    puestos = "[...document.querySelectorAll('.cuales [aria-pressed=true]')].map(b => b.innerText)"
+    pagina.evaluar("document.querySelector('.cuales').closest('details').open = true")
+    assert pagina.evaluar(puestos)[:2] == ["Do4", "Do♯4"]
+    pagina.pulsar("Tubo de Do3")
+    pagina.esperar_texto("Hay 14 tubos.")
+    pagina.pulsar("Tubo de Do3")
+    pagina.esperar_texto("Hay 13 tubos.")
+    pagina.esperar("document.querySelectorAll('.tubos li').length === 13")
+    nombre = "document.querySelector('[aria-label=\"Nombre del tubo 2\"]').value"
+    assert pagina.evaluar(nombre) == "Do#"
+    if carpeta := os.environ.get("TUBOS_CAPTURAS"):
+        pagina.evaluar("document.querySelector('.grupos').scrollIntoView()")
+        _capturar(pagina, Path(carpeta) / "trece.png")
+    antes = _dibujo(pagina)
+
+    ruta = app.carpeta / "Trece.tubos"
+    app.destinos.append(ruta)
+    pagina.teclear("s", con=CONTROL)
+    pagina.esperar_texto("Trece.tubos: guardado")
+    pagina.pulsar("Dejar los ocho de partida")
+    pagina.esperar_texto("Hay 8 tubos.")
+    pagina.esperar_texto("hay cambios sin guardar")
+    app.proyectos.append(ruta)
+    pagina.pulsar("Abrir proyecto…")
+    pagina.pulsar("No guardar")
+    pagina.esperar_texto("Hay 13 tubos.", 60)
+    assert _dibujo(pagina) == antes
+
+    # Los tubos son del aula: una canción nueva sale con los que hay.
+    app.abrir(app.crear_cancion("Otra.wav", semilla=2))
+    assert "Hay 13 tubos." in pagina.texto()
+    pagina.esperar("document.querySelectorAll('.tubos li').length === 13")
+
+
 def test_editar_deshacer_y_rehacer_en_la_pantalla(aplicacion, monkeypatch):
     app, pagina = aplicacion, aplicacion.pagina
     notas = [[]]
@@ -1191,11 +1310,12 @@ def _escribir_melodia(app):
     pagina.esperar_texto("hay cambios sin guardar")
 
 
-_DIBUJO = "document.querySelector('.marco canvas').toDataURL()"
+_DIBUJO = "document.querySelector('.reproductor canvas').toDataURL()"
 
 
 def _dibujo(pagina):
-    """La vista previa, cuando ha dejado de cambiar."""
+    """La vista previa con bloques cayendo, cuando ha dejado de cambiar."""
+    _situar(pagina, 0.5)
     anterior = None
     fin = time.monotonic() + 30
     while (actual := pagina.evaluar(_DIBUJO)) != anterior:

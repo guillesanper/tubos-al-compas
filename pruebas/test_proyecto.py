@@ -40,6 +40,7 @@ CONTENIDO = {
     "tono": {"semitonos": 2, "variante": "r2", "se_oye": True},
     "tubos": [{"midi": 60, "nombre": "C", "color": None}],
     "ajustes": {"anticipacion": 2.25, "fondo": "blanco"},
+    "instrumento": {"tubos": [58, 60, 61, 64]},
 }
 
 
@@ -140,7 +141,12 @@ def _componer(app, proyecto, contenido):
     semitonos = contenido["tono"]["semitonos"] if contenido["tono"]["se_oye"] else 0
     duracion = proyecto["cancion"]["duracion"]
     return app.pedir(
-        "componer_escena", contenido["titulo"], duracion, contenido["partitura"], semitonos
+        "componer_escena",
+        contenido["titulo"],
+        duracion,
+        contenido["partitura"],
+        semitonos,
+        contenido["instrumento"],
     )
 
 
@@ -149,7 +155,7 @@ def test_al_abrir_lo_guardado_todo_es_identico(app, abrir_ventana, cancion, tmp_
     contenido = CONTENIDO | {"tono": CONTENIDO["tono"] | {"se_oye": se_oye}}
     proyecto = app.importar(cancion)
     antes = _componer(app, proyecto, contenido)
-    assert len(antes["golpes"]) == (3 if se_oye else 2)
+    assert len(antes["golpes"]) == (2 if se_oye else 3)
     audio = proyecto["cancion"]["audio"]
     transportada = app.pedir("transportar_cancion", audio, 2, "r2")
     original = cancion.read_bytes()
@@ -191,6 +197,7 @@ def test_la_demostracion_tambien_se_guarda_igual(app, tmp_path):
         "titulo": proyecto["escena"]["titulo"],
         "partitura": proyecto["partitura"],
         "tono": None,
+        "instrumento": {"tubos": [tubo["midi"] for tubo in proyecto["escena"]["tubos"]]},
     }
     app.guardar(proyecto["cancion"]["audio"], tmp_path / "Himno.tubos", contenido)
     abierto = app.abrir(tmp_path / "Himno.tubos")
@@ -264,7 +271,7 @@ def _poner(*camino_y_valor):
         (lambda r: r.write_bytes(r.read_bytes()[:-100]), "proyecto_danado"),
         (lambda r: r.write_bytes(r.read_bytes().replace(b"\x00\x10", b"\x01\x10", 1)),
          "proyecto_danado"),
-        (lambda r: _rehacer(r, _poner("version", 2)), "proyecto_mas_nuevo"),
+        (lambda r: _rehacer(r, _poner("version", 3)), "proyecto_mas_nuevo"),
         (lambda r: _rehacer(r, _poner("version", "1")), "proyecto_danado"),
         (lambda r: _rehacer(r, cancion=False), "proyecto_danado"),
         (lambda r: _rehacer(r, _poner("cancion", "sha256", "0" * 64)), "proyecto_danado"),
@@ -291,6 +298,18 @@ def test_un_archivo_que_no_vale_se_explica_y_no_cambia(app, guardado, estropear,
     assert [r.name for r in (guardado.parent / "ventana-0").iterdir()] == ["medios"]
 
 
+def test_un_proyecto_de_la_version_1_se_abre_con_los_ocho_tubos(app, guardado):
+    def a_la_version_1(datos):
+        datos["version"] = 1
+        del datos["contenido"]["instrumento"]
+
+    _rehacer(guardado, a_la_version_1)
+    abierto = app.abrir(guardado)
+    ocho = [60, 62, 64, 65, 67, 69, 71, 72]
+    assert abierto["contenido"]["instrumento"]["tubos"] == ocho
+    assert [tubo["midi"] for tubo in abierto["proyecto"]["escena"]["tubos"]] == ocho
+
+
 def test_unos_datos_enormes_no_se_leen_enteros(app, guardado, monkeypatch):
     monkeypatch.setattr(archivo, "DATOS_MAXIMOS", 100_000)
     # Un millón de ceros ocupa mil bytes en el ZIP.
@@ -309,7 +328,12 @@ def test_nunca_se_escribe_fuera_de_la_carpeta(app, guardado, tmp_path, nombre):
 
     _rehacer(guardado, _poner("cancion", "archivo", nombre), **{"../otro.txt": "x"})
     antes = dentro()
-    assert "contenido" in app.abrir(guardado)
+    abierto = app.abrir(guardado)
+    if ES_WINDOWS and "\\" in nombre:
+        # Ahí, `zipfile` cambia la barra del nombre y no encuentra la canción.
+        assert abierto["codigo"] == "proyecto_danado"
+    else:
+        assert "contenido" in abierto
     assert dentro() == antes
     assert not Path("/tmp/fuera.wav").exists()
 
@@ -409,7 +433,12 @@ def test_si_se_termina_el_proceso_a_la_fuerza_queda_la_copia(tmp_path, cancion, 
         assert proceso.stdout.readline().strip() == "lista"
         assert app.pedir("buscar_copia") == {"copia": None}
         proceso.kill() if ES_WINDOWS else os.kill(proceso.pid, signal.SIGKILL)
-    assert app.pedir("buscar_copia")["copia"]["titulo"] == "A la fuerza"
+    # En Windows se ha terminado el lanzador del entorno, y Python tarda un poco más en cerrarse.
+    fin = time.monotonic() + 10
+    while (copia := app.pedir("buscar_copia")["copia"]) is None:
+        assert time.monotonic() < fin
+        time.sleep(0.1)
+    assert copia["titulo"] == "A la fuerza"
     assert app.pedir("recuperar_copia")["proyecto"]["cancion"]["nombre"] == "¡Qué niño!"
 
 
@@ -443,8 +472,8 @@ def test_el_formato_no_cambia_sin_querer(guardado):
         assert paquete.namelist() == ["proyecto.json", "cancion.wav"]
         datos = json.loads(paquete.read("proyecto.json"))
     assert datos.pop("cancion").keys() == {"nombre", "archivo", "sha256"}
-    assert datos == {"formato": "tubos-al-compas", "version": 1, "contenido": CONTENIDO}
-    assert formato.VERSION == 1
+    assert datos == {"formato": "tubos-al-compas", "version": 2, "contenido": CONTENIDO}
+    assert formato.VERSION == 2
 
 
 def test_la_copia_de_la_anterior_no_quita_la_recien_abierta(app, cancion):

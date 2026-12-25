@@ -1,6 +1,7 @@
 import json
 import urllib.request
 import wave
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -132,7 +133,11 @@ def test_por_el_puente(puente):
     ritmo = _ritmo().model_dump()
     ajustado = puente.ajustar_tempo(ritmo, 20.2)["datos"]
     assert ajustado["negras_por_minuto"] == pytest.approx(120 * 20 / 20.2)
-    escena = puente.componer_escena("Mía", 30, {"ritmo": ajustado, "notas": []}, 0)["datos"]
+    componer = partial(puente.componer_escena, "Mía", 30, {"ritmo": ajustado, "notas": []}, 0)
+    escena = componer({"tubos": [60, 48, 61]})["datos"]
+    assert [tubo["nombre"] for tubo in escena["tubos"]] == ["Do3", "Do", "Do#"]
+    for malos in ([], [60, 60], [47], [85]):
+        assert componer({"tubos": malos})["error"]
     assert escena["titulo"] == "Mía"
     assert escena["compases"][10]["t"] == pytest.approx(20.2)
     assert puente.ajustar_tempo(ritmo, 1000)["error"]["codigo"] == "marca_demasiado_lejos"

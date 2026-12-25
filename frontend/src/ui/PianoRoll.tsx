@@ -319,8 +319,10 @@ function buscarAccion(
   const vertical = { ArrowUp: 1, ArrowDown: -1 }[key];
   const horizontal = { ArrowRight: 1, ArrowLeft: -1 }[key];
   if (vertical) {
+    if (seleccion.size) {
+      return () => (ctrlKey ? estado.cambiarOctava(vertical) : estado.mover(0, vertical));
+    }
     const salto = vertical * (ctrlKey ? 12 : 1);
-    if (seleccion.size) return () => estado.mover(0, salto);
     return () => estado.ponerCelda({ ...celda, midi: celda.midi + salto });
   }
   if (horizontal) {

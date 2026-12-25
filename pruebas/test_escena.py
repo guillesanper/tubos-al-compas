@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 from tubos.contratos import Escena, Golpe, Pulso
 from tubos.errores import ErrorTubos
-from tubos.instrumentos.tubos import tubos_diatonicos
+from tubos.instrumentos.tubos import crear_tubos, tubos_diatonicos
 from tubos.musica.compases import CambioCompas, TipoCompas
 from tubos.musica.escena import Nota, construir_escena
 from tubos.musica.tempo import CambioTempo, MapaTempo
@@ -39,6 +39,18 @@ def test_los_ocho_tubos():
     assert [tubo.nombre for tubo in tubos] == ["Do", "Re", "Mi", "Fa", "Sol", "La", "Si", "Do'"]
     assert tubos[0].color == tubos[-1].color
     assert len({tubo.color for tubo in tubos}) == 7
+
+
+def test_todos_los_tubos_se_distinguen_por_su_nombre():
+    tubos = crear_tubos(range(84, 47, -1))
+    assert [tubo.midi for tubo in tubos] == list(range(48, 85))
+    assert len({tubo.nombre for tubo in tubos}) == 37
+    assert [tubos[i].nombre for i in (0, 1, 12, 13, 24, 36)] == [
+        "Do3", "Do#3", "Do", "Do#", "Do'", "Do''"
+    ]  # fmt: skip
+    # Cada nota tiene el mismo color en todas las octavas y distinto de las demás.
+    assert len({tubo.color for tubo in tubos}) == 12
+    assert all(tubo.color == tubos[i % 12].color for i, tubo in enumerate(tubos))
 
 
 def test_longitudes_inversas_a_la_frecuencia():

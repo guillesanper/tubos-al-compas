@@ -45,7 +45,7 @@ interface Estado {
 
 /** Todo lo que se guarda, tal como está ahora. La canción la pone Python. */
 export function leerContenido(): ContenidoProyecto | null {
-  const { proyecto, titulo, aspecto } = usarProyecto.getState();
+  const { proyecto, titulo, aspecto, tubos } = usarProyecto.getState();
   if (!proyecto) return null;
   const { resultado, version } = usarTransporte.getState();
   const { anticipacion, fondo } = usarReproduccion.getState().ajustes;
@@ -59,6 +59,7 @@ export function leerContenido(): ContenidoProyecto | null {
     },
     tubos: describirAspecto(aspecto),
     ajustes: { anticipacion, fondo },
+    instrumento: { tubos: [...tubos] },
   };
 }
 
@@ -249,7 +250,8 @@ usarProyecto.subscribe((ahora, antes) => {
     ahora.apertura !== antes.apertura ||
     ahora.proyecto?.partitura !== antes.proyecto?.partitura ||
     ahora.titulo !== antes.titulo ||
-    ahora.aspecto !== antes.aspecto
+    ahora.aspecto !== antes.aspecto ||
+    ahora.tubos !== antes.tubos
   ) {
     alCambiar();
   }

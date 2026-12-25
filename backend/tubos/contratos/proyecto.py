@@ -4,7 +4,7 @@ from enum import StrEnum
 
 from pydantic import Field
 
-from tubos.contratos.escena import NotaMidi, Partitura, Proyecto
+from tubos.contratos.escena import DIATONICOS, Instrumento, NotaMidi, Partitura, Proyecto
 from tubos.contratos.modelos import AudioTransportado, Contrato, Destino, VarianteTransporte
 
 
@@ -42,7 +42,10 @@ class ContenidoProyecto(Contrato):
     partitura: Partitura
     # Nulo si no está transportada.
     tono: TonoProyecto | None
+    # Los nombres y colores que se han cambiado.
     tubos: list[TuboProyecto] = Field(max_length=128)
+    # Los de la versión 1 del formato tienen siempre los ocho de partida.
+    instrumento: Instrumento = Instrumento(tubos=list(DIATONICOS))
     ajustes: AjustesProyecto
 
 

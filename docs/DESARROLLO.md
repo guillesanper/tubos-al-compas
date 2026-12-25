@@ -24,7 +24,7 @@
 | Usar la aplicación empaquetada como un usuario | `uv run python herramientas/recorrido.py ruta\al\TubosAlCompas.exe`, solo en Windows |
 | Leer los avisos de un arranque estropeado | `uv run python herramientas/averias.py ruta\al\TubosAlCompas.exe`, solo en Windows y como administrador |
 | Instalar, actualizar y desinstalar buscando restos | `uv run python herramientas/instalacion.py anterior.msi nueva.msi`. Solo en Actions: quita la aplicación si está instalada |
-| Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/`, o `/medida/?fondo=blanco` |
+| Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/`, `/medida/?fondo=blanco` o, con 13 tubos, `/medida/?tubos=13` |
 | Medir el piano roll con 1000 notas | Igual, en `http://localhost:5173/medida/piano-roll.html` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación

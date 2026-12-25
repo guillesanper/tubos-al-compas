@@ -13,7 +13,14 @@ import type {
 } from "../puente/contratos";
 import { comoErrorApi, llamar, seguirTrabajo } from "../puente/puente";
 import type { DatosOnda } from "../ritmo/onda";
-import { type AspectoTubo, type AspectoTubos, leerAspecto, personalizar } from "./tubos";
+import {
+  type AspectoTubo,
+  type AspectoTubos,
+  leerAspecto,
+  LOS_OCHO,
+  mismosTubos,
+  personalizar,
+} from "./tubos";
 
 /** De dónde ha salido lo que está abierto. Es otro objeto cada vez que se abre algo. */
 export interface Apertura {
@@ -34,6 +41,8 @@ interface Estado {
   titulo: string;
   /** Es del aula, no de la canción: se conserva al abrir otra. */
   aspecto: AspectoTubos;
+  /** Notas MIDI de los tubos que hay, de grave a agudo. También son del aula. */
+  tubos: readonly number[];
   /** Desde que se pide hasta que la canción se puede oír. */
   abriendo: boolean;
   /** El que prepara la canción. Es nulo mientras se elige el archivo. */
@@ -54,7 +63,10 @@ interface Estado {
   cambiarPartitura: (cambios: Partial<Partitura>) => void;
   ponerTono: (semitonos: number) => void;
   cambiarTubo: (midi: number, cambios: Partial<AspectoTubo>) => void;
+  /** Vuelve a los nombres y colores de partida. No cambia qué tubos hay. */
   restaurarTubos: () => void;
+  /** Tiene que quedar alguno. */
+  ponerTubos: (tubos: readonly number[]) => void;
 }
 
 const NADA = {
@@ -102,6 +114,7 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
       if (guardado) await ponerTransporte(reproductor, guardado);
       // Con lo guardado vuelven sus tubos. Una canción nueva usa los que haya.
       const aspecto = guardado ? leerAspecto(guardado.contenido.tubos) : leer().aspecto;
+      const tubos = guardado ? guardado.contenido.instrumento.tubos : leer().tubos;
       const { titulo } = proyecto.escena;
       const tono = guardado?.contenido.tono;
       cambiarLoAbierto({
@@ -111,9 +124,12 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
         onda,
         titulo,
         aspecto,
+        tubos,
         escena: componer(proyecto, titulo, aspecto),
         semitonos: tono?.se_oye ? tono.semitonos : 0,
       });
+      // Una canción nueva viene siempre con los ocho de partida.
+      if (!guardado && !mismosTubos(tubos, LOS_OCHO)) alDia = recomponer();
       return true;
     } catch (fallo) {
       poner({ error: comoErrorApi(fallo) });
@@ -125,13 +141,13 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
 
   /** Pide a Python la escena de lo que hay ahora. Dice si ha quedado al día. */
   const recomponer = async (): Promise<boolean> => {
-    const { proyecto, semitonos } = leer();
+    const { proyecto, semitonos, tubos } = leer();
     if (!proyecto) return true;
     const propia = ++peticion;
     const { titulo, duracion } = proyecto.escena;
     try {
       const escena = await llamar((api) =>
-        api.componer_escena(titulo, duracion, proyecto.partitura, semitonos),
+        api.componer_escena(titulo, duracion, proyecto.partitura, semitonos, { tubos: [...tubos] }),
       );
       // Si ya hay otro cambio u otra canción, su escena viene detrás.
       if (propia !== peticion) return alDia;
@@ -154,6 +170,7 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
     ...NADA,
     apertura: { guardado: null, recuperado: false },
     aspecto: {},
+    tubos: LOS_OCHO,
     abriendo: false,
     trabajo: null,
     error: null,
@@ -197,6 +214,12 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
       cambiar({ aspecto: { ...aspecto, [midi]: { ...aspecto[midi], ...cambios } } });
     },
     restaurarTubos: () => cambiar({ aspecto: {} }),
+    ponerTubos: (elegidos) => {
+      const tubos = elegidos.toSorted((a, b) => a - b);
+      if (!tubos.length || mismosTubos(tubos, leer().tubos)) return;
+      poner({ tubos, error: null });
+      alDia = recomponer();
+    },
   };
 });
 
