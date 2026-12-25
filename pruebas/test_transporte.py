@@ -2,6 +2,7 @@ import threading
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -491,3 +492,12 @@ def test_el_destino_de_un_audio_no_sirve_para_un_video(puente, tmp_path):
     assert destino["ruta"] == str(tmp_path / "Canción (+2).wav")
     with pytest.raises(ErrorTubos):
         puente._destinos.retirar(destino["id"])
+
+
+def test_un_nombre_largo_no_pierde_el_tono(puente):
+    """Si no, dos tonos de la misma canción propondrían el mismo archivo."""
+    ruta = puente.elegir_destino_audio("Una canción larga " * 10 + " (+2)")["datos"]["destino"]
+    nombre = Path(ruta["ruta"]).name
+    assert nombre.startswith("Una canción larga")
+    assert nombre.endswith(" (+2).wav")
+    assert len(nombre) <= 104

@@ -26,6 +26,7 @@ AUDIO = ClaseArchivo(".wav", "audio", "Music")
 # Lo que Windows no admite en el nombre de un archivo.
 _PROHIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 _LARGO_MAXIMO = 100
+_TONO = re.compile(r"(?: \([+-]\d+\))?$")
 
 Preguntar = Callable[[Path, str], Path | None]
 """Abre el diálogo del sistema en una carpeta y con un nombre propuesto.
@@ -36,7 +37,11 @@ permiso para sustituir el archivo si existe.
 
 
 def proponer_nombre(titulo: str, clase: ClaseArchivo = VIDEO) -> str:
-    limpio = _PROHIBIDOS.sub(" ", titulo)[:_LARGO_MAXIMO].strip(" .")
+    limpio = _PROHIBIDOS.sub(" ", titulo).strip(" .")
+    if len(limpio) > _LARGO_MAXIMO:
+        # Se acorta el nombre de la canción, no el tono que lleva detrás.
+        tono = _TONO.search(limpio)[0]
+        limpio = limpio[: _LARGO_MAXIMO - len(tono)].strip(" .") + tono
     return f"{limpio or clase.nombre.capitalize()}{clase.extension}"
 
 
