@@ -1,6 +1,7 @@
 import threading
 import time
 import wave
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
@@ -15,14 +16,17 @@ from tubos.trabajos import GestorTrabajos
 
 FRECUENCIA = 48_000
 SEGUNDOS = 4
-TONOS = (440, 660)
+TONOS = (220, 330)
 VARIANTES = list(VarianteTransporte)
 
 
 def _tonos(segundos=SEGUNDOS):
     """Un tono distinto en cada canal."""
     t = np.arange(round(segundos * FRECUENCIA)) / FRECUENCIA
-    return np.stack([np.sin(2 * np.pi * tono * t) for tono in TONOS], axis=1) * 0.5
+    # Con armónicos, como una voz: al conservar el timbre, un tono puro casi desaparece en
+    # cuanto cambia de altura, y lo que se mediría es el ruido que queda.
+    ondas = [sum(np.sin(2 * np.pi * tono * k * t + k) / k for k in range(1, 9)) for tono in TONOS]
+    return np.stack(ondas, axis=1) * 0.2
 
 
 def _escribir(ruta, onda):
@@ -42,13 +46,41 @@ def _leer(ruta):
     return np.frombuffer(datos, "<i2").reshape(-1, 2) / 32767
 
 
-def _medir_tono(onda):
+def _medir_tono(onda, cerca_de):
     """Frecuencia de un tono, con mucha más precisión que la separación entre puntos."""
     # Sin el principio ni el final, donde el sonido aún se está formando.
     centro = onda[FRECUENCIA // 2 : -FRECUENCIA // 2]
-    puntos = 1 << 20
+    puntos = 1 << 21
     espectro = np.abs(np.fft.rfft(centro * np.hanning(len(centro)), puntos))
-    return np.argmax(espectro) * FRECUENCIA / puntos
+    # Un semitono a cada lado.
+    desde, hasta = (round(cerca_de * lado * puntos / FRECUENCIA) for lado in (0.944, 1.059))
+    return (desde + np.argmax(espectro[desde:hasta])) * FRECUENCIA / puntos
+
+
+GOLPES = np.cumsum(np.random.default_rng(5).uniform(0.3, 0.6, 24)) - 0.2
+
+
+def _golpes():
+    """Golpes secos, a distancias distintas para no confundir uno con otro."""
+    t = np.arange(round(0.15 * FRECUENCIA)) / FRECUENCIA
+    golpe = np.exp(-40 * t) * sum(np.sin(2 * np.pi * 300 * k * t) / k for k in range(1, 9))
+    onda = np.zeros(round((GOLPES[-1] + 0.4) * FRECUENCIA))
+    for inicio in GOLPES:
+        muestra = round(inicio * FRECUENCIA)
+        onda[muestra : muestra + len(golpe)] += golpe
+    return np.stack([onda, onda], axis=1) * 0.3
+
+
+def _ataques(onda):
+    """Instante en el que cada golpe llega a la mitad de su fuerza."""
+    ventana = np.ones(96) / 96
+    fuerza = np.sqrt(np.convolve(onda[:, 0] ** 2, ventana, "same"))
+    ataques = []
+    for inicio in GOLPES:
+        desde = round((inicio - 0.05) * FRECUENCIA)
+        trozo = fuerza[desde : desde + round(0.15 * FRECUENCIA)]
+        ataques.append((desde + np.argmax(trozo > trozo.max() / 2)) / FRECUENCIA)
+    return np.array(ataques)
 
 
 class Banco:
@@ -115,20 +147,65 @@ def ejecuciones(monkeypatch):
     return buscadas
 
 
-@pytest.mark.parametrize("semitonos", [2, -2])
+TODOS = [semitonos for semitonos in range(-12, 13) if semitonos]
+
+
+def _transportar_a_todos(banco, audio, variante):
+    """La onda que sale con cada cantidad de semitonos."""
+
+    def uno(semitonos):
+        resultado = banco.transportar(audio, semitonos, variante)
+        onda = _leer(banco.medios.buscar(resultado["audio"]))
+        assert resultado["duracion"] == len(onda) / FRECUENCIA
+        return semitonos, onda
+
+    with ThreadPoolExecutor(4) as varios:
+        return list(varios.map(uno, TODOS))
+
+
 @pytest.mark.parametrize("variante", VARIANTES)
-def test_cambia_el_tono_y_nada_mas(banco, variante, semitonos):
+def test_cambia_el_tono_y_nada_mas(banco, variante):
     audio = banco.importar()
     antes = banco.medios.buscar(audio).read_bytes()
-    resultado = banco.transportar(audio, semitonos, variante)
-    onda = _leer(banco.medios.buscar(resultado["audio"]))
-    assert abs(len(onda) / FRECUENCIA - SEGUNDOS) < 0.01
-    assert resultado["duracion"] == len(onda) / FRECUENCIA
-    for canal, tono in enumerate(TONOS):
-        cents = 1200 * np.log2(_medir_tono(onda[:, canal]) / tono) - 100 * semitonos
-        print(f"{variante} {semitonos:+d}, canal {canal}: {cents:+.3f} cents, {len(onda)} muestras")
-        assert abs(cents) < 5
+    errores = []
+    for semitonos, onda in _transportar_a_todos(banco, audio, variante):
+        assert len(onda) == SEGUNDOS * FRECUENCIA
+        for canal, tono in enumerate(TONOS):
+            esperado = tono * 2 ** (semitonos / 12)
+            errores.append(1200 * np.log2(_medir_tono(onda[:, canal], esperado) / esperado))
+    print(f"{variante}, de -12 a +12: error máximo de {np.abs(errores).max():.3f} cents")
+    assert np.abs(errores).max() < 5
     assert banco.medios.buscar(audio).read_bytes() == antes
+
+
+@pytest.mark.parametrize("mudo", [0, 1])
+@pytest.mark.parametrize("variante", VARIANTES)
+def test_los_canales_no_se_mezclan_ni_se_cambian(banco, variante, mudo):
+    onda = _tonos()
+    onda[:, mudo] = 0
+    audio = banco.importar(onda=onda)
+    for semitonos in (-12, -5, 2, 12):
+        resultado = banco.transportar(audio, semitonos, variante)
+        obtenida = _leer(banco.medios.buscar(resultado["audio"]))
+        assert not obtenida[:, mudo].any()
+        assert np.std(obtenida[:, 1 - mudo]) > 0.05
+
+
+@pytest.mark.parametrize("variante", VARIANTES)
+def test_los_golpes_no_se_mueven_de_su_sitio(banco, variante):
+    original = _golpes()
+    desfases = {}
+    for semitonos, onda in _transportar_a_todos(banco, banco.importar(onda=original), variante):
+        diferencia = 1000 * (_ataques(onda) - _ataques(original))
+        # La mediana de los primeros y de los últimos: un golpe suelto puede medirse mal.
+        desfases[semitonos] = np.median(diferencia[:9]), np.median(diferencia[-9:])
+    print(f"{variante}, desfase al principio y al final, en milisegundos:")
+    print(", ".join(f"{s:+d}: {a:+.1f} y {b:+.1f}" for s, (a, b) in desfases.items()))
+    for semitonos, (principio, final) in desfases.items():
+        # No se acumula, y con pocos semitonos no llega a la cuarta parte de un fotograma.
+        assert abs(principio - final) < 3
+        if abs(semitonos) <= 2 or variante != "r2":
+            assert max(abs(principio), abs(final)) < 4.2
 
 
 def _al_maximo():
