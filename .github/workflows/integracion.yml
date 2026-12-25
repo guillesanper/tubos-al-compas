@@ -16,49 +16,66 @@ jobs:
   linux:
     name: Linux
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7.0.1
+        timeout-minutes: 5
       - uses: actions/setup-node@v7.2.0
+        timeout-minutes: 5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - uses: astral-sh/setup-uv@v10.4.2
+        timeout-minutes: 5
       - name: Instalar FFmpeg y Rubber Band
+        timeout-minutes: 5
         run: sudo apt-get update && sudo apt-get install -y ffmpeg rubberband-cli
       - run: uv sync --locked
+        timeout-minutes: 5
       - run: npm --prefix frontend ci
+        timeout-minutes: 5
       - run: npm --prefix frontend run build
+        timeout-minutes: 5
       - run: uv run ruff check
+        timeout-minutes: 5
       - run: uv run ruff format --check
+        timeout-minutes: 5
       - run: npm --prefix frontend test
+        timeout-minutes: 5
       - run: uv run pytest
-      - name: Medir el tono y la duración del transporte
-        timeout-minutes: 3
-        run: uv run pytest pruebas/test_transporte.py -k cambia_el_tono -s
+        timeout-minutes: 15
+      - name: Medir el tono, el desfase y el volumen del transporte
+        timeout-minutes: 5
+        run: uv run pytest pruebas/test_transporte.py -k "cambia_el_tono or golpes or maximo" -s
 
   windows:
     name: Windows
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
+        timeout-minutes: 5
       - uses: actions/setup-node@v7.2.0
+        timeout-minutes: 5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - uses: astral-sh/setup-uv@v10.4.2
+        timeout-minutes: 5
       - name: Preparar el equipo
+        timeout-minutes: 15
         # Windows PowerShell 5.1, el que trae Windows 11.
         shell: powershell
         run: ./preparar.ps1
       - run: npm.cmd --prefix frontend test
+        timeout-minutes: 5
       - run: uv run pytest
-      - name: Medir el tono y la duración del transporte
-        timeout-minutes: 3
-        run: uv run pytest pruebas/test_transporte.py -k cambia_el_tono -s
+        timeout-minutes: 15
+      - name: Medir el tono, el desfase y el volumen del transporte
+        timeout-minutes: 5
+        run: uv run pytest pruebas/test_transporte.py -k "cambia_el_tono or golpes or maximo" -s
       - name: Importar 10 minutos en cada formato
         timeout-minutes: 5
         env:
@@ -93,6 +110,7 @@ jobs:
         shell: powershell
         run: ./instalador/comprobar-msi.ps1
       - name: Guardar el MSI
+        timeout-minutes: 5
         uses: actions/upload-artifact@v7.0.2
         with:
           name: TubosAlCompas-msi

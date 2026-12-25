@@ -430,6 +430,17 @@ def test_cambiar_de_cancion_mientras_suena_la_transportada(aplicacion):
     assert not app.leer_grabado().any()
 
 
+def test_transportar_mientras_suena_y_llegar_al_final(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    app.abrir(app.crear_cancion("Corta.wav", segundos=6))
+    pagina.pulsar("Reproducir")
+    app.transportar(2)
+    assert pagina.esta("Pausar")
+    assert "0:00 /" not in pagina.texto()
+    pagina.esperar(f"({_ACTIVO})('Reproducir')", 10)
+    assert "0:00 / 0:06" in pagina.texto()
+
+
 def test_se_guarda_lo_pedido_aunque_se_abra_otra_cancion(aplicacion, monkeypatch):
     app, pagina = aplicacion, aplicacion.pagina
     app.abrir()
