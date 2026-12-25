@@ -23,10 +23,10 @@ se entrega al autor el texto de relevo.
 | 3C | Plan B con FFmpeg | Hecha y aprobada |
 | 3D | Verificador y medidas de 5 minutos | Hecha y aprobada |
 | 4A | Importar y decodificar | Hecha y aprobada |
-| 4B | Transporte y caché | Construida, pendiente de probar a fondo |
-| 4C | Pantalla de transporte | Construida, pendiente de probar a fondo |
-| 5A | Paquete con PyInstaller | Construida, pendiente de probar a fondo |
-| 5B | MSI | Construida, pendiente de probar a fondo |
+| 4B | Transporte y caché | Hecha, pendiente de que el autor la apruebe |
+| 4C | Pantalla de transporte | Hecha, pendiente de que el autor la apruebe |
+| 5A | Paquete con PyInstaller | Hecha, pendiente de que el autor la apruebe |
+| 5B | MSI | Hecha, pendiente de que el autor la apruebe |
 
 ## Bloque 2. Animación y audio
 
@@ -613,11 +613,21 @@ Trabajo en: `instalador`, `docs/PRUEBAS_MANUALES.md`.
 **Terminada si:** Actions instala, arranca y desinstala sin restos, y el autor lo
 confirma en un Windows sin Python ni Node.
 
-**Comprobado:** Actions crea el MSI (56 MB), lo instala, arranca la aplicación instalada y la
-desinstala. No quedan restos en la carpeta del programa, el menú Inicio, el registro de Windows ni
-la carpeta de datos
-([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51698673783)). Falta la
-confirmación del autor, con la [guía](PRUEBAS_MANUALES.md).
+**Comprobado en Actions** (`herramientas/instalacion.py`,
+[ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51764732560)), con dos versiones
+de verdad, 0.1.0 y 0.1.1, y un usuario nuevo, «José Ñandú», sin permisos de administrador:
+
+- Instala sin pedir permisos, se abre desde el acceso directo y hace el recorrido completo de la 5A.
+- Al actualizar solo queda la nueva, sin archivos de la anterior, y se conserva el registro de fallos.
+  Volver a una versión más antigua se rechaza y la instalada sigue funcionando. Instalar otra vez la
+  misma también funciona.
+- Al desinstalar no queda ningún archivo, acceso directo, clave del registro de Windows ni temporal.
+- **Con la aplicación abierta,** Windows pregunta si la cierra. Al aceptar, la cierra, y actualiza o
+  desinstala igual de limpio.
+- El MSI ocupa 52 MB.
+
+Actions usa Windows Server, donde solo un administrador puede instalar un MSI. En la prueba se cambia
+ese valor para que haga lo mismo que Windows 11.
 
 Lo que se decidió:
 
@@ -641,6 +651,5 @@ Para las fases siguientes:
 - Al cerrar la ventana en cuanto carga, como en la comprobación, pywebview puede anotar en el registro
   un `ObjectDisposedException`. No afecta al resultado.
 
-Sin probar: actualizar de una versión a otra, instalar con doble clic y su aviso de SmartScreen, una
-cuenta sin permisos de administrador (la de Actions los tiene, aunque el MSI está marcado para no
-pedirlos), desinstalar con la aplicación abierta y un equipo sin WebView2.
+Sin probar: un Windows 11 de verdad, el doble clic en el MSI, el aviso de SmartScreen y un equipo sin
+WebView2. Falta la confirmación del autor, con la [guía](PRUEBAS_MANUALES.md).

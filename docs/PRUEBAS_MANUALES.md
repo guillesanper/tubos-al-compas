@@ -44,7 +44,9 @@ No lo desactives solo para esto, porque puede que no se pueda volver a activar.
 
 **Resultado esperado:** en unos segundos se abre la ventana, con la versión arriba a la derecha y sin
 ninguna ventana negra detrás. Hay tres apartados: «Canción de demostración», «Tu canción» y
-«Programas de audio y vídeo».
+«Programas de audio y vídeo». La ventana cabe entera en la pantalla y las letras se ven nítidas. Si
+Windows está al 125 % o al 150 % (**Configuración**, **Pantalla**, **Escala**), apunta si se sale por
+abajo.
 
 ### 1.4. Los programas que incluye
 
@@ -134,7 +136,8 @@ sigue abierta.
 3. Vuelve a +2 y pulsa **Transportar** otra vez, si está activo.
 
 **Resultado esperado:** la barra avanza y al acabar aparece «Escuchar», con «Transportada (+2
-semitonos)» elegida. Cancelar es inmediato y conserva el resultado anterior. Lo que ya se había
+semitonos)» elegida. Cancelar es inmediato, sale «Transporte cancelado» y se conserva el resultado
+anterior. Lo que ya se había
 calculado sale casi al instante.
 
 ### 4.4. Comparar
@@ -142,7 +145,8 @@ calculado sale casi al instante.
 1. Reproduce y cambia varias veces entre **Original** y **Transportada** mientras suena.
 
 **Resultado esperado:** la canción sigue por el mismo sitio, sin saltos, huecos ni chasquidos: solo
-cambia el tono. Las canciones que suenan muy fuerte pueden quedar algo más bajas al transportarlas.
+cambia el tono. Una canción que suena muy fuerte puede quedar algo más baja al transportarla, pero no
+debe sonar rota ni distorsionada.
 
 ### 4.5. Calidad
 
@@ -152,7 +156,8 @@ cambia el tono. Las canciones que suenan muy fuerte pueden quedar algo más baja
 2. Escucha sobre todo las voces, los golpes de batería y los finales de las notas largas.
 
 **Resultado esperado:** al menos una de las tres suena bien para usarla en clase con ±2 semitonos.
-Apunta cuál prefieres para cada canción y qué se oye mal en las demás.
+Apunta cuál prefieres para cada canción y qué se oye mal en las demás. «Rápida» es la menos exacta con
+los golpes: con saltos de −10 semitonos o más se desvían hasta 24 ms.
 
 ### 4.6. Guardar y restaurar
 
@@ -187,8 +192,11 @@ abrir con normalidad.
 1. Sin desinstalar, instala otro MSI más reciente, o el mismo otra vez.
 2. Abre **Configuración**, **Aplicaciones**, **Aplicaciones instaladas** y busca «Tubos».
 
-**Resultado esperado:** aparece una sola vez y la aplicación funciona. Si estaba abierta al actualizar,
-Windows pide cerrarla.
+3. Repítelo con la aplicación abierta.
+
+**Resultado esperado:** aparece una sola vez y la aplicación funciona. Con ella abierta, Windows pregunta
+si la cierra: deja elegido lo que propone, pulsa **Aceptar**, y la actualización termina sola. La
+aplicación se cierra y hay que volver a abrirla.
 
 ### 5.3. Desinstalar
 
