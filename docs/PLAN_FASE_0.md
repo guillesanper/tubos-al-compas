@@ -224,7 +224,8 @@ siendo una función pura, la mediana a 1080p no pasa de 8 ms y no empeora la sin
 - Tubos cortados por abajo y a todo el ancho, con 10 píxeles entre ellos. Ya no enseñan su longitud.
 - El bloque es una cápsula con el nombre de su nota. Su borde inferior llega al centro de la boca en
   el instante del golpe, con las fórmulas de la sección 5. Después el tubo se lo traga.
-- Sol lleva dos anillos blancos, en el tubo y en el bloque, u oscuros si su color es muy claro.
+- Los bloques de Sol llevan dos anillos blancos, u oscuros si su color es muy claro. El tubo ya no los
+  lleva: los quitó el autor.
 - El golpe enciende el tubo, lo hunde hasta 13 píxeles y suelta un resplandor y chispas.
 
 | Medida, en Linux y sin GPU | Resultado |

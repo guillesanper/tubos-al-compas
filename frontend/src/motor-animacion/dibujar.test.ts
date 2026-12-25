@@ -154,15 +154,15 @@ test("el destello solo afecta al tubo golpeado", () => {
   expect(chispas(2.5)).toBe(0);
 });
 
-test("Sol lleva anillos y Fa no, en el tubo y en el bloque", () => {
+test("los bloques de Sol llevan anillos; los de Fa y los tubos, no", () => {
   const anillos = (midi: number) => {
     const { color } = escena.tubos.find((tubo) => tubo.midi === midi)!;
     return ordenesEn(2.5, { golpes: [{ t: 3, midi }] }).filter(
       (o) => o.nombre === "fill" && o.estado.fillStyle === colorDeMarca(color),
     ).length;
   };
-  expect(anillos(65)).toBe(2); // Los del tubo de Sol.
-  expect(anillos(67)).toBe(4);
+  expect(anillos(65)).toBe(0);
+  expect(anillos(67)).toBe(2);
 });
 
 test("con cualquier color se leen los nombres y se distinguen las marcas y el volumen", () => {

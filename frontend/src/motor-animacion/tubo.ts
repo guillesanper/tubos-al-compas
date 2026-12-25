@@ -28,7 +28,7 @@ function degradadoCilindro(contexto: Contexto2D, x: number, ancho: number, color
   return degradado;
 }
 
-/** Fa y Sol son verdes: Sol lleva dos anillos para distinguirlo sin color. */
+/** Fa y Sol son verdes: los bloques de Sol llevan dos anillos para distinguirlos sin color. */
 function llevaAnillos(tubo: Tubo): boolean {
   return tubo.midi % 12 === 7;
 }
@@ -65,13 +65,6 @@ export function pintarTubo(
   contexto.clip();
   contexto.fillStyle = degradadoCilindro(contexto, x, anchoTubo, tubo.color);
   contexto.fillRect(x, yGolpe, anchoTubo, alto - yGolpe);
-  if (llevaAnillos(tubo)) {
-    contexto.fillStyle = colorDeMarca(tubo.color);
-    for (const bajada of [30, 54]) {
-      const y = yGolpe + bajada * escalaTubo;
-      rellenarAnillo(contexto, centro, y, radio, radioBoca, 13 * escalaTubo);
-    }
-  }
   // La sombra del labio, y hacia abajo se va oscureciendo.
   contexto.fillStyle = "rgba(0, 0, 0, 0.2)";
   rellenarAnillo(contexto, centro, yGolpe, radio, radioBoca, 9 * escalaTubo);
