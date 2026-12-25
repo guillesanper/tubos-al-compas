@@ -53,6 +53,11 @@ jobs:
         run: ./preparar.ps1
       - run: npm.cmd --prefix frontend test
       - run: uv run pytest
+      - name: Importar 10 minutos en cada formato
+        timeout-minutes: 5
+        env:
+          PYTHONIOENCODING: utf-8
+        run: uv run python herramientas/importacion.py --segundos 600
       - name: Arrancar la ventana en WebView2
         timeout-minutes: 3
         run: uv run tubos --comprobar-arranque

@@ -16,12 +16,16 @@ from pydantic import BaseModel
 
 from tubos import __version__
 from tubos.audio.demostracion import preparar_demostracion
+from tubos.audio.importacion import importar_audio
+from tubos.audio.origenes import Origenes
 from tubos.contratos import (
+    AudioImportado,
     Cancion,
     CodificacionIniciada,
     EleccionDestino,
     ErrorApi,
     EstadoAplicacion,
+    ImportacionIniciada,
     RecepcionVideo,
     Trabajo,
     TrabajoIniciado,
@@ -65,10 +69,13 @@ def _expuesto(metodo: Callable[..., BaseModel]) -> Callable[..., dict[str, Any]]
 
 
 class Puente:
-    def __init__(self, trabajos: GestorTrabajos, medios: Medios, destinos: Destinos) -> None:
+    def __init__(
+        self, trabajos: GestorTrabajos, medios: Medios, destinos: Destinos, origenes: Origenes
+    ) -> None:
         self._trabajos = trabajos
         self._medios = medios
         self._destinos = destinos
+        self._origenes = origenes
         self._interfaz_lista = threading.Event()
 
     @_expuesto
@@ -89,6 +96,21 @@ class Puente:
             return preparar_demostracion(contexto, self._medios)
 
         return TrabajoIniciado(job_id=self._trabajos.iniciar("demostracion", preparar))
+
+    @_expuesto
+    def importar_cancion(self) -> ImportacionIniciada:
+        """Pregunta qué canción abrir. No responde hasta que se cierra el diálogo.
+
+        El resultado del trabajo es un `AudioImportado`.
+        """
+        origen = self._origenes.elegir()
+        if origen is None:
+            return ImportacionIniciada(job_id=None)
+
+        def importar(contexto: ContextoTrabajo) -> AudioImportado:
+            return importar_audio(contexto, self._medios, origen)
+
+        return ImportacionIniciada(job_id=self._trabajos.iniciar("importacion", importar))
 
     @_expuesto
     def abrir_recepcion_video(self) -> RecepcionVideo:

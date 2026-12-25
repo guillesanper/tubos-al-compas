@@ -91,3 +91,19 @@ class EleccionDestino(Contrato):
 class VideoGuardado(Contrato):
     ruta: str
     tamano: int
+
+
+class ImportacionIniciada(Contrato):
+    # Nulo si el usuario cierra el diálogo sin elegir.
+    job_id: str | None
+
+
+class AudioImportado(Contrato):
+    """Una canción del usuario, ya decodificada al WAV canónico."""
+
+    nombre: str
+    # Dirección completa en el servidor local, válida hasta cerrar la aplicación.
+    audio: str
+    duracion: float = Field(gt=0, allow_inf_nan=False)
+    # Del archivo original, no del WAV. Identifica su contenido.
+    sha256: str

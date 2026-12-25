@@ -5,6 +5,13 @@ export type Respuesta<T> =
   | { ok: true; datos: T; error: null }
   | { ok: false; datos: null; error: ErrorApi };
 
+export interface AudioImportado {
+  nombre: string;
+  audio: string;
+  duracion: number;
+  sha256: string;
+}
+
 export interface Cancion {
   escena: Escena;
   audio: string;
@@ -54,6 +61,10 @@ export type EstadoTrabajo = "pendiente" | "en_curso" | "completado" | "cancelado
 export interface Golpe {
   t: number;
   midi: number;
+}
+
+export interface ImportacionIniciada {
+  job_id: string | null;
 }
 
 export interface ProgramaExterno {
@@ -115,6 +126,7 @@ export interface ApiPuente {
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;
   estado_aplicacion(): Promise<Respuesta<EstadoAplicacion>>;
+  importar_cancion(): Promise<Respuesta<ImportacionIniciada>>;
   preparar_demostracion(): Promise<Respuesta<TrabajoIniciado>>;
   unir_video(video: string, tamano: number, audio: string, anticipacion: number, duracion: number, destino: string): Promise<Respuesta<TrabajoIniciado>>;
 }

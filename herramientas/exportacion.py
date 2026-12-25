@@ -29,6 +29,7 @@ import numpy as np
 import webview
 from tubos.api.puente import Puente
 from tubos.audio.demostracion import crear_audio, crear_escena
+from tubos.audio.origenes import Origenes
 from tubos.contratos import Escena, EstadoTrabajo, Trabajo
 from tubos.errores import ErrorTubos
 from tubos.exportacion.destinos import Destinos
@@ -181,7 +182,9 @@ def exportar(
     informes = Medios(carpeta / "informes", archivos, servidor)
     carpetas = [carpeta / "medios", carpeta / "trabajos"]
     trabajos = GestorTrabajos(carpeta / "trabajos")
-    puente = Puente(trabajos, medios, Destinos(lambda carpeta, nombre: None))
+    puente = Puente(
+        trabajos, medios, Destinos(lambda carpeta, nombre: None), Origenes(lambda carpeta: None)
+    )
     _atender_puente(servidor, puente)
     prueba = {
         "escena": escena.model_dump(mode="json"),

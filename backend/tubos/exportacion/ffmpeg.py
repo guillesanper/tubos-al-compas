@@ -1,4 +1,4 @@
-"""Lo común a las órdenes de FFmpeg que crean un archivo de vídeo."""
+"""Lo común a las órdenes de FFmpeg que crean un archivo de vídeo o de audio."""
 
 import re
 from collections.abc import Callable

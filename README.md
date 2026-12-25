@@ -4,8 +4,8 @@ Aplicación de escritorio para Windows 11 que crea vídeos *play along* para
 Boomwhackers: carga una canción, la transporta, genera o edita un acompañamiento
 y exporta un vídeo sincronizado. Funciona sin conexión y sin cuentas.
 
-**Estado:** fase 0, bloque 3 (exportación). Reproduce una canción de demostración
-y la exporta en MP4 con su audio.
+**Estado:** fase 0, bloque 4 (transporte). Reproduce una canción de demostración, la
+exporta en MP4 con su audio e importa canciones, que aún no se transportan.
 
 ## Preparar el equipo
 

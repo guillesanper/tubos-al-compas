@@ -5,6 +5,7 @@ from pathlib import Path
 import webview
 
 from tubos.api.puente import Puente
+from tubos.audio.origenes import FILTRO, Origenes
 from tubos.errores import ErrorTubos
 from tubos.exportacion.destinos import Destinos
 from tubos.rutas import ES_WINDOWS, carpeta_frontend, crear_temporales_de_sesion
@@ -44,7 +45,13 @@ def abrir(solo_comprobar: bool = False) -> bool:
         )
         return Path(elegidas[0]) if elegidas else None
 
-    puente = Puente(trabajos, medios, Destinos(preguntar_destino))
+    def preguntar_cancion(carpeta: Path) -> Path | None:
+        elegidas = ventana.create_file_dialog(
+            webview.FileDialog.OPEN, directory=str(carpeta), file_types=(FILTRO,)
+        )
+        return Path(elegidas[0]) if elegidas else None
+
+    puente = Puente(trabajos, medios, Destinos(preguntar_destino), Origenes(preguntar_cancion))
     servidor.iniciar()
     try:
         ventana = webview.create_window(

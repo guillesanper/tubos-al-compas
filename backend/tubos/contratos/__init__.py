@@ -2,12 +2,14 @@
 
 from tubos.contratos.escena import Cancion, Compas, Escena, Golpe, Pulso, Tubo
 from tubos.contratos.modelos import (
+    AudioImportado,
     CodificacionIniciada,
     DestinoVideo,
     EleccionDestino,
     ErrorApi,
     EstadoAplicacion,
     EstadoTrabajo,
+    ImportacionIniciada,
     ProgramaExterno,
     RecepcionVideo,
     ResultadoComprobacion,
@@ -18,6 +20,7 @@ from tubos.contratos.modelos import (
 )
 
 __all__ = [
+    "AudioImportado",
     "Cancion",
     "CodificacionIniciada",
     "Compas",
@@ -28,6 +31,7 @@ __all__ = [
     "EstadoAplicacion",
     "EstadoTrabajo",
     "Golpe",
+    "ImportacionIniciada",
     "ProgramaExterno",
     "Pulso",
     "RecepcionVideo",
