@@ -23,7 +23,7 @@ se entrega al autor el texto de relevo.
 | 3C | Plan B con FFmpeg | Hecha y aprobada |
 | 3D | Verificador y medidas de 5 minutos | Hecha y aprobada |
 | 4A | Importar y decodificar | Hecha y aprobada |
-| 4B | Transporte y caché | Pendiente |
+| 4B | Transporte y caché | Construida, pendiente de probar a fondo |
 | 4C | Pantalla de transporte | Pendiente |
 | 5A | Paquete con PyInstaller | Pendiente |
 | 5B | MSI | Pendiente |
@@ -443,6 +443,47 @@ Trabajo en: `backend/tubos/audio`.
 - Variantes R2, R3 y R3 con formantes. Caché por contenido, semitonos y variante.
 
 **Terminada si:** duración a menos de 10 ms, dos canales y error menor de 5 cents.
+
+**Medida:** un tono de 4 segundos, distinto en cada canal, subido y bajado 2 semitonos con las tres
+variantes, sale con el número exacto de muestras y un error máximo de 0,06 cents. Es igual en
+Linux, con la 3.3, y en Windows, con la 4.0
+([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51695030683)).
+
+Lo que se decidió:
+
+- **La caché dura lo que la sesión.** Está en su carpeta temporal, junto a los WAV canónicos, y se
+  borra al cerrar. Así no depende de la versión de los programas ni deja nada al desinstalar. A
+  cambio, al volver a abrir la aplicación hay que transportar otra vez.
+- **Ocupa hasta 1 GB**, contando canciones y transportes: unos 87 minutos de audio. Al pasar, se
+  borra lo que hace más tiempo que no se usa. Nunca se borra lo que está leyendo un trabajo, ni la
+  última canción ni el último transporte, aunque ellos solos pasen del límite. De esto se encarga
+  `AlmacenAudio`, en `backend/tubos/audio/almacen.py`.
+- **Un resultado entra en la caché cuando ya está comprobado.** Rubber Band no mira si ha podido
+  escribir: con el disco lleno termina sin error. Por eso se comprueban el formato, la duración y el
+  tamaño. Al recuperarlo se compara su SHA-256 y, si no coincide, se crea otra vez.
+- **Dos peticiones iguales a la vez** se calculan una sola vez. Si la primera se cancela, sigue la
+  segunda.
+- **Con 0 semitonos no se usa Rubber Band:** el resultado es el propio WAV canónico.
+- Se admiten de −12 a 12 semitonos, enteros.
+- **Volumen:** si al cambiar el tono el sonido satura, Rubber Band vuelve a empezar con menos
+  volumen, hasta 2,5 dB menos. Pasa con canciones grabadas muy alto. Se deja así porque la otra
+  opción es distorsionar, pero al comparar de oído la transportada puede sonar más baja.
+- Rubber Band recibe rutas relativas. Abre los archivos con funciones que en Windows no entienden
+  todas las letras, y la ruta contiene el nombre del usuario.
+- El progreso es igual en la 3.3 y en la 4.0: su programa es el mismo salvo el año del aviso de
+  derechos. Escribe «Pass 1» y «Pass 2», cada uno con su porcentaje, y los repite si baja el volumen.
+
+Para las fases siguientes:
+
+- `transportar_cancion(audio, semitonos, variante)` inicia el trabajo. `audio` es la dirección que
+  dio la importación: con la de un transporte da un error. El resultado es un `AudioTransportado`.
+- Un minuto de canción tarda unos 1,5 s con R2 y de 6 a 8 s con R3, en el equipo de Linux.
+- Para leer un audio desde un trabajo, `almacen.usar(direccion)`: mientras dura, no se borra.
+- La demostración no pasa por el almacén: su audio se queda hasta cerrar.
+
+Sin probar: canciones reales, la calidad de oído, canciones de más de un minuto, el disco lleno de
+verdad (se simula), varias canciones hasta llegar a 1 GB, y un usuario de Windows con letras
+fuera del alfabeto latino.
 
 ### 4C. Pantalla de transporte
 

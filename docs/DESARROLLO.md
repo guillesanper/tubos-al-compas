@@ -39,8 +39,9 @@ un flujo aparte, «Medida de 5 minutos», que se inicia a mano.
   pequeños; el audio y el vídeo van por el servidor.
 - `backend/tubos/contratos`: modelos Pydantic, fuente de los tipos de TypeScript.
 - `backend/tubos/musica`: mapa de tempo, compases y construcción de la escena.
-- `backend/tubos/audio`: síntesis con NumPy, canción de demostración e importación de
-  canciones al WAV canónico. `formatos` comprueba que el archivo está entero.
+- `backend/tubos/audio`: síntesis con NumPy, canción de demostración, importación de
+  canciones al WAV canónico y transporte. `formatos` comprueba que el archivo está entero y
+  `almacen` guarda las canciones y los transportes de la sesión.
 - `backend/tubos/exportacion`: elección de la carpeta, plan B con FFmpeg y unión del vídeo
   y el audio en el archivo final.
 - `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.
