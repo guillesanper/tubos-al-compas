@@ -26,7 +26,7 @@ def leer_cabecera(datos: Datos) -> Cabecera | None:
     """
     inicio = saltar_id3(datos, 0)
     if inicio and inicio >= len(datos):
-        raise ArchivoDanado("está cortado")
+        raise ArchivoDanado("le falta el final")
     for marca, leer in _MARCAS:
         if marca.match(datos, inicio):
             return leer(datos, inicio)

@@ -48,14 +48,14 @@ def leer(datos: Datos, inicio: int) -> Cabecera:
             break
         contenido = posicion + _CABECERA.size
         if contenido > len(datos):
-            raise ArchivoDanado("está cortado")
+            raise ArchivoDanado("le falta el final")
         _, _, avisos, muestras, numero, orden, codigo, trozos = _CABECERA.unpack_from(
             datos, posicion
         )
         comienzo = contenido + trozos
         fin = comienzo + sum(datos[contenido:comienzo])
         if fin > len(datos):
-            raise ArchivoDanado("está cortado")
+            raise ArchivoDanado("le falta el final")
         pagina = datos[posicion:fin]
         # El código se calcula con su propio hueco a cero.
         if _codigo(pagina[:22] + bytes(4) + pagina[26:]) != codigo:
@@ -73,7 +73,7 @@ def leer(datos: Datos, inicio: int) -> Cabecera:
         flujo.terminado = bool(avisos & _ULTIMA)
         posicion = fin
     if not all(flujo.terminado for flujo in flujos.values()):
-        raise ArchivoDanado("está cortado")
+        raise ArchivoDanado("le falta el final")
     if sonido is None:
         raise ArchivoDanado("no contiene sonido Vorbis ni Opus")
     canales, frecuencia, flujo = sonido

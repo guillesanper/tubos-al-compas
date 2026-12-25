@@ -102,7 +102,7 @@ def _contar_tramas(datos: Datos, inicio: int, primera: _Trama) -> int:
         if trama and trama.frecuencia == primera.frecuencia:
             posicion += trama.tamano
             if posicion > len(datos):
-                raise ArchivoDanado("está cortado")
+                raise ArchivoDanado("le falta el final")
             tramas += 1
             continue
         # Los MP3 unidos uno tras otro tienen etiquetas en medio.

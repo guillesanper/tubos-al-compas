@@ -21,8 +21,8 @@ se entrega al autor el texto de relevo.
 | 3A | Exportación con WebCodecs | Hecha y aprobada |
 | 3B | Audio, unión y archivo final | Hecha y aprobada |
 | 3C | Plan B con FFmpeg | Hecha y aprobada |
-| 3D | Verificador y medidas de 5 minutos | Hecha, pendiente de que el autor la apruebe |
-| 4A | Importar y decodificar | Pendiente |
+| 3D | Verificador y medidas de 5 minutos | Hecha y aprobada |
+| 4A | Importar y decodificar | Hecha, pendiente de que el autor la apruebe |
 | 4B | Transporte y caché | Pendiente |
 | 4C | Pantalla de transporte | Pendiente |
 | 5A | Paquete con PyInstaller | Pendiente |
@@ -380,6 +380,61 @@ Leer: plan, sección 6 (bloque 4). Trabajo en: `backend/tubos/audio`.
 
 **Terminada si:** los cuatro formatos se importan, el original conserva su
 SHA-256 y un archivo dañado da un error claro.
+
+**Medida:** se cumple en los cuatro formatos, con FFmpeg 6.1 (Linux) y 9.1 (Windows, en
+Actions). Se comprueba con un barrido distinto en cada canal, a 44,1 y 48 kHz, en mono y estéreo.
+
+| Formato | Muestras de más o de menos | Desfase al principio y al final |
+|---|---|---|
+| WAV, FLAC | 0 | 0 |
+| MP3 con etiqueta de LAME | 0 | 0 |
+| OGG (Vorbis y Opus) | 0 | 0 |
+| MP3 sin etiqueta | 1105 al principio (23 ms) y hasta una trama al final | 1105 |
+
+Al pasar de 44,1 a 48 kHz, la duración se redondea a la muestra siguiente. Las dos versiones de
+FFmpeg decodifican igual. En los MP3 sin etiqueta, el relleno está en el archivo y nada dice
+cuánto es: se conserva. No desincroniza nada, porque todo usa el mismo WAV.
+
+Una canción de una hora tarda de 4 a 16 s en Linux, con un pico de 102 MB, igual que una de 10
+minutos. En Windows, 10 minutos en MP3 u OGG tardan 1 s, con un pico de 51 MB; con WAV y FLAC
+acaba antes de la primera lectura de memoria.
+
+Lo que se decidió:
+
+- **WAV canónico:** 48 kHz, dos canales y 16 bits. Un archivo mono se copia igual en los dos
+  canales: con `-ac 2`, FFmpeg lo bajaría 3 dB. La unión del vídeo sí usa `-ac 2`, así que la
+  demostración, que es mono, se exporta 3 dB más baja. Con canciones importadas no pasa.
+- **FFmpeg no avisa de los daños:** con un archivo cortado termina sin error y deja una canción
+  más corta. Por eso `audio/formatos` lee antes el archivo, y en MP3 y FLAC se compara además la
+  duración obtenida con la que declara. Un archivo incompleto se rechaza, no se importa a medias.
+- **Lo que no se puede detectar:** un WAV con ruido en medio, porque el formato no lleva
+  comprobación; un MP3 con bytes cambiados dentro de una trama; y un MP3 sin etiqueta cortado
+  justo entre dos tramas.
+- Manda el contenido, no la extensión. En OGG se admiten Vorbis y Opus.
+- FFmpeg 9.1 anota mal el relleno al **crear** MP3 de 24 kHz o menos: 47 muestras en vez de 576.
+  El archivo se importa con 529 muestras de más. No afecta a 32, 44,1 ni 48 kHz.
+- En la interfaz solo hay un panel, «Tu canción»: elegir, progreso, cancelar y un reproductor del
+  navegador para oírla. Es provisional: lo sustituye la 4C.
+
+Para las fases siguientes:
+
+- `importar_cancion()` abre el diálogo e inicia el trabajo. Su resultado es un `AudioImportado`:
+  nombre, dirección del WAV canónico, duración y `sha256` del **original**.
+- `medios.buscar(audio)` da la ruta del WAV canónico. Es la entrada de Rubber Band, siempre: no se
+  transporta un resultado ya transportado.
+- Ese `sha256` sirve de clave de la caché, junto con los semitonos y la variante. El WAV canónico
+  se puede volver a crear, pero si la caché dura más que la sesión hay que tener en cuenta que
+  otra versión de FFmpeg o de Rubber Band puede dar un resultado algo distinto.
+- `medios.publicar` mueve el archivo a la carpeta de la sesión, que se borra al cerrar. Los WAV de
+  las canciones anteriores se quedan ahí hasta entonces: unos 11,5 MB por minuto. La caché tendrá
+  que decidir cuándo borrarlos.
+- `ejecutar_ffmpeg` solo sirve para FFmpeg. Para Rubber Band está `contexto.ejecutar`, que ya
+  cancela y da el error. Falta ver cómo escribe su progreso, con la 3.3 (Linux) y la 4.0 (Windows).
+- Con el WAV canónico, Rubber Band 3.3 conserva los dos canales, los 16 bits y el número exacto de
+  muestras con `-2`, `-3` y `-3 -F`. Es una sola prueba en Linux: falta la 4.0 y medir los cents.
+- `pruebas/test_importacion.py` tiene el barrido y la medida del desfase, que también sirven aquí
+  para ver si el transporte retrasa el sonido.
+- `Cancion` sigue siendo la escena con su audio. Una canción importada aún no tiene escena.
 
 ### 4B. Transporte y caché
 
