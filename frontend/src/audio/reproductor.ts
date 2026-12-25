@@ -9,7 +9,7 @@
 export const MARGEN = 0.05;
 
 /** Subida y bajada de volumen que evita un chasquido al cortar, en segundos. */
-const FUNDIDO = 0.01;
+export const FUNDIDO = 0.01;
 
 interface Sonando {
   fuente: AudioBufferSourceNode;
@@ -80,7 +80,7 @@ export class Reproductor {
  * `currentTime` va por delante y avanza a saltos, uno por cada bloque de audio.
  * `getOutputTimestamp` da la salida real y cuándo se midió.
  */
-function momentoQueSuena(contexto: AudioContext): number {
+export function momentoQueSuena(contexto: AudioContext): number {
   const { contextTime = 0, performanceTime = 0 } = contexto.getOutputTimestamp();
   // Recién arrancado todavía no hay medida.
   if (performanceTime <= 0) return contexto.currentTime - (contexto.outputLatency || 0);

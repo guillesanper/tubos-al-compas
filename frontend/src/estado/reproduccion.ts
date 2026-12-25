@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { abrirAudio } from "../audio/abrir";
 import type { Reproductor } from "../audio/reproductor";
+import { tomarTurno } from "../audio/turno";
 import { AJUSTES_INICIALES, type AjustesVista } from "../motor-animacion/dibujar";
 import type { Cancion, ErrorApi, Escena, Trabajo } from "../puente/contratos";
 import { comoErrorApi, ErrorPuente, llamar, seguirTrabajo } from "../puente/puente";
@@ -80,6 +81,7 @@ export const usarReproduccion = create<Estado>()((poner, leer) => ({
   reproducir: () => {
     const { reproductor, escena, marcha, ajustes } = leer();
     if (!reproductor || !escena || marcha === "en_marcha") return;
+    tomarTurno(leer().pausar);
     const t = leerPosicion();
     reproductor.reproducir(t < escena.duracion ? t : -ajustes.anticipacion);
     poner({ marcha: "en_marcha" });

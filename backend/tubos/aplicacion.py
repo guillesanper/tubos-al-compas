@@ -14,6 +14,7 @@ from tubos.trabajos import GestorTrabajos
 from tubos.webview2 import evitar_copia_de_peticiones
 
 _ESPERA_DE_ARRANQUE = 30
+_FILTROS = {".mp4": "Vídeo MP4 (*.mp4)", ".wav": "Audio WAV (*.wav)"}
 
 
 def abrir(solo_comprobar: bool = False) -> bool:
@@ -41,7 +42,7 @@ def abrir(solo_comprobar: bool = False) -> bool:
             webview.FileDialog.SAVE,
             directory=str(carpeta),
             save_filename=nombre,
-            file_types=("Vídeo MP4 (*.mp4)",),
+            file_types=(_FILTROS[Path(nombre).suffix],),
         )
         return Path(elegidas[0]) if elegidas else None
 

@@ -21,6 +21,7 @@ from tubos.audio.importacion import importar_audio
 from tubos.audio.origenes import Origenes
 from tubos.audio.transporte import comprobar_peticion, transportar_audio
 from tubos.contratos import (
+    AudioGuardado,
     AudioImportado,
     AudioTransportado,
     Cancion,
@@ -36,8 +37,9 @@ from tubos.contratos import (
     VideoRecibido,
 )
 from tubos.errores import ErrorTubos
+from tubos.exportacion.audio import guardar_audio
 from tubos.exportacion.codificacion import abrir_entrada, codificar_video
-from tubos.exportacion.destinos import Destinos
+from tubos.exportacion.destinos import AUDIO, Destinos
 from tubos.exportacion.union import unir_video
 from tubos.servidor import Medios
 from tubos.trabajos import GestorTrabajos
@@ -129,6 +131,24 @@ class Puente:
             return transportar_audio(contexto, self._almacen, audio, semitonos, elegida)
 
         return TrabajoIniciado(job_id=self._trabajos.iniciar("transporte", transportar))
+
+    @_expuesto
+    def elegir_destino_audio(self, titulo: str) -> EleccionDestino:
+        """Pregunta dónde guardar el audio. No responde hasta que se cierra el diálogo."""
+        return EleccionDestino(destino=self._destinos.elegir(titulo, AUDIO))
+
+    @_expuesto
+    def guardar_audio(self, audio: str, destino: str) -> TrabajoIniciado:
+        """Guarda una canción importada o transportada. El resultado es un `AudioGuardado`.
+
+        `audio` es su dirección y `destino`, un identificador de `elegir_destino_audio`.
+        """
+
+        def guardar(contexto: ContextoTrabajo) -> AudioGuardado:
+            with self._almacen.usar(audio) as (_, ruta):
+                return guardar_audio(contexto, ruta, self._destinos.retirar(destino, AUDIO))
+
+        return TrabajoIniciado(job_id=self._trabajos.iniciar("guardado", guardar))
 
     @_expuesto
     def abrir_recepcion_video(self) -> RecepcionVideo:

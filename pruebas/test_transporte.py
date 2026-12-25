@@ -9,6 +9,7 @@ from tubos.audio.almacen import AlmacenAudio
 from tubos.audio.transporte import transportar_audio
 from tubos.contratos import AudioImportado, VarianteTransporte
 from tubos.errores import ErrorTubos
+from tubos.exportacion.audio import guardar_audio
 from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
 from tubos.trabajos import GestorTrabajos
 
@@ -268,3 +269,33 @@ def test_se_transporta_por_el_puente(tmp_path, puente, elegidas):
     resultado = terminar(puente.transportar_cancion(cancion["audio"], -2, "r3_formantes"))
     assert resultado["semitonos"] == -2
     assert puente._medios.buscar(resultado["audio"]).is_file()
+
+
+def test_guarda_el_resultado_donde_elige_el_usuario(banco, tmp_path):
+    carpeta = tmp_path / "Mi música"
+    carpeta.mkdir()
+    destino = carpeta / "Canción (+2).wav"
+    destino.write_bytes(b"anterior")
+    resultado = banco.transportar(banco.importar(), 2, "r2")
+
+    def guardar(cancelar):
+        def trabajo(contexto):
+            if cancelar:
+                contexto._cancelado.set()
+            with banco.almacen.usar(resultado["audio"]) as (_, ruta):
+                return guardar_audio(contexto, ruta, destino)
+
+        return banco.terminar(banco.gestor.iniciar("guardado", trabajo))
+
+    assert guardar(cancelar=True).estado == "cancelado"
+    assert destino.read_bytes() == b"anterior"
+    assert guardar(cancelar=False).resultado["ruta"] == str(destino)
+    assert destino.read_bytes() == banco.medios.buscar(resultado["audio"]).read_bytes()
+    assert list(carpeta.iterdir()) == [destino]
+
+
+def test_el_destino_de_un_audio_no_sirve_para_un_video(puente, tmp_path):
+    destino = puente.elegir_destino_audio("Canción (+2)")["datos"]["destino"]
+    assert destino["ruta"] == str(tmp_path / "Canción (+2).wav")
+    with pytest.raises(ErrorTubos):
+        puente._destinos.retirar(destino["id"])

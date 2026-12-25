@@ -42,13 +42,14 @@ un flujo aparte, «Medida de 5 minutos», que se inicia a mano.
 - `backend/tubos/audio`: síntesis con NumPy, canción de demostración, importación de
   canciones al WAV canónico y transporte. `formatos` comprueba que el archivo está entero y
   `almacen` guarda las canciones y los transportes de la sesión.
-- `backend/tubos/exportacion`: elección de la carpeta, plan B con FFmpeg y unión del vídeo
-  y el audio en el archivo final.
+- `backend/tubos/exportacion`: elección de la carpeta, plan B con FFmpeg, unión del vídeo
+  y el audio en el archivo final, y copia del audio transportado.
 - `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.
 - `frontend/src/puente`: llamadas al backend y tipos generados.
 - `frontend/src/motor-animacion`: dibujo de la escena en un instante, sin React ni DOM.
 - `frontend/medida`: página para medir el motor. No forma parte de la aplicación.
-- `frontend/src/audio`: descarga y reproducción del audio, y el reloj de la vista previa.
+- `frontend/src/audio`: descarga y reproducción del audio, el reloj de la vista previa y el
+  cambio entre la canción original y la transportada.
 - `frontend/src/exportador`: elección de la vía, y creación del vídeo o de sus
   fotogramas en un worker y su envío al servidor.
 - `frontend/comprobacion`: página con la que las pruebas exportan un vídeo. No forma

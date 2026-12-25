@@ -5,6 +5,11 @@ export type Respuesta<T> =
   | { ok: true; datos: T; error: null }
   | { ok: false; datos: null; error: ErrorApi };
 
+export interface AudioGuardado {
+  ruta: string;
+  tamano: number;
+}
+
 export interface AudioImportado {
   nombre: string;
   audio: string;
@@ -34,13 +39,13 @@ export interface Compas {
   numero: number;
 }
 
-export interface DestinoVideo {
+export interface Destino {
   id: string;
   ruta: string;
 }
 
 export interface EleccionDestino {
-  destino: DestinoVideo | null;
+  destino: Destino | null;
 }
 
 export interface ErrorApi {
@@ -134,7 +139,9 @@ export interface ApiPuente {
   comprobar_programas(): Promise<Respuesta<TrabajoIniciado>>;
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;
+  elegir_destino_audio(titulo: string): Promise<Respuesta<EleccionDestino>>;
   estado_aplicacion(): Promise<Respuesta<EstadoAplicacion>>;
+  guardar_audio(audio: string, destino: string): Promise<Respuesta<TrabajoIniciado>>;
   importar_cancion(): Promise<Respuesta<ImportacionIniciada>>;
   preparar_demostracion(): Promise<Respuesta<TrabajoIniciado>>;
   transportar_cancion(audio: string, semitonos: number, variante: string): Promise<Respuesta<TrabajoIniciado>>;

@@ -77,7 +77,9 @@ class VideoRecibido(Contrato):
     tamano: int
 
 
-class DestinoVideo(Contrato):
+class Destino(Contrato):
+    """Dónde ha elegido el usuario que se guarde un vídeo o un audio."""
+
     id: str
     # Solo para mostrarla.
     ruta: str
@@ -85,10 +87,15 @@ class DestinoVideo(Contrato):
 
 class EleccionDestino(Contrato):
     # Nulo si el usuario cierra el diálogo sin elegir.
-    destino: DestinoVideo | None
+    destino: Destino | None
 
 
 class VideoGuardado(Contrato):
+    ruta: str
+    tamano: int
+
+
+class AudioGuardado(Contrato):
     ruta: str
     tamano: int
 

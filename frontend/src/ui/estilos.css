@@ -165,6 +165,12 @@ canvas {
   box-shadow: 0 0 0 1px var(--linea);
 }
 
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
 .controles {
   display: flex;
   align-items: center;
