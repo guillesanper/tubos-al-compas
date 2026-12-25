@@ -15,11 +15,14 @@ from typing import Any
 from pydantic import BaseModel
 
 from tubos import __version__
+from tubos.audio.almacen import AlmacenAudio
 from tubos.audio.demostracion import preparar_demostracion
 from tubos.audio.importacion import importar_audio
 from tubos.audio.origenes import Origenes
+from tubos.audio.transporte import comprobar_peticion, transportar_audio
 from tubos.contratos import (
     AudioImportado,
+    AudioTransportado,
     Cancion,
     CodificacionIniciada,
     EleccionDestino,
@@ -74,6 +77,7 @@ class Puente:
     ) -> None:
         self._trabajos = trabajos
         self._medios = medios
+        self._almacen = AlmacenAudio(medios)
         self._destinos = destinos
         self._origenes = origenes
         self._interfaz_lista = threading.Event()
@@ -108,9 +112,23 @@ class Puente:
             return ImportacionIniciada(job_id=None)
 
         def importar(contexto: ContextoTrabajo) -> AudioImportado:
-            return importar_audio(contexto, self._medios, origen)
+            return self._almacen.guardar_cancion(importar_audio(contexto, self._medios, origen))
 
         return ImportacionIniciada(job_id=self._trabajos.iniciar("importacion", importar))
+
+    @_expuesto
+    def transportar_cancion(self, audio: str, semitonos: int, variante: str) -> TrabajoIniciado:
+        """Cambia de tono una canción importada. El resultado es un `AudioTransportado`.
+
+        `audio` es la dirección que dio la importación, nunca la de otro transporte, y
+        `variante`, un valor de `VarianteTransporte`.
+        """
+        elegida = comprobar_peticion(semitonos, variante)
+
+        def transportar(contexto: ContextoTrabajo) -> AudioTransportado:
+            return transportar_audio(contexto, self._almacen, audio, semitonos, elegida)
+
+        return TrabajoIniciado(job_id=self._trabajos.iniciar("transporte", transportar))
 
     @_expuesto
     def abrir_recepcion_video(self) -> RecepcionVideo:

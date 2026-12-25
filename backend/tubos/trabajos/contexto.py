@@ -38,16 +38,17 @@ class ContextoTrabajo:
         orden: Sequence[str | Path],
         al_leer_linea: Callable[[str], None] | None = None,
         al_abrir_entrada: Callable[[BinaryIO], None] | None = None,
+        carpeta: Path | None = None,
     ) -> str:
         """Ejecuta un programa externo y devuelve lo que ha escrito.
 
-        `al_abrir_entrada` funciona como en `ejecutar_proceso`.
+        `al_abrir_entrada` y `carpeta` funcionan como en `ejecutar_proceso`.
         """
         self.comprobar_cancelacion()
         nombre = Path(orden[0]).stem
         try:
             codigo, salida = ejecutar_proceso(
-                orden, self._cancelado, al_leer_linea, al_abrir_entrada
+                orden, self._cancelado, al_leer_linea, al_abrir_entrada, carpeta
             )
         except OSError as fallo:
             raise ErrorTubos(

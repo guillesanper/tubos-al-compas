@@ -34,6 +34,9 @@ jobs:
       - run: uv run ruff format --check
       - run: npm --prefix frontend test
       - run: uv run pytest
+      - name: Medir el tono y la duración del transporte
+        timeout-minutes: 3
+        run: uv run pytest pruebas/test_transporte.py -k cambia_el_tono -s
 
   windows:
     name: Windows
@@ -53,6 +56,9 @@ jobs:
         run: ./preparar.ps1
       - run: npm.cmd --prefix frontend test
       - run: uv run pytest
+      - name: Medir el tono y la duración del transporte
+        timeout-minutes: 3
+        run: uv run pytest pruebas/test_transporte.py -k cambia_el_tono -s
       - name: Importar 10 minutos en cada formato
         timeout-minutes: 5
         env:

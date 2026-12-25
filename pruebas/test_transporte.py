@@ -1,0 +1,270 @@
+import threading
+import time
+import wave
+
+import numpy as np
+import pytest
+from tubos.audio import transporte
+from tubos.audio.almacen import AlmacenAudio
+from tubos.audio.transporte import transportar_audio
+from tubos.contratos import AudioImportado, VarianteTransporte
+from tubos.errores import ErrorTubos
+from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
+from tubos.trabajos import GestorTrabajos
+
+FRECUENCIA = 48_000
+SEGUNDOS = 4
+TONOS = (440, 660)
+VARIANTES = list(VarianteTransporte)
+
+
+def _escribir_tono(ruta, segundos=SEGUNDOS):
+    """Un tono distinto en cada canal."""
+    t = np.arange(round(segundos * FRECUENCIA)) / FRECUENCIA
+    onda = np.stack([np.sin(2 * np.pi * tono * t) for tono in TONOS], axis=1) * 0.5
+    with wave.open(str(ruta), "wb") as archivo:
+        archivo.setnchannels(2)
+        archivo.setsampwidth(2)
+        archivo.setframerate(FRECUENCIA)
+        archivo.writeframes(np.round(onda * 32767).astype("<i2").tobytes())
+
+
+def _leer(ruta):
+    with wave.open(str(ruta), "rb") as archivo:
+        assert archivo.getframerate() == FRECUENCIA
+        assert archivo.getnchannels() == 2
+        assert archivo.getsampwidth() == 2
+        datos = archivo.readframes(archivo.getnframes())
+    return np.frombuffer(datos, "<i2").reshape(-1, 2) / 32767
+
+
+def _medir_tono(onda):
+    """Frecuencia de un tono, con mucha más precisión que la separación entre puntos."""
+    # Sin el principio ni el final, donde el sonido aún se está formando.
+    centro = onda[FRECUENCIA // 2 : -FRECUENCIA // 2]
+    puntos = 1 << 20
+    espectro = np.abs(np.fft.rfft(centro * np.hanning(len(centro)), puntos))
+    return np.argmax(espectro) * FRECUENCIA / puntos
+
+
+class Banco:
+    """Lo que la aplicación tiene abierto, con una canción de prueba ya importada."""
+
+    def __init__(self, carpeta, limite=10**9):
+        self.temporales = carpeta / "temporales de prueba"
+        archivos = RegistroArchivos()
+        self.medios = Medios(self.temporales / "medios", archivos, ServidorLocal(archivos))
+        self.almacen = AlmacenAudio(self.medios, limite)
+        self.gestor = GestorTrabajos(self.temporales)
+        self._carpeta = carpeta
+
+    def importar(self, sha256="a", segundos=SEGUNDOS):
+        _escribir_tono(self._carpeta / "tono.wav", segundos)
+        direccion = self.medios.publicar(self._carpeta / "tono.wav")
+        self.almacen.guardar_cancion(
+            AudioImportado(nombre="tono", audio=direccion, duracion=segundos, sha256=sha256)
+        )
+        return direccion
+
+    def iniciar(self, audio, semitonos, variante, preparar=lambda contexto: None):
+        def transportar(contexto):
+            preparar(contexto)
+            return transportar_audio(contexto, self.almacen, audio, semitonos, variante)
+
+        return self.gestor.iniciar("transporte", transportar)
+
+    def terminar(self, job_id):
+        fin = time.monotonic() + 60
+        while (trabajo := self.gestor.consultar(job_id)).estado in ("pendiente", "en_curso"):
+            assert time.monotonic() < fin
+            time.sleep(0.02)
+        return trabajo
+
+    def transportar(self, *argumentos):
+        trabajo = self.terminar(self.iniciar(*argumentos))
+        assert trabajo.error is None
+        return trabajo.resultado
+
+    def archivos(self):
+        return [ruta for ruta in self.temporales.rglob("*") if ruta.is_file()]
+
+
+@pytest.fixture
+def banco(tmp_path):
+    banco = Banco(tmp_path)
+    yield banco
+    banco.gestor.cerrar()
+
+
+@pytest.fixture
+def ejecuciones(monkeypatch):
+    """Cuántas veces se ha llegado a usar Rubber Band."""
+    buscadas = []
+
+    def buscar(nombre, original=transporte.buscar_programa):
+        buscadas.append(nombre)
+        return original(nombre)
+
+    monkeypatch.setattr(transporte, "buscar_programa", buscar)
+    return buscadas
+
+
+@pytest.mark.parametrize("semitonos", [2, -2])
+@pytest.mark.parametrize("variante", VARIANTES)
+def test_cambia_el_tono_y_nada_mas(banco, variante, semitonos):
+    audio = banco.importar()
+    antes = banco.medios.buscar(audio).read_bytes()
+    resultado = banco.transportar(audio, semitonos, variante)
+    onda = _leer(banco.medios.buscar(resultado["audio"]))
+    assert abs(len(onda) / FRECUENCIA - SEGUNDOS) < 0.01
+    assert resultado["duracion"] == len(onda) / FRECUENCIA
+    for canal, tono in enumerate(TONOS):
+        cents = 1200 * np.log2(_medir_tono(onda[:, canal]) / tono) - 100 * semitonos
+        print(f"{variante} {semitonos:+d}, canal {canal}: {cents:+.3f} cents, {len(onda)} muestras")
+        assert abs(cents) < 5
+    assert banco.medios.buscar(audio).read_bytes() == antes
+
+
+def test_la_segunda_vez_sale_de_la_cache(banco, ejecuciones):
+    primero = banco.transportar(banco.importar(), 2, "r2")
+    # Aunque se vuelva a importar: cuenta el contenido del original.
+    segundo = banco.transportar(banco.importar(), 2, "r2")
+    assert segundo == primero
+    assert len(ejecuciones) == 1
+    otra = banco.importar(sha256="b")
+    assert banco.transportar(otra, 2, "r2")["audio"] != primero["audio"]
+    assert len(ejecuciones) == 2
+
+
+def test_cero_semitonos_es_la_cancion_original(banco, ejecuciones):
+    audio = banco.importar()
+    assert banco.transportar(audio, 0, "r3")["audio"] == audio
+    assert ejecuciones == []
+
+
+def test_dos_peticiones_iguales_a_la_vez_solo_se_calculan_una_vez(banco, ejecuciones):
+    audio = banco.importar()
+    juntas = threading.Barrier(2, timeout=10)
+    trabajos = [banco.iniciar(audio, 1, "r2", lambda _: juntas.wait()) for _ in range(2)]
+    uno, otro = (banco.terminar(job_id) for job_id in trabajos)
+    assert uno.error is None
+    assert uno.resultado == otro.resultado
+    assert len(ejecuciones) == 1
+
+
+def test_un_resultado_danado_se_vuelve_a_crear(banco, ejecuciones):
+    audio = banco.importar()
+    primero = banco.transportar(audio, 2, "r2")
+    ruta = banco.medios.buscar(primero["audio"])
+    bueno = ruta.read_bytes()
+    ruta.write_bytes(bueno[:-1000] + bytes(1000))
+    segundo = banco.transportar(audio, 2, "r2")
+    assert len(ejecuciones) == 2
+    assert banco.medios.buscar(segundo["audio"]).read_bytes() == bueno
+    assert not ruta.exists()
+
+
+def test_un_resultado_a_medias_no_se_guarda(banco, monkeypatch):
+    """Con el disco lleno, Rubber Band acaba sin error."""
+    audio = banco.importar()
+    corto = banco.importar(segundos=1)
+
+    def ejecutar(contexto):
+        contenido = banco.medios.buscar(corto).read_bytes()
+        contexto.ejecutar = lambda *_, **__: (contexto.carpeta / "transporte.wav").write_bytes(
+            contenido
+        )
+
+    trabajo = banco.terminar(banco.iniciar(audio, 2, "r2", ejecutar))
+    assert trabajo.error.codigo == "transporte_incompleto"
+    assert len(banco.archivos()) == 2
+
+
+def test_cancelar_no_deja_restos(banco):
+    audio = banco.importar(segundos=60)
+    parciales = []
+
+    def cancelar_a_medias(contexto):
+        avanzar = contexto.avanzar
+
+        def con_cancelacion(progreso, mensaje):
+            if progreso > 0.1:
+                parciales.extend(contexto.carpeta.iterdir())
+                contexto._cancelado.set()
+            avanzar(progreso, mensaje)
+
+        contexto.avanzar = con_cancelacion
+
+    trabajo = banco.terminar(banco.iniciar(audio, 2, "r3", cancelar_a_medias))
+    assert trabajo.estado == "cancelado"
+    assert parciales, "Se ha cancelado antes de que Rubber Band escribiera nada"
+    assert banco.archivos() == [banco.medios.buscar(audio)]
+
+
+def test_al_pasar_del_limite_se_borra_lo_mas_antiguo(tmp_path):
+    # Cada archivo ocupa 768 kB: caben tres.
+    banco = Banco(tmp_path, limite=2_500_000)
+    try:
+        audio = banco.importar()
+        primero = banco.transportar(audio, 1, "r2")
+        segundo = banco.transportar(audio, 2, "r2")
+        assert len(banco.archivos()) == 3
+        tercero = banco.transportar(audio, 3, "r2")
+        assert len(banco.archivos()) == 3
+        for queda in (audio, segundo["audio"], tercero["audio"]):
+            assert banco.medios.buscar(queda).is_file()
+        with pytest.raises(ErrorTubos):
+            banco.medios.buscar(primero["audio"])
+    finally:
+        banco.gestor.cerrar()
+
+
+def test_lo_que_se_esta_usando_no_se_borra(tmp_path):
+    banco = Banco(tmp_path, limite=1)
+    try:
+        audio = banco.importar()
+        with banco.almacen.usar(audio) as (_, ruta):
+            banco.importar(sha256="b")
+            assert ruta.is_file()
+        banco.importar(sha256="c")
+        assert not ruta.exists()
+        assert len(banco.archivos()) == 1
+    finally:
+        banco.gestor.cerrar()
+
+
+def test_no_se_transporta_un_resultado(banco):
+    primero = banco.transportar(banco.importar(), 2, "r2")
+    trabajo = banco.terminar(banco.iniciar(primero["audio"], 2, "r2"))
+    assert trabajo.error.codigo == "audio_ya_transportado"
+
+
+@pytest.mark.parametrize(
+    ("semitonos", "variante", "codigo"),
+    [
+        (13, "r2", "semitonos_no_validos"),
+        (0.5, "r2", "semitonos_no_validos"),
+        (1, "r4", "variante_desconocida"),
+    ],
+)
+def test_una_peticion_imposible_se_rechaza(puente, semitonos, variante, codigo):
+    assert puente.transportar_cancion("x", semitonos, variante)["error"]["codigo"] == codigo
+
+
+def test_se_transporta_por_el_puente(tmp_path, puente, elegidas):
+    _escribir_tono(tmp_path / "canción.wav")
+    elegidas.append(tmp_path / "canción.wav")
+
+    def terminar(respuesta):
+        fin = time.monotonic() + 60
+        while time.monotonic() < fin:
+            trabajo = puente.consultar_trabajo(respuesta["datos"]["job_id"])["datos"]
+            if trabajo["estado"] not in ("pendiente", "en_curso"):
+                return trabajo["resultado"]
+            time.sleep(0.02)
+        raise AssertionError("No ha terminado")
+
+    cancion = terminar(puente.importar_cancion())
+    resultado = terminar(puente.transportar_cancion(cancion["audio"], -2, "r3_formantes"))
+    assert resultado["semitonos"] == -2
+    assert puente._medios.buscar(resultado["audio"]).is_file()

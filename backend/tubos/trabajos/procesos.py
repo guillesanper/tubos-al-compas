@@ -38,6 +38,7 @@ def ejecutar_proceso(
     cancelado: threading.Event,
     al_leer_linea: Callable[[str], None] | None = None,
     al_abrir_entrada: Callable[[BinaryIO], None] | None = None,
+    carpeta: Path | None = None,
 ) -> tuple[int, str]:
     """Ejecuta un programa y devuelve su código de salida y sus últimas líneas.
 
@@ -47,6 +48,8 @@ def ejecutar_proceso(
     `al_abrir_entrada` recibe la entrada del programa y vuelve enseguida: quien escriba
     en ella lo hace desde otro hilo y la cierra al acabar. Si el programa termina antes,
     escribir falla con `OSError` o `ValueError`. Sin esta función, la entrada está vacía.
+
+    `carpeta` es desde la que trabaja el programa. Con ella se le pueden dar rutas relativas.
     """
     opciones = (
         {"creationflags": subprocess.CREATE_NO_WINDOW}
@@ -61,6 +64,7 @@ def ejecutar_proceso(
         text=True,
         encoding="utf-8",
         errors="replace",
+        cwd=carpeta,
         **opciones,
     )
     lineas: deque[str] = deque(maxlen=_LINEAS_GUARDADAS)

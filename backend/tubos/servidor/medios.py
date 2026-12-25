@@ -22,6 +22,7 @@ class Medios:
         self._carpeta = carpeta
         self._archivos = archivos
         self._servidor = servidor
+        self._por_borrar: list[Path] = []
 
     def publicar(self, ruta: Path) -> str:
         """Mueve el archivo a la carpeta de medios y devuelve su dirección completa."""
@@ -29,9 +30,23 @@ class Medios:
         ruta.replace(destino)
         return self._servidor.url(self._archivos.registrar(destino))
 
+    def retirar(self, direccion: str) -> None:
+        """Deja de entregar un archivo publicado y lo borra."""
+        ruta = self.buscar(direccion)
+        self._archivos.retirar(self._relativa(direccion))
+        self._por_borrar.append(ruta)
+        self.borrar_retirados()
+
+    def borrar_retirados(self) -> None:
+        """Windows no deja borrar un archivo que se está descargando: se intenta otra vez."""
+        for ruta in list(self._por_borrar):
+            with contextlib.suppress(OSError):
+                ruta.unlink(missing_ok=True)
+                self._por_borrar.remove(ruta)
+
     def buscar(self, direccion: str) -> Path:
         """Devuelve el archivo de una dirección que ha dado `publicar`."""
-        relativa = direccion.removeprefix(self._servidor.url(""))
+        relativa = self._relativa(direccion)
         archivo = self._archivos.buscar(relativa) if relativa.startswith("medios/") else None
         if archivo is None:
             raise ErrorTubos(
@@ -60,6 +75,9 @@ class Medios:
     def cerrar_entrada(self, direccion: str, entrada: EntradaFotogramas) -> None:
         self._archivos.retirar_entrada(direccion.removeprefix(self._servidor.url("")))
         entrada.cerrar()
+
+    def _relativa(self, direccion: str) -> str:
+        return direccion.removeprefix(self._servidor.url(""))
 
     def _ruta_nueva(self, extension: str) -> Path:
         self._carpeta.mkdir(parents=True, exist_ok=True)

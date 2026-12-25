@@ -12,6 +12,13 @@ export interface AudioImportado {
   sha256: string;
 }
 
+export interface AudioTransportado {
+  audio: string;
+  duracion: number;
+  semitonos: number;
+  variante: VarianteTransporte;
+}
+
 export interface Cancion {
   escena: Escena;
   audio: string;
@@ -107,6 +114,8 @@ export interface Tubo {
   longitud: number;
 }
 
+export type VarianteTransporte = "r2" | "r3" | "r3_formantes";
+
 export interface VideoGuardado {
   ruta: string;
   tamano: number;
@@ -128,5 +137,6 @@ export interface ApiPuente {
   estado_aplicacion(): Promise<Respuesta<EstadoAplicacion>>;
   importar_cancion(): Promise<Respuesta<ImportacionIniciada>>;
   preparar_demostracion(): Promise<Respuesta<TrabajoIniciado>>;
+  transportar_cancion(audio: string, semitonos: number, variante: string): Promise<Respuesta<TrabajoIniciado>>;
   unir_video(video: string, tamano: number, audio: string, anticipacion: number, duracion: number, destino: string): Promise<Respuesta<TrabajoIniciado>>;
 }

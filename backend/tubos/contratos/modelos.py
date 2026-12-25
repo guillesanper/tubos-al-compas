@@ -107,3 +107,21 @@ class AudioImportado(Contrato):
     duracion: float = Field(gt=0, allow_inf_nan=False)
     # Del archivo original, no del WAV. Identifica su contenido.
     sha256: str
+
+
+class VarianteTransporte(StrEnum):
+    """Motor de Rubber Band."""
+
+    R2 = "r2"
+    R3 = "r3"
+    R3_FORMANTES = "r3_formantes"
+
+
+class AudioTransportado(Contrato):
+    """Una canción importada en otro tono, como WAV del mismo formato que el canónico."""
+
+    # Con 0 semitonos es la de la canción importada: no se crea otro archivo.
+    audio: str
+    duracion: float = Field(gt=0, allow_inf_nan=False)
+    semitonos: int
+    variante: VarianteTransporte
