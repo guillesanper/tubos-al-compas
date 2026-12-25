@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+import winreg
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -29,6 +30,7 @@ from pantalla import Pagina, conectar
 from tubos.rutas import buscar_programa, carpeta_datos
 
 NOMBRE = "TubosAlCompas.exe"
+_DIRECTIVA = r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
 _EXTERNOS = ("ffmpeg.exe", "rubberband.exe", "ffprobe.exe")
 
 
@@ -78,20 +80,48 @@ def lanzar(ruta: Path, *argumentos: str, **entorno: str) -> psutil.Process:
 
 
 @contextmanager
+def _depuracion(puerto: int) -> Iterator[dict[str, str]]:
+    """Hace que WebView2 abra el puerto. Da las variables que hay que añadir.
+
+    Si se es administrador, WebView2 no hace caso de la variable, pero sí del registro.
+    """
+    argumento = f"--remote-debugging-port={puerto}"
+    clave = None
+    with contextlib.suppress(PermissionError):
+        clave = winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, _DIRECTIVA)
+        winreg.SetValueEx(clave, NOMBRE, 0, winreg.REG_SZ, argumento)
+    try:
+        yield {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": argumento}
+    finally:
+        if clave:
+            winreg.DeleteValue(clave, NOMBRE)
+            clave.Close()
+
+
+def _contar_que_hay(proceso: psutil.Process) -> None:
+    print("Ventanas:", [ventanas.leer_aviso(v) for v in ventanas.ventanas(proceso.pid)])
+    for hijo in proceso.children(recursive=True):
+        print(" ", " ".join(hijo.cmdline())[:500])
+
+
+@contextmanager
 def aplicacion(ruta: Path) -> Iterator[tuple[psutil.Process, Pagina]]:
     puerto = _puerto_libre()
-    proceso = lanzar(
-        ruta, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={puerto}"
-    )
-    try:
-        with conectar(puerto, 60) as pagina:
-            pagina.esperar_texto("Versión")
-            yield proceso, pagina
-    finally:
-        with contextlib.suppress(psutil.Error):
-            for hijo in [*proceso.children(recursive=True), proceso]:
-                with contextlib.suppress(psutil.Error):
-                    hijo.kill()
+    with _depuracion(puerto) as entorno:
+        proceso = lanzar(ruta, **entorno)
+        try:
+            with conectar(puerto, 60) as pagina:
+                pagina.esperar_texto("Versión")
+                yield proceso, pagina
+        except TimeoutError:
+            with contextlib.suppress(psutil.Error):
+                _contar_que_hay(proceso)
+            raise
+        finally:
+            with contextlib.suppress(psutil.Error):
+                for hijo in [*proceso.children(recursive=True), proceso]:
+                    with contextlib.suppress(psutil.Error):
+                        hijo.kill()
 
 
 class Vigilante:
@@ -128,6 +158,16 @@ def cerrar(proceso: psutil.Process) -> None:
     bien(not vivos, f"Al cerrar no queda ningún proceso {vivos or ''}")
 
 
+def _licencias(carpeta: Path) -> None:
+    """La de Python incluye las de las bibliotecas que trae en Windows."""
+    texto = "".join(
+        ruta.read_text("utf-8", "replace") for ruta in (carpeta / "licencias/Python").iterdir()
+    ).lower()
+    faltan = [x for x in ("openssl", "libffi", "bzip2", "expat", "microsoft") if x not in texto]
+    bien(not faltan, f"La licencia de Python habla de sus bibliotecas {faltan or ''}")
+    bien(not (carpeta / "_internal/psutil").exists(), "No va nada de las herramientas")
+
+
 def recorrer(ruta: Path, carpeta: Path) -> None:
     musica = carpeta / "Música de 3.º año, José"
     musica.mkdir()
@@ -143,6 +183,7 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
     with aplicacion(ruta) as (proceso, pagina), Vigilante(proceso) as vigilante:
         propia = Path(proceso.exe()).parent
         print(f"Abierta desde {propia}. {pagina.texto().splitlines()[2]}")
+        _licencias(propia)
         pagina.pulsar("Comprobar programas")
         pagina.esperar_texto("versión 9.1")
         pagina.esperar_texto("versión 4.0.0")

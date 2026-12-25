@@ -100,13 +100,28 @@ jobs:
         run: |
           $nombre = 'José Ñandú'
           $clave = ConvertTo-SecureString "Tubos-$([guid]::NewGuid())" -AsPlainText -Force
+          # Actions usa Windows Server, donde solo un administrador puede instalar un MSI. Con
+          # este valor hace lo mismo que Windows 11.
+          New-Item HKLM:\SOFTWARE\Policies\Microsoft\Windows\Installer -Force |
+            Set-ItemProperty -Name DisableMSI -Value 0 -Type DWord
           New-LocalUser $nombre -Password $clave | Out-Null
           Add-LocalGroupMember -SID S-1-5-32-545 -Member $nombre
           foreach ($carpeta in $PWD.Path, 'C:\prueba', 'C:\python-de-uv') {
             icacls $carpeta /grant "${nombre}:(OI)(CI)M" /T /Q
           }
           $credencial = [pscredential]::new($nombre, $clave)
-          $orden = "Set-Location '$PWD'; `$env:PYTHONIOENCODING = 'utf-8'; " +
+          # El programa nuevo hereda las variables de este usuario.
+          $propias = '
+            $env:USERPROFILE = [Environment]::GetFolderPath("UserProfile")
+            $env:LOCALAPPDATA = [Environment]::GetFolderPath("LocalApplicationData")
+            $env:APPDATA = [Environment]::GetFolderPath("ApplicationData")
+            $env:TEMP = $env:TMP = "$env:LOCALAPPDATA\Temp"
+            $env:USERNAME = [Environment]::UserName
+            $env:PYTHONIOENCODING = "utf-8"
+            [Console]::OutputEncoding = [Text.Encoding]::UTF8
+            New-Item -ItemType Directory -Force $env:TEMP | Out-Null
+          '
+          $orden = "$propias; Set-Location '$PWD'; " +
             "& .venv\Scripts\python.exe -u herramientas\instalacion.py C:\prueba\Tubos-0.1.0.msi " +
             "C:\prueba\Tubos-0.1.1.msi *> C:\prueba\salida.txt; exit `$LASTEXITCODE"
           $opciones = @{

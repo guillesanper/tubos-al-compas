@@ -38,14 +38,21 @@ def msi(opcion: str, archivo: Path, *, ventana: bool = False, limite: float = 18
     orden = f'msiexec {opcion} "{archivo}" {"/qb" if ventana else "/qn"} /norestart'
     proceso = subprocess.Popen(f'{orden} /l*v "{registro}"')
     fin = time.monotonic() + limite
+    vistos = set()
     while proceso.poll() is None:
         if time.monotonic() > fin:
             proceso.kill()
             raise TimeoutError(f"msiexec {opcion} no termina")
         if ventana:
             for dialogo in ventanas.dialogos(proceso.pid):
-                if aviso := ventanas.leer_aviso(dialogo):
-                    print(f"  Windows dice: {aviso!r}. Botones: {ventanas.botones(dialogo)}")
+                partes = ventanas.contenido(dialogo)
+                if (botones := [t for clase, t in partes if clase == "Button"]) == ["Cancel"]:
+                    continue  # La barra de progreso.
+                if dialogo not in vistos:
+                    vistos.add(dialogo)
+                    print(f"  Windows pregunta: {partes}")
+                    if botones:
+                        ventanas.aceptar(dialogo)
         time.sleep(1)
     print(f"  msiexec {opcion} {archivo.name}: código {proceso.returncode}", flush=True)
     if proceso.returncode not in (0, _REINICIAR):

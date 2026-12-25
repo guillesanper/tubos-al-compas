@@ -57,6 +57,21 @@ def _proceso(ventana: int) -> int:
     return pid.value
 
 
+def abrir_proceso(pid: int) -> int:
+    """Con esto se puede saber después cómo ha terminado, aunque no sea un proceso hijo."""
+    return ctypes.WinDLL("kernel32").OpenProcess(0x00100000 | 0x1000, False, pid)
+
+
+def esperar_salida(proceso: int, limite: float = 30) -> int:
+    """Espera a que termine y devuelve su código de salida."""
+    kernel32 = ctypes.WinDLL("kernel32")
+    if kernel32.WaitForSingleObject(proceso, int(limite * 1000)):
+        raise TimeoutError("El proceso no termina")
+    codigo = wintypes.DWORD()
+    kernel32.GetExitCodeProcess(proceso, ctypes.byref(codigo))
+    return codigo.value
+
+
 def ventanas(pid: int) -> list[int]:
     """Las que tiene abiertas y a la vista un programa."""
     return [v for v in _recorrer(None) if _proceso(v) == pid and _user32.IsWindowVisible(v)]
@@ -66,8 +81,18 @@ def dialogos(pid: int) -> list[int]:
     return [ventana for ventana in ventanas(pid) if _clase(ventana) == _CLASE_DIALOGO]
 
 
-def botones(dialogo: int) -> list[str]:
-    return [_texto(hija) for hija in _recorrer(dialogo) if _clase(hija) == "Button"]
+def contenido(dialogo: int) -> list[tuple[str, str]]:
+    """La clase y el texto de cada parte a la vista."""
+    return [
+        (_clase(hija), _texto(hija))
+        for hija in _recorrer(dialogo)
+        if _user32.IsWindowVisible(hija) and _texto(hija)
+    ]
+
+
+def aceptar(dialogo: int) -> None:
+    """Pulsa el botón que está elegido al abrirse."""
+    _user32.PostMessageW(dialogo, _ORDEN, ACEPTAR, 0)
 
 
 def esperar_dialogo(pid: int, limite: float = 30) -> int:

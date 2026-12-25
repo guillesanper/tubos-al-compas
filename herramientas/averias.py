@@ -60,8 +60,9 @@ def comprobar(ruta: Path, esperado: list[str], boton: int, **entorno: str) -> No
         print(f"--- Aviso:\n{aviso}\n---")
         for parte in esperado:
             bien(parte in aviso, f"El aviso dice «{parte}»")
+        abierto = ventanas.abrir_proceso(proceso.pid)
         ventanas.responder(dialogo, boton)
-        codigo = proceso.wait(timeout=30)
+        codigo = ventanas.esperar_salida(abierto)
         bien(codigo == 1, f"Al cerrarlo, la aplicación termina con el código {codigo}")
     finally:
         if proceso.is_running():
