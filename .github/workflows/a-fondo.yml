@@ -1,0 +1,62 @@
+name: Pruebas a fondo
+
+# Tardan demasiado para cada envío: se inician a mano desde la pestaña Actions.
+on:
+  workflow_dispatch:
+    inputs:
+      parte:
+        description: Qué probar
+        type: choice
+        options: [todo, paquete, instalador, transporte]
+        default: todo
+      segundos:
+        description: Duración de la canción que se transporta
+        default: "600"
+
+permissions:
+  contents: read
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  paquete:
+    name: Paquete
+    if: contains(fromJSON('["todo", "paquete"]'), inputs.parte)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+        timeout-minutes: 5
+      - uses: astral-sh/setup-uv@v10.4.2
+        timeout-minutes: 5
+      - name: Preparar el equipo
+        timeout-minutes: 15
+        shell: powershell
+        run: ./preparar.ps1
+      - name: Crear el paquete
+        timeout-minutes: 10
+        shell: powershell
+        run: ./instalador/compilar.ps1
+      - name: Ver qué contiene
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $paquete = Resolve-Path build\paquete\TubosAlCompas
+          Get-ChildItem $paquete -Recurse -File -Include *.exe, *.dll, *.pyd |
+            Sort-Object Length -Descending |
+            ForEach-Object { '{0,8:N0} kB  {1}' -f ($_.Length / 1kB), $_.FullName.Substring($paquete.Path.Length) }
+          Get-ChildItem $paquete\licencias -Recurse -File | ForEach-Object { $_.FullName.Substring($paquete.Path.Length) }
+          Get-Content $paquete\licencias\LEEME.txt
+      - name: Usarlo en una carpeta con espacios y tildes
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $copia = 'C:\Programas de José\Tubos al compás'
+          Copy-Item build\paquete\TubosAlCompas $copia -Recurse
+          uv run python herramientas/recorrido.py "$copia\TubosAlCompas.exe"
+      - name: Ver los avisos cuando no puede arrancar
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        shell: pwsh
+        run: uv run python herramientas/averias.py build\paquete\TubosAlCompas\TubosAlCompas.exe

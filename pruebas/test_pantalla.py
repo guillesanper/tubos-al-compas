@@ -436,7 +436,7 @@ def test_transportar_mientras_suena_y_llegar_al_final(aplicacion):
     pagina.pulsar("Reproducir")
     app.transportar(2)
     assert pagina.esta("Pausar")
-    assert "0:00 /" not in pagina.texto()
+    pagina.esperar_texto("0:03 /")
     pagina.esperar(f"({_ACTIVO})('Reproducir')", 10)
     assert "0:00 / 0:06" in pagina.texto()
 

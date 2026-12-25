@@ -1,0 +1,114 @@
+"""Maneja las ventanas de Windows: los diálogos para abrir y guardar, y los avisos."""
+
+import ctypes
+import sys
+import time
+from ctypes import wintypes
+
+ACEPTAR, CANCELAR, SI, NO = 1, 2, 6, 7
+_CERRAR = 0x0010
+_ORDEN = 0x0111
+_PONER_TEXTO = 0x000C
+_LEER_TEXTO = 0x000D
+_CLASE_DIALOGO = "#32770"
+
+if sys.platform == "win32":
+    _user32 = ctypes.WinDLL("user32", use_last_error=True)
+    _RECORRER = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    _user32.SendMessageW.argtypes = (
+        wintypes.HWND, wintypes.UINT, wintypes.WPARAM, ctypes.c_void_p
+    )  # fmt: skip
+    _user32.SendMessageW.restype = ctypes.c_ssize_t
+    _user32.PostMessageW.argtypes = (
+        wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
+    )  # fmt: skip
+
+
+def _recorrer(padre: int | None) -> list[int]:
+    encontradas: list[int] = []
+
+    @_RECORRER
+    def anotar(ventana, _):
+        encontradas.append(ventana)
+        return True
+
+    if padre is None:
+        _user32.EnumWindows(anotar, 0)
+    else:
+        _user32.EnumChildWindows(padre, anotar, 0)
+    return encontradas
+
+
+def _clase(ventana: int) -> str:
+    texto = ctypes.create_unicode_buffer(256)
+    _user32.GetClassNameW(ventana, texto, 256)
+    return texto.value
+
+
+def _texto(ventana: int) -> str:
+    texto = ctypes.create_unicode_buffer(4096)
+    _user32.SendMessageW(ventana, _LEER_TEXTO, 4096, texto)
+    return texto.value
+
+
+def _proceso(ventana: int) -> int:
+    pid = wintypes.DWORD()
+    _user32.GetWindowThreadProcessId(ventana, ctypes.byref(pid))
+    return pid.value
+
+
+def ventanas(pid: int) -> list[int]:
+    """Las que tiene abiertas y a la vista un programa."""
+    return [v for v in _recorrer(None) if _proceso(v) == pid and _user32.IsWindowVisible(v)]
+
+
+def esperar_dialogo(pid: int, limite: float = 30) -> int:
+    fin = time.monotonic() + limite
+    while time.monotonic() < fin:
+        for ventana in ventanas(pid):
+            if _clase(ventana) == _CLASE_DIALOGO:
+                return ventana
+        time.sleep(0.1)
+    abiertas = [(_clase(v), _texto(v)) for v in ventanas(pid)]
+    raise TimeoutError(f"No ha salido ningún diálogo. Ventanas abiertas: {abiertas}")
+
+
+def leer_aviso(dialogo: int) -> str:
+    partes = [_texto(hija) for hija in _recorrer(dialogo) if _clase(hija) == "Static"]
+    return "\n".join([_texto(dialogo), *filter(None, partes)])
+
+
+def responder(dialogo: int, boton: int, limite: float = 15) -> None:
+    """Pulsa un botón y espera a que el diálogo se cierre."""
+    _user32.PostMessageW(dialogo, _ORDEN, boton, 0)
+    fin = time.monotonic() + limite
+    while _user32.IsWindow(dialogo) and _user32.IsWindowVisible(dialogo):
+        if time.monotonic() > fin:
+            raise TimeoutError(f"El diálogo no se cierra: {leer_aviso(dialogo)}")
+        time.sleep(0.1)
+
+
+def elegir_archivo(pid: int, ruta: str | None) -> None:
+    """Escribe la ruta en el diálogo para abrir o guardar. Con None, lo cierra sin elegir."""
+    dialogo = esperar_dialogo(pid)
+    # Se rellena en varios pasos: si se escribe antes de que acabe, se pierde.
+    time.sleep(1.5)
+    if ruta is None:
+        return responder(dialogo, CANCELAR)
+    campos = [
+        hija
+        for hija in _recorrer(dialogo)
+        if _clase(hija) == "Edit" and _user32.IsWindowVisible(hija)
+    ]
+    if not campos:
+        raise RuntimeError("El diálogo no tiene dónde escribir el nombre.")
+    # El primero es el nombre del archivo. El buscador no es un campo normal.
+    texto = ctypes.create_unicode_buffer(ruta)
+    _user32.SendMessageW(campos[0], _PONER_TEXTO, 0, texto)
+    responder(dialogo, ACEPTAR)
+
+
+def cerrar_ventana(pid: int) -> None:
+    """Como al pulsar la X."""
+    for ventana in ventanas(pid):
+        _user32.PostMessageW(ventana, _CERRAR, 0, 0)

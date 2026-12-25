@@ -1,0 +1,238 @@
+"""Usa la aplicación empaquetada como un usuario y comprueba lo que hace. Solo en Windows.
+
+    uv run python herramientas/recorrido.py build\\paquete\\TubosAlCompas\\TubosAlCompas.exe
+
+También sirve su acceso directo. Importa una canción, la transporta, la guarda y exporta la
+demostración, con los diálogos de Windows y en una carpeta con espacios y tildes. Después
+cierra la ventana a mitad de un transporte. Termina con error si algo no sale bien.
+"""
+
+import argparse
+import contextlib
+import hashlib
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+import psutil
+import ventanas
+from escena_larga import crear_cancion
+from exportacion import analizar_video
+from pantalla import Pagina, conectar
+from tubos.rutas import buscar_programa, carpeta_datos
+
+NOMBRE = "TubosAlCompas.exe"
+_EXTERNOS = ("ffmpeg.exe", "rubberband.exe", "ffprobe.exe")
+
+
+def bien(condicion: object, mensaje: str) -> None:
+    if not condicion:
+        raise AssertionError(f"NO se cumple: {mensaje}")
+    print(f"Bien: {mensaje}", flush=True)
+
+
+def _puerto_libre() -> int:
+    with socket.socket() as enchufe:
+        enchufe.bind(("127.0.0.1", 0))
+        return enchufe.getsockname()[1]
+
+
+def abiertas() -> list[psutil.Process]:
+    """Las copias de la aplicación que hay en marcha."""
+    encontradas = []
+    for proceso in psutil.process_iter(["name"]):
+        if proceso.info["name"] == NOMBRE:
+            encontradas.append(proceso)
+    return encontradas
+
+
+def lanzar(ruta: Path, *argumentos: str, **entorno: str) -> psutil.Process:
+    """La abre como el Explorador: no es un proceso hijo y puede ser un acceso directo.
+
+    En el PATH solo está Windows: ni Python, ni Node, ni los programas externos.
+    """
+    antes = os.environ.copy()
+    windows = os.environ["SYSTEMROOT"]
+    try:
+        for nombre in list(os.environ):
+            if nombre.upper().startswith(("PYTHON", "UV_", "VIRTUAL_ENV", "NODE")):
+                del os.environ[nombre]
+        os.environ.update({"PATH": rf"{windows}\System32;{windows}", **entorno})
+        os.startfile(ruta, arguments=subprocess.list2cmdline(argumentos))
+    finally:
+        os.environ.clear()
+        os.environ.update(antes)
+    fin = time.monotonic() + 30
+    while not (procesos := abiertas()):
+        if time.monotonic() > fin:
+            raise TimeoutError(f"{ruta} no se ha abierto")
+        time.sleep(0.05)
+    return procesos[0]
+
+
+@contextmanager
+def aplicacion(ruta: Path) -> Iterator[tuple[psutil.Process, Pagina]]:
+    puerto = _puerto_libre()
+    proceso = lanzar(
+        ruta, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={puerto}"
+    )
+    try:
+        with conectar(puerto, 60) as pagina:
+            pagina.esperar_texto("Versión")
+            yield proceso, pagina
+    finally:
+        with contextlib.suppress(psutil.Error):
+            for hijo in [*proceso.children(recursive=True), proceso]:
+                with contextlib.suppress(psutil.Error):
+                    hijo.kill()
+
+
+class Vigilante:
+    """Anota de dónde salen los programas externos que se ejecutan."""
+
+    def __init__(self, proceso: psutil.Process) -> None:
+        self.usados: set[str] = set()
+        self._proceso = proceso
+        self._parar = threading.Event()
+        self._hilo = threading.Thread(target=self._vigilar, daemon=True)
+
+    def __enter__(self) -> "Vigilante":
+        self._hilo.start()
+        return self
+
+    def __exit__(self, *_) -> None:
+        self._parar.set()
+        self._hilo.join()
+
+    def _vigilar(self) -> None:
+        while not self._parar.wait(0.01):
+            with contextlib.suppress(psutil.Error):
+                for hijo in self._proceso.children():
+                    with contextlib.suppress(psutil.Error):
+                        if hijo.name().lower() in _EXTERNOS:
+                            self.usados.add(hijo.exe())
+
+
+def cerrar(proceso: psutil.Process) -> None:
+    hijos = proceso.children(recursive=True)
+    ventanas.cerrar_ventana(proceso.pid)
+    proceso.wait(timeout=30)
+    _, vivos = psutil.wait_procs(hijos, timeout=15)
+    bien(not vivos, f"Al cerrar no queda ningún proceso {vivos or ''}")
+
+
+def recorrer(ruta: Path, carpeta: Path) -> None:
+    musica = carpeta / "Música de 3.º año, José"
+    musica.mkdir()
+    base = musica / "base.wav"
+    crear_cancion(60).crear_audio(base)
+    cancion = musica / "¡Qué niño! ñandú.mp3"
+    orden = [buscar_programa("ffmpeg"), "-v", "error", "-i", base, "-b:a", "256k", cancion]
+    subprocess.run(orden, check=True, timeout=60)
+    resumen = hashlib.sha256(cancion.read_bytes()).hexdigest()
+    registro = carpeta_datos() / "tubos.log"
+    anotado = registro.stat().st_size if registro.is_file() else 0
+
+    with aplicacion(ruta) as (proceso, pagina), Vigilante(proceso) as vigilante:
+        propia = Path(proceso.exe()).parent
+        print(f"Abierta desde {propia}. {pagina.texto().splitlines()[2]}")
+        pagina.pulsar("Comprobar programas")
+        pagina.esperar_texto("versión 9.1")
+        pagina.esperar_texto("versión 4.0.0")
+
+        pagina.pulsar("Elegir canción…")
+        ventanas.elegir_archivo(proceso.pid, None)
+        pagina.pulsar("Elegir canción…")
+        ventanas.elegir_archivo(proceso.pid, str(cancion))
+        pagina.esperar_texto(cancion.stem)
+        pagina.esperar_texto("Reproducir")
+        bien(True, "Importa un MP3 elegido en el diálogo de Windows")
+
+        for calidad in ("Rápida", "Fina, conservando el timbre", "Fina"):
+            pagina.fijar_tono(2)
+            pagina.pulsar(calidad)
+            inicio = time.monotonic()
+            pagina.pulsar("Transportar")
+            pagina.esperar("!document.querySelector('progress')", 180)
+            bien(
+                "Transportada (+2" in pagina.texto() and not pagina.evaluar(
+                    "document.querySelectorAll('.aviso').length"
+                ),
+                f"Transporta un minuto con «{calidad}» en {time.monotonic() - inicio:.1f} s",
+            )  # fmt: skip
+        pagina.pulsar("Reproducir")
+        pagina.esperar_texto("0:02 /")
+        pagina.pulsar("Original")
+        pagina.esperar_texto("0:04 /")
+        pagina.pulsar("Transportada")
+        pagina.pulsar("Detener")
+        bien(True, "Reproduce y compara")
+
+        audio = musica / "Transportada de mi niño (+2).wav"
+        pagina.pulsar("Guardar el audio transportado…")
+        ventanas.elegir_archivo(proceso.pid, str(audio))
+        pagina.esperar_texto("Audio guardado")
+        minimo = 60 * 48_000 * 4
+        bien(audio.stat().st_size >= minimo, f"Guarda el audio, de {audio.stat().st_size} bytes")
+
+        pagina.pulsar("Abrir la demostración")
+        pagina.esperar_texto("Exportar vídeo…")
+        pagina.pulsar("720p")
+        pagina.pulsar("30")
+        video = musica / "Vídeo de mi niño.mp4"
+        inicio = time.monotonic()
+        pagina.pulsar("Exportar vídeo…")
+        ventanas.elegir_archivo(proceso.pid, str(video))
+        pagina.esperar_texto("Vídeo guardado", 300)
+        tardado = time.monotonic() - inicio
+        analisis = analizar_video(video)
+        bien(
+            analisis["pistas"] == ["video", "audio"] and analisis["alto"] == 720,
+            f"Exporta un vídeo de {float(analisis['duracion']):.1f} s en {tardado:.0f} s",
+        )
+        bien(pagina.errores == [], f"No hay errores en la página {pagina.errores or ''}")
+
+        # Se cierra con Rubber Band en marcha.
+        pagina.fijar_tono(-5)
+        pagina.pulsar("Transportar")
+        fin = time.monotonic() + 30
+        while not any(h.name() == "rubberband.exe" for h in proceso.children()):
+            if time.monotonic() > fin:
+                raise TimeoutError("Rubber Band no ha empezado")
+            time.sleep(0.01)
+        cerrar(proceso)
+
+    usados = {Path(programa) for programa in vigilante.usados}
+    nombres = {programa.name for programa in usados}
+    bien({"ffmpeg.exe", "rubberband.exe"} == nombres, f"Usa FFmpeg y Rubber Band: {nombres}")
+    bien(all(p.is_relative_to(propia) for p in usados), "Son los suyos, no los del sistema")
+    bien(hashlib.sha256(cancion.read_bytes()).hexdigest() == resumen, "El original no cambia")
+    esperados = {base.name, cancion.name, audio.name, video.name}
+    bien({r.name for r in musica.iterdir()} == esperados, "No deja archivos junto a los guardados")
+    sesiones = list((carpeta_datos() / "temporales").iterdir())
+    bien(sesiones == [], f"No deja temporales al cerrar {sesiones or ''}")
+    if registro.is_file():
+        nuevo = registro.read_bytes()[anotado:].decode("utf-8", "replace")
+        bien(not nuevo.strip(), f"No anota fallos en el registro\n{nuevo}")
+
+
+def principal() -> int:
+    opciones = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    opciones.add_argument("ejecutable", type=Path)
+    ruta = opciones.parse_args().ejecutable.resolve()
+    if abiertas():
+        raise SystemExit("Cierra antes la aplicación.")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as nombre:
+        recorrer(ruta, Path(nombre))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(principal())
