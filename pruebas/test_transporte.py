@@ -19,10 +19,13 @@ TONOS = (440, 660)
 VARIANTES = list(VarianteTransporte)
 
 
-def _escribir_tono(ruta, segundos=SEGUNDOS):
+def _tonos(segundos=SEGUNDOS):
     """Un tono distinto en cada canal."""
     t = np.arange(round(segundos * FRECUENCIA)) / FRECUENCIA
-    onda = np.stack([np.sin(2 * np.pi * tono * t) for tono in TONOS], axis=1) * 0.5
+    return np.stack([np.sin(2 * np.pi * tono * t) for tono in TONOS], axis=1) * 0.5
+
+
+def _escribir(ruta, onda):
     with wave.open(str(ruta), "wb") as archivo:
         archivo.setnchannels(2)
         archivo.setsampwidth(2)
@@ -59,8 +62,10 @@ class Banco:
         self.gestor = GestorTrabajos(self.temporales)
         self._carpeta = carpeta
 
-    def importar(self, sha256="a", segundos=SEGUNDOS):
-        _escribir_tono(self._carpeta / "tono.wav", segundos)
+    def importar(self, sha256="a", segundos=SEGUNDOS, onda=None):
+        onda = _tonos(segundos) if onda is None else onda
+        segundos = len(onda) / FRECUENCIA
+        _escribir(self._carpeta / "tono.wav", onda)
         direccion = self.medios.publicar(self._carpeta / "tono.wav")
         self.almacen.guardar_cancion(
             AudioImportado(nombre="tono", audio=direccion, duracion=segundos, sha256=sha256)
@@ -126,6 +131,36 @@ def test_cambia_el_tono_y_nada_mas(banco, variante, semitonos):
     assert banco.medios.buscar(audio).read_bytes() == antes
 
 
+def _al_maximo():
+    """Música con el volumen tan alto como la que se vende: no baja del máximo casi nunca."""
+    t = np.arange(SEGUNDOS * FRECUENCIA) / FRECUENCIA
+    notas = [110, 220, 277.2, 329.6, 440]
+    ondas = [[np.sin(2 * np.pi * n * k * t + n * k + c) / k for n in notas for k in range(1, 9)]
+             for c in range(2)]  # fmt: skip
+    onda = np.tanh(3 * np.stack([np.sum(canal, axis=0) for canal in ondas], axis=1))
+    return onda / np.abs(onda).max()
+
+
+@pytest.mark.parametrize("semitonos", [5, -2])
+@pytest.mark.parametrize("variante", VARIANTES)
+def test_una_cancion_al_maximo_de_volumen_no_se_distorsiona(banco, variante, semitonos):
+    audio = banco.importar(onda=_al_maximo())
+    resultado = banco.transportar(audio, semitonos, variante)
+    onda = np.abs(_leer(banco.medios.buscar(resultado["audio"])))
+    # Aprovecha todo el volumen, pero solo llega al tope en el pico más alto: si se
+    # recorta lo que no cabe, hay muchas muestras seguidas en el tope.
+    print(f"{variante} {semitonos:+d}: {np.sum(onda >= 1)} muestras en el tope de {onda.size}")
+    assert onda.max() == 1
+    assert np.sum(onda >= 1) <= 2
+
+
+def test_el_volumen_solo_cambia_si_hace_falta(banco):
+    resultado = banco.transportar(banco.importar(), 2, "r3")
+    onda = _leer(banco.medios.buscar(resultado["audio"]))[FRECUENCIA:-FRECUENCIA]
+    esperado = np.std(_tonos())
+    assert np.std(onda) == pytest.approx(esperado, rel=0.01)
+
+
 def test_la_segunda_vez_sale_de_la_cache(banco, ejecuciones):
     primero = banco.transportar(banco.importar(), 2, "r2")
     # Aunque se vuelva a importar: cuenta el contenido del original.
@@ -165,20 +200,25 @@ def test_un_resultado_danado_se_vuelve_a_crear(banco, ejecuciones):
     assert not ruta.exists()
 
 
-def test_un_resultado_a_medias_no_se_guarda(banco, monkeypatch):
+@pytest.mark.parametrize("parte", [0, 30, 99])
+def test_un_resultado_a_medias_no_se_guarda(banco, parte):
     """Con el disco lleno, Rubber Band acaba sin error."""
     audio = banco.importar()
-    corto = banco.importar(segundos=1)
 
-    def ejecutar(contexto):
-        contenido = banco.medios.buscar(corto).read_bytes()
-        contexto.ejecutar = lambda *_, **__: (contexto.carpeta / "transporte.wav").write_bytes(
-            contenido
-        )
+    def escribir_a_medias(contexto):
+        ejecutar = contexto.ejecutar
 
-    trabajo = banco.terminar(banco.iniciar(audio, 2, "r2", ejecutar))
+        def ejecutar_y_cortar(*argumentos, **opciones):
+            ejecutar(*argumentos, **opciones)
+            salida = contexto.carpeta / "salida.wav"
+            contenido = salida.read_bytes()
+            salida.write_bytes(contenido[: len(contenido) * parte // 100])
+
+        contexto.ejecutar = ejecutar_y_cortar
+
+    trabajo = banco.terminar(banco.iniciar(audio, 2, "r2", escribir_a_medias))
     assert trabajo.error.codigo == "transporte_incompleto"
-    assert len(banco.archivos()) == 2
+    assert banco.archivos() == [banco.medios.buscar(audio)]
 
 
 def test_cancelar_no_deja_restos(banco):
@@ -253,7 +293,7 @@ def test_una_peticion_imposible_se_rechaza(puente, semitonos, variante, codigo):
 
 
 def test_se_transporta_por_el_puente(tmp_path, puente, elegidas):
-    _escribir_tono(tmp_path / "canción.wav")
+    _escribir(tmp_path / "canción.wav", _tonos())
     elegidas.append(tmp_path / "canción.wav")
 
     def terminar(respuesta):

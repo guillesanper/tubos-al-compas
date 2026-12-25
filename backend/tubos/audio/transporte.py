@@ -2,12 +2,19 @@
 
 La entrada es siempre el WAV canónico, y el resultado tiene su mismo formato y su misma
 duración: así vale para él todo lo que se calcule con la canción original.
+
+Al cambiar el tono, los picos crecen. Rubber Band baja entonces el volumen, pero no más de
+2,5 dB, y lo que sobre lo recorta sin avisar. Por eso trabaja con una copia de 32 bits que
+tiene margen de sobra, y el volumen se ajusta después, solo si hace falta.
 """
 
-import os
 import re
 import wave
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+
+import numpy as np
 
 from tubos.audio.almacen import AlmacenAudio, Clave
 from tubos.audio.importacion import MUESTRAS_POR_SEGUNDO
@@ -18,7 +25,14 @@ from tubos.trabajos.contexto import ContextoTrabajo
 
 SEMITONOS_MAXIMOS = 12
 _DIFERENCIA_MAXIMA = 0.01
-_BYTES_POR_MUESTRA = 2 * 2
+_CANALES = 2
+_BYTES_CON_MARGEN = 4
+_MARGEN = 1 << 13
+"""Por cuánto se multiplican las muestras de 16 bits al pasarlas a 32: quedan 18 dB libres."""
+_PICO_MAXIMO = 2**15 - 1
+_MUESTRAS_MAXIMAS = (2**32 - 4096) // (_CANALES * _BYTES_CON_MARGEN)
+"""Un WAV no puede ocupar más de 4 GB. Son algo más de 3 horas."""
+_LEER_DE_UNA_VEZ = 1 << 18
 _OPCIONES = {
     VarianteTransporte.R2: ("-2",),
     VarianteTransporte.R3: ("-3",),
@@ -27,6 +41,8 @@ _OPCIONES = {
 _AVANCE = re.compile(r"\s*(\d+)%")
 # Rubber Band lee la canción dos veces. La primera, para estudiarla, es mucho más corta.
 _PARTE_DEL_ESTUDIO = 0.1
+_PARTE_DE_RUBBER_BAND = 0.95
+_MENSAJE = "Cambiando el tono"
 
 
 class _Progreso:
@@ -35,7 +51,6 @@ class _Progreso:
     def __init__(self, contexto: ContextoTrabajo) -> None:
         self._contexto = contexto
         self._estudiando = True
-        self._mensaje = "Cambiando el tono"
 
     def leer(self, linea: str) -> None:
         # Sin salto de línea detrás del porcentaje: puede haber un aviso a continuación.
@@ -43,16 +58,13 @@ class _Progreso:
             self._estudiando = True
         elif "Pass 2" in linea:
             self._estudiando = False
-        elif "Clipping detected" in linea:
-            # Vuelve a empezar, con el volumen más bajo.
-            self._mensaje = "Repitiendo con menos volumen para que no distorsione"
         elif avance := _AVANCE.match(linea):
             parte = int(avance[1]) / 100
             if self._estudiando:
                 progreso = parte * _PARTE_DEL_ESTUDIO
             else:
                 progreso = _PARTE_DEL_ESTUDIO + parte * (1 - _PARTE_DEL_ESTUDIO)
-            self._contexto.avanzar(progreso, self._mensaje)
+            self._contexto.avanzar(progreso * _PARTE_DE_RUBBER_BAND, _MENSAJE)
 
 
 def comprobar_peticion(semitonos: int, variante: str) -> VarianteTransporte:
@@ -73,26 +85,74 @@ def comprobar_peticion(semitonos: int, variante: str) -> VarianteTransporte:
         ) from None
 
 
-def _comprobar_resultado(ruta: Path, muestras: int) -> float:
-    """Devuelve la duración. Rubber Band no avisa si no ha podido escribir el archivo."""
-    fallo = ErrorTubos(
+def _leer_trozos(
+    contexto: ContextoTrabajo, archivo: wave.Wave_read, muestras: int
+) -> Iterator[np.ndarray]:
+    """Las primeras muestras, con los canales alternados. Falla si faltan en el archivo."""
+    ancho = archivo.getsampwidth()
+    while muestras > 0:
+        contexto.comprobar_cancelacion()
+        pedidas = min(muestras, _LEER_DE_UNA_VEZ)
+        datos = archivo.readframes(pedidas)
+        if len(datos) < pedidas * _CANALES * ancho:
+            raise EOFError
+        muestras -= pedidas
+        yield np.frombuffer(datos, f"<i{ancho}")
+
+
+@contextmanager
+def _escribir_wav(ruta: Path, bytes_por_muestra: int) -> Iterator[wave.Wave_write]:
+    with wave.open(str(ruta), "wb") as archivo:
+        archivo.setnchannels(_CANALES)
+        archivo.setsampwidth(bytes_por_muestra)
+        archivo.setframerate(MUESTRAS_POR_SEGUNDO)
+        yield archivo
+
+
+def _copiar_con_margen(
+    contexto: ContextoTrabajo, canonico: Path, destino: Path, muestras: int
+) -> None:
+    with (
+        wave.open(str(canonico), "rb") as origen,
+        _escribir_wav(destino, _BYTES_CON_MARGEN) as copia,
+    ):
+        for trozo in _leer_trozos(contexto, origen, muestras):
+            copia.writeframesraw((trozo.astype("<i4") * _MARGEN).tobytes())
+
+
+def _incompleto() -> ErrorTubos:
+    return ErrorTubos(
         "transporte_incompleto",
         "No se ha podido crear el audio transportado entero.",
         "Comprueba que queda espacio en el disco y vuelve a intentarlo.",
     )
-    try:
-        with wave.open(str(ruta), "rb") as archivo:
-            formato = archivo.getframerate(), archivo.getnchannels(), archivo.getsampwidth()
-            obtenidas = archivo.getnframes()
-    except (OSError, EOFError, wave.Error) as motivo:
-        raise fallo from motivo
-    if (
-        formato != (MUESTRAS_POR_SEGUNDO, 2, 2)
-        or abs(obtenidas - muestras) >= _DIFERENCIA_MAXIMA * MUESTRAS_POR_SEGUNDO
-        or ruta.stat().st_size < obtenidas * _BYTES_POR_MUESTRA
-    ):
-        raise fallo
-    return obtenidas / MUESTRAS_POR_SEGUNDO
+
+
+def _ajustar_volumen(
+    contexto: ContextoTrabajo, resultado: Path, destino: Path, muestras: int
+) -> None:
+    """Pasa el resultado a 16 bits. Si no cabe, baja toda la canción lo justo.
+
+    Comprueba que está entero: Rubber Band no avisa si no ha podido escribirlo.
+    """
+    with wave.open(str(resultado), "rb") as origen:
+        formato = origen.getframerate(), origen.getnchannels(), origen.getsampwidth()
+        obtenidas = min(muestras, origen.getnframes())
+        if (
+            formato != (MUESTRAS_POR_SEGUNDO, _CANALES, _BYTES_CON_MARGEN)
+            or abs(origen.getnframes() - muestras) >= _DIFERENCIA_MAXIMA * MUESTRAS_POR_SEGUNDO
+        ):
+            raise _incompleto()
+        pico = 0
+        for trozo in _leer_trozos(contexto, origen, obtenidas):
+            pico = max(pico, int(trozo.max()), -int(trozo.min()))
+        factor = min(1 / _MARGEN, _PICO_MAXIMO / max(pico, 1))
+        origen.rewind()
+        with _escribir_wav(destino, 2) as final:
+            for trozo in _leer_trozos(contexto, origen, obtenidas):
+                final.writeframesraw(np.round(trozo * factor).astype("<i2").tobytes())
+            # Dura exactamente lo mismo que la original.
+            final.writeframesraw(bytes((muestras - obtenidas) * _CANALES * 2))
 
 
 def transportar_audio(
@@ -103,7 +163,7 @@ def transportar_audio(
     variante: VarianteTransporte,
 ) -> AudioTransportado:
     """Transporta la canción importada con esa dirección, o recupera el resultado guardado."""
-    contexto.avanzar(0, "Cambiando el tono")
+    contexto.avanzar(0, _MENSAJE)
     with almacen.usar_cancion(direccion) as (cancion, canonico):
         if semitonos == 0:
             # Rubber Band cambiaría un poco el sonido sin necesidad.
@@ -114,20 +174,45 @@ def transportar_audio(
         with almacen.reservar(contexto, clave):
             if guardado := almacen.buscar_transporte(clave):
                 return guardado
-            resultado = contexto.carpeta / "transporte.wav"
-            contexto.ejecutar(
-                [
-                    buscar_programa("rubberband"),
-                    *_OPCIONES[variante],
-                    *("--pitch", str(semitonos)),
-                    # En Windows, Rubber Band no entiende todas las letras que puede tener la
-                    # ruta, como las del nombre del usuario. Los nombres relativos no llevan.
-                    os.path.relpath(canonico, contexto.carpeta),
-                    resultado.name,
-                ],
-                _Progreso(contexto).leer,
-                carpeta=contexto.carpeta,
-            )
-            muestras = round(cancion.duracion * MUESTRAS_POR_SEGUNDO)
-            duracion = _comprobar_resultado(resultado, muestras)
-            return almacen.guardar_transporte(clave, resultado, duracion)
+            try:
+                resultado = _cambiar_tono(contexto, canonico, cancion.duracion, semitonos, variante)
+                return almacen.guardar_transporte(clave, resultado, cancion.duracion)
+            except (OSError, EOFError, wave.Error) as fallo:
+                raise _incompleto() from fallo
+
+
+def _cambiar_tono(
+    contexto: ContextoTrabajo,
+    canonico: Path,
+    duracion: float,
+    semitonos: int,
+    variante: VarianteTransporte,
+) -> Path:
+    muestras = round(duracion * MUESTRAS_POR_SEGUNDO)
+    if muestras > _MUESTRAS_MAXIMAS:
+        raise ErrorTubos(
+            "cancion_demasiado_larga",
+            "No se puede transportar una canción de más de 3 horas.",
+            "Recórtala con otro programa y vuelve a elegirla.",
+        )
+    entrada = contexto.carpeta / "entrada.wav"
+    salida = contexto.carpeta / "salida.wav"
+    _copiar_con_margen(contexto, canonico, entrada, muestras)
+    contexto.ejecutar(
+        [
+            buscar_programa("rubberband"),
+            *_OPCIONES[variante],
+            *("--pitch", str(semitonos)),
+            # En Windows, Rubber Band no entiende todas las letras que puede tener la
+            # ruta, como las del nombre del usuario. Los nombres relativos no llevan.
+            entrada.name,
+            salida.name,
+        ],
+        _Progreso(contexto).leer,
+        carpeta=contexto.carpeta,
+    )
+    # Con canciones largas ocupa mucho, y ya no hace falta.
+    entrada.unlink()
+    resultado = contexto.carpeta / "transporte.wav"
+    _ajustar_volumen(contexto, salida, resultado, muestras)
+    return resultado
