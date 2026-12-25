@@ -44,9 +44,9 @@ interface Estado {
   descartarCopia: () => Promise<void>;
 }
 
-/** Todo lo que se guarda, tal como está ahora. La canción la pone Python. */
+/** Todo lo que se guarda, tal como está ahora. La canción y el archivo de la imagen los pone Python. */
 export function leerContenido(): ContenidoProyecto | null {
-  const { proyecto, titulo, aspecto, tubos } = usarProyecto.getState();
+  const { proyecto, titulo, aspecto, tubos, imagen } = usarProyecto.getState();
   if (!proyecto) return null;
   const { resultado, version } = usarTransporte.getState();
   const { anticipacion, fondo } = usarReproduccion.getState().ajustes;
@@ -62,6 +62,7 @@ export function leerContenido(): ContenidoProyecto | null {
     tubos: describirAspecto(aspecto),
     ajustes: { anticipacion, fondo },
     instrumento: { tubos: [...tubos] },
+    imagen: imagen && { id: imagen.id, nombre: imagen.nombre, velo: imagen.velo },
   };
 }
 
@@ -253,7 +254,8 @@ usarProyecto.subscribe((ahora, antes) => {
     ahora.proyecto?.partitura !== antes.proyecto?.partitura ||
     ahora.titulo !== antes.titulo ||
     ahora.aspecto !== antes.aspecto ||
-    ahora.tubos !== antes.tubos
+    ahora.tubos !== antes.tubos ||
+    ahora.imagen !== antes.imagen
   ) {
     alCambiar();
   }

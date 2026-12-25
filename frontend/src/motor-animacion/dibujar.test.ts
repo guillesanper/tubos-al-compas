@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
 import type { Escena } from "../puente/contratos";
-import { claridad, colorDeMarca, contraste, plastico } from "./color";
+import { claridad, colorDeMarca, contraste, mezclar, plastico } from "./color";
 import { crearContexto, type Orden } from "./contexto.prueba";
 import { hundimiento, tragado } from "./destello";
 import { AJUSTES_INICIALES, dibujar } from "./dibujar";
 import { calcularDisposicion } from "./disposicion";
+import { type ImagenDeFondo, VELO_INICIAL } from "./imagen";
 import { CONTORNO, LETRA } from "./letra";
-import { FONDOS, TEMAS } from "./temas";
+import { elegirTema, FONDOS, TEMAS } from "./temas";
 import { bordeInferior, DURACION_DESTELLO } from "./tiempo";
 
 const escena: Escena = {
@@ -178,15 +179,67 @@ test("con cualquier color se leen los nombres y se distinguen las marcas y el vo
 test("el fondo se elige y su título se lee", () => {
   const colores = FONDOS.map((fondo) => {
     const { contexto, ordenes } = crearContexto();
-    dibujar(contexto, escena, 1, { anticipacion: 2, fondo });
+    dibujar(contexto, escena, 1, { ...AJUSTES_INICIALES, fondo });
     const { fondo: tonos, tinta, compas, numero } = TEMAS[fondo];
     for (const tono of tonos) expect(contraste(tinta, tono)).toBeGreaterThan(7);
     expect(contraste(numero, compas)).toBeGreaterThan(4.5);
     return JSON.stringify(ordenes.find((o) => o.nombre === "fillRect"));
   });
   expect(new Set(colores).size).toBe(FONDOS.length);
-  const otro = { anticipacion: 2, fondo: "verde" as never };
+  const otro = { ...AJUSTES_INICIALES, fondo: "verde" as never };
   expect(() => dibujar(crearContexto().contexto, escena, 1, otro)).toThrow(RangeError);
+});
+
+const foto = (cambios: Partial<ImagenDeFondo> = {}, width = 400, height = 300) => {
+  const mapa = { width, height } as ImageBitmap;
+  return { id: `${width} × ${height}`, mapa, velo: 0.5, ...cambios };
+};
+
+function ordenesCon(imagen: ImagenDeFondo | null, t = 1, fondo: "oscuro" | "blanco" = "oscuro") {
+  const { contexto, ordenes } = crearContexto();
+  dibujar(contexto, escena, t, { ...AJUSTES_INICIALES, fondo, imagen });
+  return ordenes;
+}
+
+test.each([
+  [1920, 1080, [0, 0, 1920, 1080]],
+  [960, 540, [0, 0, 1920, 1080]],
+  [400, 300, [0, -180, 1920, 1440]],
+  [100, 400, [0, -3300, 1920, 7680]],
+  [2000, 500, [-1200, 0, 4320, 1080]],
+])("una imagen de %d × %d rellena el cuadro sin deformarse", (ancho, alto, donde) => {
+  const [dibujo, ...mas] = ordenesCon(foto({}, ancho, alto)).filter((o) => o.nombre === "drawImage");
+  expect(mas).toEqual([]);
+  const medidas = dibujo!.args.slice(1) as number[];
+  medidas.forEach((medida, i) => expect(medida).toBeCloseTo(donde[i]!));
+});
+
+test("la imagen va encima del fondo y debajo de todo lo demás, con su velo", () => {
+  const ordenes = ordenesCon(foto({ velo: 0.3 }));
+  const pintadas = ordenes.filter((o) => /^(fill|stroke|drawImage)/.test(o.nombre));
+  expect(pintadas.slice(0, 3).map((o) => o.nombre)).toEqual(["fillRect", "drawImage", "fillRect"]);
+  expect(pintadas[2]!.args).toEqual([0, 0, 1920, 1080]);
+  expect(pintadas[2]!.estado.globalAlpha).toBe(0.3);
+  expect(pintadas[3]!.estado.globalAlpha ?? 1).toBe(1);
+  // Otra imagen u otro velo se notan, y sin imagen no queda nada de ella.
+  const conVelo = (velo: number) =>
+    ordenesCon(foto({ velo })).filter((o) => o.nombre === "fillRect")[1]!.estado.globalAlpha;
+  expect([conVelo(0.3), conVelo(0.8), conVelo(0)]).toEqual([0.3, 0.8, 0]);
+  expect(ordenesCon(null).some((o) => o.nombre === "drawImage")).toBe(false);
+});
+
+test.each(FONDOS)("con el fondo %s se lee todo aunque la foto sea blanca o negra", (fondo) => {
+  const { fondo: tonos, tinta, compas, linea, numero } = elegirTema(fondo, true);
+  const velo = mezclar(tonos[0], tonos[1], 0.5);
+  const [, r, g, b, opacidad] = /(\d+), (\d+), (\d+), ([\d.]+)/.exec(linea)!;
+  const color = `#${[r, g, b].map((canal) => Number(canal).toString(16).padStart(2, "0")).join("")}`;
+  for (const extremo of ["#ffffff", "#000000", "#808080"]) {
+    const detras = mezclar(extremo, velo, VELO_INICIAL);
+    expect(contraste(tinta, detras)).toBeGreaterThan(4.5);
+    expect(contraste(compas, detras)).toBeGreaterThan(3);
+    expect(contraste(mezclar(detras, color, Number(opacidad)), detras)).toBeGreaterThan(3);
+  }
+  expect(contraste(numero, compas)).toBeGreaterThan(4.5);
 });
 
 test("un título largo se recorta", () => {

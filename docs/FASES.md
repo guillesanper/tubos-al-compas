@@ -35,7 +35,8 @@ se entrega al autor el texto de relevo.
 | 7C | Guardar y abrir proyectos | Hecha y aprobada |
 | 7D | Notas sin tubo | Hecha y aprobada |
 | 8A | Grabar tocando con las teclas | Hecha y aprobada |
-| 8B | Importar y exportar MIDI | Hecha, pendiente de que el autor la apruebe |
+| 8B | Importar y exportar MIDI | Hecha y aprobada |
+| 9 | Imagen de fondo | Hecha, pendiente de que el autor la apruebe |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -934,7 +935,7 @@ los tiempos de arriba no se han medido allí. Con la aplicación empaquetada y l
 rechaza un archivo dañado sin cambiar las notas y se vuelve a importar en el mismo sitio. mido y packaging van en el
 paquete, con sus licencias.
 
-Falta que el autor abra el `.mid` en otro programa, que es parte del criterio.
+El autor ha abierto el `.mid` en otro programa y la ha aprobado.
 
 Lo que se decidió:
 
@@ -963,5 +964,56 @@ Ahora los pone en fila: en 36 tandas seguidas, todas con bloques así, el error 
 Para las fases siguientes:
 
 - `ui/Dialogo.tsx` es la ventana de las preguntas. La usan la de guardar y la de elegir pista.
-- `Puente` recibe un `Origenes` para cada clase de archivo que se abre. La imagen de fondo necesita el suyo.
-- El final del encargo de la imagen de fondo llegó cortado: hay que pedírselo al autor antes de empezar la fase 9.
+- `Puente` recibe un `Origenes` para cada clase de archivo que se abre. La imagen de fondo tiene el suyo.
+
+### 9. Imagen de fondo
+
+En **Ajustes**, **Elegir imagen…** pone una foto PNG, JPG o WebP detrás de los tubos. Rellena el cuadro y se recorta lo que
+sobra. **Oscurecer la imagen**, o **Aclarar la imagen** con el fondo blanco, la ajusta para que se lea todo. Va en el
+vídeo, en el proyecto y en la copia automática.
+
+**Comprobada, en Linux:**
+
+- **Vista previa y vídeo.** Comparados punto por punto a 720p en tres instantes. La media de cada color cambia 1,2
+  niveles de 255 como mucho: es la misma imagen. Cada punto cambia de media 1,5 con FFmpeg y 1,7 con WebCodecs, por lo
+  que se pierde al comprimir. Con una imagen inventada que es casi todo grano, 2,4 y 4,7.
+- **Contraste**, con el ajuste de partida y cinco imágenes: clara, oscura, con mucho detalle, blanca y negra. El título
+  da 5,4 o más (lo recomendado es 4,5) y las líneas 3,1 o más (3). Con cualquier otra foto no puede ser peor: los
+  extremos son el blanco y el negro.
+- **Dibujo a 1080p**, con la tarjeta gráfica simulada: 4,4 ms de mediana con 8 tubos y con 13 (el límite es 8). Sin imagen,
+  4,3 y 3,1. Al mover el control, cada paso cuesta 34 ms.
+- **Sincronía**: la misma con imagen que sin ella, 16,3 ms como mucho (el límite es un fotograma, 16,7) y sin deriva.
+- **Peso y tiempo** de 20 s a 1080p60:
+
+  | | Sin imagen | Con una foto | Con mucho detalle |
+  |---|---|---|---|
+  | WebCodecs | 32 MB, 12,2 s | 33 MB, 12,0 s | 34 MB, 11,8 s |
+  | FFmpeg | 12 MB, 32,2 s | 15 MB, 30,8 s | 35 MB, 34,5 s |
+
+- Una foto de 48 millones de píxeles se prepara en 0,5 s si es JPG y en 2,1 si es PNG, y se puede cancelar.
+- Al guardar, abrir y recuperar la copia vuelve la misma imagen, byte a byte, y la pantalla es idéntica.
+
+**En Windows** está por comprobar.
+
+Lo que se decidió:
+
+- **Qué se guarda:** la imagen ya preparada, y no el archivo original. Es un PNG de 1920 × 1080 como mucho, recortado por
+  el centro. Así el proyecto pesa pocos megas más y no lleva los datos de la foto, como el sitio donde se hizo.
+- **Orientación:** se gira como dice la foto. **Color:** se convierte a sRGB, que es el del vídeo.
+- **Transparencias:** se conservan. Por ellas se ve el fondo elegido, oscuro o blanco.
+- **Animadas:** se usa el primer fotograma, y se avisa.
+- Una imagen pequeña no se amplía al prepararla, sino al dibujarla. Se ve borrosa, pero no se rechaza.
+- **El ajuste** tapa la imagen con el color del fondo elegido. Empieza en el 65 %. Al cambiar de imagen se conserva.
+- Con imagen, las líneas y el número de compás tienen más contraste que sin ella. Sin imagen, todo sigue igual.
+- **Límites:** 100 MB y 60 millones de píxeles. Se miran antes de decodificarla.
+- **Un proyecto sin su imagen**, o con ella dañada, se abre con todo lo demás y dice qué ha pasado.
+- **Pillow** (licencia MIT-CMU) es una dependencia nueva. FFmpeg y el navegador también leen imágenes, pero dan por
+  buena una cortada a la mitad, y no permiten comprobar igual el tamaño, los giros y el color de los tres formatos. Se
+  deja fuera del paquete su parte de AVIF, que no se usa.
+
+Para las fases siguientes:
+
+- El formato de los proyectos va por la versión 3. Sigue leyendo la 1 y la 2.
+- La interfaz nombra la imagen por su `id`, que es el SHA-256 de la preparada. Python solo guarda las que ha preparado.
+- `AjustesVista.imagen` lleva la imagen decodificada y su velo. `piezas.ts` la dibuja una vez y no en cada fotograma.
+- El vídeo usa el rango de color completo. Para comparar un fotograma está `leer_fotograma`, en `herramientas/exportacion.py`.

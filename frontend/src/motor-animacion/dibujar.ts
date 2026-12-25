@@ -7,6 +7,7 @@
 import type { Escena, Golpe } from "../puente/contratos";
 import { destelloDelTubo, dibujarChispas, hundimiento, tragado } from "./destello";
 import type { Columna, Disposicion } from "./disposicion";
+import type { ImagenDeFondo } from "./imagen";
 import { fuente } from "./letra";
 import type { Contexto2D } from "./lienzo";
 import { pintarBarra, pintarCarril, type PiezasDeTubo, prepararPiezas } from "./piezas";
@@ -19,9 +20,15 @@ export interface AjustesVista {
   /** Segundos que un bloque tarda en caer. La velocidad se deriva de aquí. */
   anticipacion: number;
   fondo: Fondo;
+  /** Va encima del fondo, que sigue decidiendo los colores de lo demás. */
+  imagen: ImagenDeFondo | null;
 }
 
-export const AJUSTES_INICIALES: Readonly<AjustesVista> = { anticipacion: 2, fondo: "oscuro" };
+export const AJUSTES_INICIALES: Readonly<AjustesVista> = {
+  anticipacion: 2,
+  fondo: "oscuro",
+  imagen: null,
+};
 
 /** Lo que se añade a la opacidad del carril en el instante del golpe. */
 const CARRIL_ENCENDIDO = 0.22;
@@ -46,12 +53,12 @@ export function dibujar(
   t: number,
   ajustes: Readonly<AjustesVista>,
 ): void {
-  const { anticipacion, fondo } = ajustes;
+  const { anticipacion, fondo, imagen } = ajustes;
   if (!(anticipacion > 0 && Number.isFinite(anticipacion))) {
     throw new RangeError("La anticipación debe ser un número de segundos mayor que 0.");
   }
   if (!FONDOS.includes(fondo)) throw new RangeError(`No existe el fondo «${fondo}».`);
-  const piezas = prepararPiezas(contexto, escena, fondo);
+  const piezas = prepararPiezas(contexto, escena, fondo, imagen);
   const { disposicion, tema } = piezas;
   const { ancho, alto, escalaTubo, yAparicion, recorrido } = disposicion;
   const tubos = piezas.tubos.map((tubo): Estado => {

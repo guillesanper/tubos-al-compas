@@ -3,15 +3,16 @@
     uv run python herramientas/recorrido.py build\\paquete\\TubosAlCompas\\TubosAlCompas.exe
 
 También sirve su acceso directo. Importa una canción, la transporta, la guarda y la exporta
-en vídeo, con los diálogos de Windows y en una carpeta con espacios y tildes. Exporta las notas
-a un archivo MIDI y las vuelve a importar. Guarda el proyecto, termina la aplicación a la fuerza
-con cambios sin guardar y los recupera. Después cierra la ventana a mitad de un transporte.
-Termina con error si algo no sale bien.
+en vídeo con una imagen de fondo, con los diálogos de Windows y en una carpeta con espacios y
+tildes. Exporta las notas a un archivo MIDI y las vuelve a importar. Guarda el proyecto, termina
+la aplicación a la fuerza con cambios sin guardar y los recupera. Después cierra la ventana a
+mitad de un transporte. Termina con error si algo no sale bien.
 """
 
 import argparse
 import contextlib
 import hashlib
+import json
 import os
 import shutil
 import socket
@@ -28,7 +29,8 @@ from pathlib import Path
 import psutil
 import ventanas
 from escena_larga import crear_cancion
-from exportacion import analizar_video
+from exportacion import analizar_video, leer_fotograma, variedad_del_fondo
+from imagenes_de_prueba import crear_imagen
 from pantalla import Pagina, conectar
 from tubos.rutas import buscar_programa, carpeta_datos
 
@@ -183,15 +185,26 @@ def _esperar_copia(copias: Path, anterior: float = 0) -> float:
     raise TimeoutError("No se ha hecho la copia automática")
 
 
-def _recuperar(ruta: Path, archivo: Path) -> None:
-    """Abre un proyecto, termina a la fuerza con cambios y comprueba que vuelven."""
+_DIBUJO = "document.querySelector('.reproductor canvas').toDataURL()"
+
+
+def _recuperar(ruta: Path, archivo: Path, imagen: Path, dibujo: str) -> None:
+    """Abre un proyecto, termina a la fuerza con cambios y comprueba que vuelven.
+
+    `dibujo` es lo que se veía al guardarlo. El archivo de la imagen ya no existe.
+    """
     copias = carpeta_datos() / "copias"
     with aplicacion(ruta) as (proceso, pagina):
         pagina.pulsar("Abrir proyecto…")
         ventanas.elegir_archivo(proceso.pid, str(archivo))
         pagina.esperar_texto(f"{archivo.name}: guardado", 180)
         bien("Transportada (+2" in pagina.texto(), "Abre el proyecto, con su tono")
+        bien(imagen.name in pagina.texto(), "Con su imagen, aunque ya no exista el archivo")
+        pagina.esperar(f"{_DIBUJO} === {json.dumps(dibujo)}")
+        bien(True, "Se ve exactamente igual que al guardarlo")
         pagina.pulsar("Blanco")
+        pagina.pulsar("Aclarar la imagen")
+        pagina.esperar_texto("50 %")
         inicio = time.monotonic()
         _esperar_copia(copias)
         bien(True, f"Hace la copia a los {time.monotonic() - inicio:.0f} s del cambio")
@@ -206,6 +219,8 @@ def _recuperar(ruta: Path, archivo: Path) -> None:
         pagina.esperar_texto(f"{archivo.name}: hay cambios sin guardar", 180)
         blanco = "document.querySelector('[name=fondo]:checked').parentNode.innerText"
         bien(pagina.evaluar(blanco).strip() == "Blanco", "Recupera lo que no se guardó")
+        textos = pagina.texto()
+        bien(imagen.name in textos and "50 %" in textos, "Y la imagen, con su último ajuste")
         ventanas.cerrar_ventana(proceso.pid)
         pagina.esperar_texto("Hay cambios sin guardar")
         pagina.pulsar("Cancelar", dentro="dialog")
@@ -219,6 +234,26 @@ def _recuperar(ruta: Path, archivo: Path) -> None:
         bien(archivo.read_bytes() != antes, "Al cerrar se puede guardar")
     quedan = list(copias.iterdir()) if copias.is_dir() else []
     bien(quedan == [], f"No quedan copias de lo ya guardado {quedan or ''}")
+
+
+def _imagen(proceso: psutil.Process, pagina: Pagina, carpeta: Path) -> Path:
+    """Pone una imagen de fondo. Antes elige un archivo que no lo es."""
+    falsa = carpeta / "Falsa.png"
+    falsa.write_text("Esto no es una imagen.")
+    pagina.pulsar("Elegir imagen…")
+    ventanas.elegir_archivo(proceso.pid, str(falsa))
+    pagina.esperar_texto("«Falsa.png» no es una imagen")
+    falsa.unlink()
+    foto = carpeta / "Mi foto de niño.jpg"
+    # Como la de un móvil: 12 millones de píxeles.
+    crear_imagen("detalle", 4000, 3000).save(foto, quality=90)
+    pagina.pulsar("Elegir imagen…")
+    ventanas.elegir_archivo(proceso.pid, str(foto))
+    inicio = time.monotonic()
+    pagina.esperar_texto(foto.name)
+    pagina.esperar("!document.querySelector('.imagen progress')")
+    bien(pagina.esta("Quitar imagen"), f"Pone una foto en {time.monotonic() - inicio:.1f} s")
+    return foto
 
 
 def _midi(proceso: psutil.Process, pagina: Pagina, carpeta: Path) -> Path:
@@ -313,6 +348,8 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
         minimo = 60 * 48_000 * 4
         bien(audio.stat().st_size >= minimo, f"Guarda el audio, de {audio.stat().st_size} bytes")
 
+        foto = _imagen(proceso, pagina, musica)
+        de_la_foto = foto.read_bytes()
         pagina.pulsar("720p")
         pagina.pulsar("30")
         video = musica / "Vídeo de mi niño.mp4"
@@ -326,8 +363,12 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
             analisis["pistas"] == ["video", "audio"] and analisis["alto"] == 720,
             f"Exporta un vídeo de {float(analisis['duracion']):.1f} s en {tardado:.0f} s",
         )
+        variedad = variedad_del_fondo(leer_fotograma(video, 1))
+        bien(variedad > 8, f"El vídeo lleva la imagen: su fondo varía {variedad:.0f} niveles")
         melodia = _midi(proceso, pagina, musica)
         proyecto = musica / "Proyecto de mi niño.tubos"
+        pagina.pulsar("Detener")
+        dibujo = pagina.evaluar(_DIBUJO)
         pagina.pulsar("Guardar…")
         ventanas.elegir_archivo(proceso.pid, str(proyecto))
         pagina.esperar_texto(f"{proyecto.name}: guardado", 60)
@@ -353,14 +394,16 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
     bien({"ffmpeg.exe", "rubberband.exe"} == nombres, f"Usa FFmpeg y Rubber Band: {nombres}")
     bien(all(p.is_relative_to(propia) for p in usados), "Son los suyos, no los del sistema")
     bien(hashlib.sha256(cancion.read_bytes()).hexdigest() == resumen, "El original no cambia")
-    esperados = {base.name, cancion.name, audio.name, video.name, melodia.name, proyecto.name}
-    bien({r.name for r in musica.iterdir()} == esperados, "No deja archivos junto a los guardados")
+    bien(foto.read_bytes() == de_la_foto, "La foto tampoco")
+    esperados = {base, cancion, audio, video, melodia, proyecto, foto}
+    bien(set(musica.iterdir()) == esperados, "No deja archivos junto a los guardados")
     sesiones = list((carpeta_datos() / "temporales").iterdir())
     bien(sesiones == [], f"No deja temporales al cerrar {sesiones or ''}")
     if registro.is_file():
         nuevo = registro.read_bytes()[anotado:].decode("utf-8", "replace")
         bien(not nuevo.strip(), f"No anota fallos en el registro\n{nuevo}")
-    _recuperar(ruta, proyecto)
+    foto.unlink()
+    _recuperar(ruta, proyecto, foto, dibujo)
 
 
 def principal() -> int:

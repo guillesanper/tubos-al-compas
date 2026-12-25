@@ -49,7 +49,7 @@ const esperar = (segundos: number) => {
 /** Lo que se ve ahora, como lista de órdenes de dibujo. */
 function imagen(t = leerPosicion()) {
   const { contexto, ordenes } = crearContexto();
-  dibujar(contexto, usarProyecto.getState().escena!, t, estado().ajustes);
+  dibujar(contexto, usarProyecto.getState().escena!, t, { ...estado().ajustes, imagen: null });
   return ordenes;
 }
 

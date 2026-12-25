@@ -236,8 +236,8 @@ mensaje, y el autor abre el `.mid` en otro programa.
 ### 9. Imagen de fondo
 
 Es V2, en la sección 9 del plan de la fase 0. La imagen se guarda en el proyecto, así que cada canción
-recuerda la suya. No se incluyen fondos de serie. El final del encargo de V2 llegó cortado: hay que pedírselo al autor antes
-de empezar.
+recuerda la suya. No se incluyen fondos de serie. El final del encargo de V2 había llegado cortado: el
+autor ha confirmado que no falta nada.
 
 ### 10. Cierre
 

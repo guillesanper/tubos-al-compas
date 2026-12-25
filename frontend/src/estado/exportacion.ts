@@ -63,12 +63,12 @@ export const usarExportacion = create<Estado>()((poner, leer) => ({
     if (!(await escenaAlDia())) {
       return poner({ fase: "parada", error: usarProyecto.getState().error });
     }
-    const { ajustes } = usarReproduccion.getState();
     const audio = leerAudioElegido();
-    const escena = usarProyecto.getState().escena!;
-    // Se guarda lo que hay ahora: la canción y los ajustes pueden cambiar mientras se exporta.
+    const { escena: abierta, imagen } = usarProyecto.getState();
+    const escena = abierta!;
+    // Se guarda lo que hay ahora: la canción, la imagen y los ajustes pueden cambiar mientras se exporta.
     const { formato } = leer();
-    const { anticipacion, fondo } = ajustes;
+    const { anticipacion, fondo } = usarReproduccion.getState().ajustes;
     control = new AbortController();
     const { signal: senal } = control;
     try {
@@ -77,8 +77,7 @@ export const usarExportacion = create<Estado>()((poner, leer) => ({
       poner({ fase: "video" });
       const video = await exportarVideo({
         escena,
-        anticipacion,
-        fondo,
+        ajustes: { anticipacion, fondo, imagen },
         formato,
         senal,
         alElegirVia: (via) => poner({ via, fotogramas: { hechos: 0, total: 0 } }),

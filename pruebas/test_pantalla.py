@@ -5,6 +5,7 @@ están simulados: cada uno devuelve lo siguiente que haya en `canciones` o en `d
 """
 
 import base64
+import io
 import os
 import subprocess
 import threading
@@ -15,7 +16,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from exportacion import analizar_video, decodificar, medir_retraso
+from exportacion import analizar_video, decodificar, leer_fotograma, medir_retraso
+from imagenes_de_prueba import crear_imagen
 from mido import Message, MetaMessage, MidiFile, MidiTrack
 from pantalla import (
     CONTROL,
@@ -26,11 +28,13 @@ from pantalla import (
     conectar,
     servir_aplicacion,
 )
+from PIL import Image
 from tubos.api import puente as modulo_puente
 from tubos.api.puente import Puente
 from tubos.audio import transporte
 from tubos.audio.sintesis import TUBO, Sonido, sintetizar
 from tubos.errores import ErrorTubos
+from tubos.imagen import almacen
 from tubos.musica.tempo import TICKS_POR_NEGRA, CambioTempo, MapaTempo
 from tubos.rutas import buscar_programa
 from verificar_sincronia import describir, verificar
@@ -97,6 +101,7 @@ class Aplicacion:
     propuestos: list = field(default_factory=list)
     proyectos: list = field(default_factory=list)
     midis: list = field(default_factory=list)
+    imagenes: list = field(default_factory=list)
 
     def preguntar_destino(self, carpeta, nombre):
         self.propuestos.append(nombre)
@@ -195,6 +200,7 @@ def aplicacion(puerto, tmp_path):
             app.preguntar_destino,
             lambda _: app.proyectos.pop(0),
             preguntar_midi=lambda _: app.midis.pop(0),
+            preguntar_imagen=lambda _: app.imagenes.pop(0),
         ) as (direccion, puente):
             app.direccion, app.puente = direccion, puente
             cargar(pagina, direccion)
@@ -1709,7 +1715,7 @@ def _capturar(pagina, destino):
 
 
 def _escribir_melodia(app):
-    """Una canción transportada, con ritmo, dos notas, otro título y otro fondo."""
+    """Una canción transportada, con ritmo, dos notas, otro fondo y una imagen con su velo."""
     pagina = app.pagina
     app.abrir()
     app.transportar(2)
@@ -1721,6 +1727,9 @@ def _escribir_melodia(app):
         pagina.esperar_texto(f"{i + 1} nota")
         pagina.teclear("ArrowRight", 2)
     pagina.pulsar("Blanco")
+    _poner_imagen(app)
+    pagina.pulsar("Aclarar la imagen")
+    pagina.esperar_texto("50 %")
     pagina.esperar_texto("hay cambios sin guardar")
 
 
@@ -1753,12 +1762,16 @@ def test_un_proyecto_se_guarda_y_se_abre_igual(aplicacion):
     pagina.esperar_texto("Elegir canción…")
     assert "Mi melodía" not in pagina.texto()
     assert "2 notas" not in pagina.texto()
+    # El proyecto lleva la imagen dentro.
+    (app.carpeta / "detalle.jpg").unlink()
 
     app.proyectos.append(ruta)
     pagina.pulsar("Abrir proyecto…")
     pagina.esperar_texto("Mi melodía.tubos: guardado", 60)
     pagina.esperar_texto("2 notas.")
     assert "Transportada (+2" in pagina.texto()
+    assert "detalle.jpg" in pagina.texto()
+    assert "50 %" in pagina.texto()
     assert _dibujo(pagina) == antes
 
     # Con cambios, pregunta. Cancelar no quita nada y guardar los conserva.
@@ -1816,6 +1829,7 @@ def test_si_se_cierra_mal_se_recupera_lo_hecho(aplicacion, tmp_path):
         pagina.pulsar("Recuperar")
         pagina.esperar_texto("Proyecto nuevo: hay cambios sin guardar", 60)
         pagina.esperar_texto("2 notas.")
+        pagina.esperar_texto("detalle.jpg")
         assert _dibujo(pagina) == antes
         pagina.esperar("!document.querySelector('.recuperacion')")
         ruta = app.carpeta / "Recuperada.tubos"
@@ -1827,3 +1841,142 @@ def test_si_se_cierra_mal_se_recupera_lo_hecho(aplicacion, tmp_path):
             assert time.monotonic() < fin, "Al guardar no se borran las copias"
             time.sleep(0.05)
         pagina.pedir("Page.navigate", url="about:blank")
+
+
+def _poner_imagen(app, nombre="detalle"):
+    ruta = app.carpeta / f"{nombre}.jpg"
+    crear_imagen(nombre).save(ruta, quality=92)
+    app.imagenes.append(ruta)
+    pagina = app.pagina
+    puesta = pagina.evaluar("document.querySelector('.imagen .nombre') !== null")
+    pagina.pulsar("Cambiar imagen…" if puesta else "Elegir imagen…")
+    pagina.esperar_texto(ruta.name)
+    pagina.esperar("!document.querySelector('.imagen progress')")
+    return ruta
+
+
+def _abrir_demostracion(app):
+    app.pagina.pulsar("Abrir la demostración")
+    app.no_guardar()
+    app.pagina.esperar_texto("Himno de la alegría")
+    app.pagina.esperar("document.querySelector('.reproductor canvas')?.width > 300")
+
+
+def test_la_imagen_de_fondo_se_elige_se_cambia_se_ajusta_y_se_quita(aplicacion, monkeypatch):
+    app, pagina = aplicacion, aplicacion.pagina
+    _abrir_demostracion(app)
+    sin_imagen = _dibujo(pagina)
+    _poner_imagen(app)
+    con_imagen = _dibujo(pagina)
+    assert con_imagen != sin_imagen
+    pagina.evaluar("document.querySelector('.imagen').scrollIntoView({ block: 'center' })")
+    _capturar_si_se_pide(pagina, "imagen.png")
+
+    # Cerrar el diálogo o elegir algo que no vale no cambia nada.
+    app.imagenes.append(None)
+    pagina.pulsar("Cambiar imagen…")
+    pagina.esperar(f"({_ACTIVO})('Cambiar imagen…')")
+    foto = (app.carpeta / "detalle.jpg").read_bytes()
+    falsa, cortada, enorme = (app.carpeta / f"{n}.png" for n in ("falsa", "cortada", "enorme"))
+    falsa.write_bytes(b"esto no es una imagen" * 100)
+    cortada.write_bytes(foto[: len(foto) // 2])
+    Image.new("1", (10_000, 7_000)).save(enorme)
+    for ruta, texto in ((falsa, "no es una imagen"), (cortada, "dañad"), (enorme, "demasiado")):
+        app.imagenes.append(ruta)
+        pagina.pulsar("Cambiar imagen…")
+        pagina.esperar(f"document.querySelector('.imagen .aviso')?.innerText.includes('{texto}')")
+        aviso = pagina.evaluar("document.querySelector('.imagen .aviso').innerText")
+        print(aviso)
+        assert ruta.name in aviso
+        _capturar_si_se_pide(pagina, f"imagen-{ruta.stem}.png")
+    assert "detalle.jpg" in pagina.texto()
+    assert _dibujo(pagina) == con_imagen
+
+    # El ajuste se ve, y al cambiar de imagen se conserva.
+    pagina.pulsar("Oscurecer la imagen")
+    pagina.esperar_texto("50 %")
+    assert _dibujo(pagina) != con_imagen
+    _poner_imagen(app, "clara")
+    assert "50 %" in pagina.texto()
+    assert "No es" not in pagina.texto()
+    pagina.pulsar("Blanco")
+    assert pagina.esta("Aclarar la imagen")
+    pagina.pulsar("Oscuro")
+
+    # Se puede cancelar mientras se prepara.
+    _frenar(monkeypatch, almacen, "preparar_imagen")
+    app.imagenes.append(app.carpeta / "detalle.jpg")
+    pagina.pulsar("Cambiar imagen…")
+    pagina.pulsar("Cancelar", dentro=".imagen")
+    pagina.esperar(f"({_ACTIVO})('Cambiar imagen…')")
+    assert "clara.jpg" in pagina.texto()
+    monkeypatch.undo()
+
+    pagina.pulsar("Quitar imagen")
+    pagina.esperar("!document.querySelector('.imagen .nombre')")
+    assert _dibujo(pagina) == sin_imagen
+
+    # Es de su canción: con otra no se queda.
+    _poner_imagen(app)
+    _abrir_demostracion(app)
+    pagina.esperar("!document.querySelector('.imagen .nombre')")
+    assert _dibujo(pagina) == sin_imagen
+
+
+# La primera tiene grano en cada píxel, que es lo que peor se comprime.
+@pytest.mark.parametrize(
+    ("fondo", "imagen", "maxima"), [("Oscuro", "detalle", 5), ("Blanco", "oscura", 3)]
+)
+@pytest.mark.parametrize("via", ["webcodecs", "ffmpeg"])
+def test_el_video_lleva_la_misma_imagen_que_la_vista_previa(aplicacion, via, fondo, imagen, maxima):
+    app, pagina = aplicacion, aplicacion.pagina
+    if via == "ffmpeg":
+        cargar(pagina, app.direccion, SIN_WEBCODECS)
+    _abrir_demostracion(app)
+    pagina.pulsar(fondo)
+    _poner_imagen(app, imagen)
+    # Con los mismos píxeles que el vídeo se pueden comparar uno a uno.
+    lienzo = "document.querySelector('.reproductor canvas')"
+    pagina.evaluar(f"{lienzo}.style = 'width: 1280px; max-width: none; height: 720px'")
+    pagina.esperar(f"{lienzo}.width === 1280 && {lienzo}.height === 720")
+    vista = {}
+    for segundo in (0.5, 6.1, 30):
+        pagina.evaluar(f"""(() => {{
+          const barra = document.querySelector(".reproductor input[type=range]");
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")
+            .set.call(barra, "{segundo}");
+          barra.dispatchEvent(new Event("input", {{ bubbles: true }}));
+        }})()""")
+        pagina.esperar(
+            f"document.querySelector('.reproductor input[type=range]').value === '{segundo}'"
+        )
+        datos = base64.b64decode(pagina.evaluar(_DIBUJO).split(",")[1])
+        vista[segundo] = np.asarray(Image.open(io.BytesIO(datos)).convert("RGB"), int)
+    pagina.evaluar(f"{lienzo}.style = ''")
+
+    _preparar_exportacion(pagina)
+    destino = app.carpeta / "Con imagen.mp4"
+    app.destinos.append(destino)
+    pagina.pulsar("Exportar vídeo…")
+    pagina.esperar_texto("de 1213")
+    # Lo que se exporta es lo que había al empezar.
+    pagina.pulsar("Quitar imagen")
+    pagina.esperar("!document.querySelector('.imagen .nombre')")
+    pagina.esperar_texto(destino.name, 180)
+    for segundo, esperado in vista.items():
+        fotograma = leer_fotograma(destino, segundo + 2)
+        assert fotograma.shape == esperado.shape == (720, 1280, 3)
+        resta = fotograma.astype(int) - esperado
+        diferencia = np.abs(resta)
+        sesgo = np.abs(resta.mean(axis=(0, 1))).max()
+        print(
+            f"{via}, {fondo}, {imagen}, {segundo} s: sesgo {sesgo:.2f}, "
+            f"media {diferencia.mean():.2f} de 255, "
+            f"99 % por debajo de {np.percentile(diferencia, 99):.0f}"
+        )
+        if carpeta := os.environ.get("TUBOS_CAPTURAS"):
+            juntos = np.vstack([esperado.astype(np.uint8), fotograma])
+            Image.fromarray(juntos).save(Path(carpeta) / f"comparar-{via}-{fondo}-{segundo}.png")
+        # Ni más clara ni más oscura, ni de otro color; lo demás se pierde al comprimir.
+        assert sesgo < 1.5
+        assert diferencia.mean() < maxima

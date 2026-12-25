@@ -5,7 +5,13 @@ from enum import StrEnum
 from pydantic import Field
 
 from tubos.contratos.escena import DIATONICOS, Instrumento, NotaMidi, Partitura, Proyecto
-from tubos.contratos.modelos import AudioTransportado, Contrato, Destino, VarianteTransporte
+from tubos.contratos.modelos import (
+    AudioTransportado,
+    Contrato,
+    Destino,
+    ErrorApi,
+    VarianteTransporte,
+)
 
 
 class TonoProyecto(Contrato):
@@ -35,6 +41,28 @@ class AjustesProyecto(Contrato):
     fondo: FondoVideo
 
 
+class ImagenProyecto(Contrato):
+    """La imagen de fondo y su ajuste. El archivo lo pone Python."""
+
+    # El SHA-256 de la imagen ya preparada.
+    id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    # El del archivo que se eligió, para mostrarlo.
+    nombre: str = Field(max_length=1000)
+    # Cuánto la tapa el color del fondo, que la oscurece o, con el blanco, la aclara.
+    velo: float = Field(ge=0, le=1)
+
+
+class ImagenFondo(Contrato):
+    """Una imagen elegida por el usuario, ya preparada para dibujarla."""
+
+    id: str
+    nombre: str
+    # Dirección completa en el servidor local. Es un PNG, de 1920 × 1080 como mucho.
+    direccion: str
+    # Si se movía: solo se usa su primer fotograma.
+    animada: bool
+
+
 class ContenidoProyecto(Contrato):
     """Todo lo que elige el usuario, aparte de la canción. Es lo que se guarda."""
 
@@ -47,6 +75,8 @@ class ContenidoProyecto(Contrato):
     # Los de la versión 1 del formato tienen siempre los ocho de partida.
     instrumento: Instrumento = Instrumento(tubos=list(DIATONICOS))
     ajustes: AjustesProyecto
+    # Nula si no hay. Existe desde la versión 3 del formato.
+    imagen: ImagenProyecto | None = None
 
 
 class ProyectoAbierto(Contrato):
@@ -55,6 +85,9 @@ class ProyectoAbierto(Contrato):
     proyecto: Proyecto
     contenido: ContenidoProyecto
     transporte: AudioTransportado | None
+    imagen: ImagenFondo | None
+    # Algo que no se ha podido recuperar, aunque lo demás esté bien.
+    aviso: ErrorApi | None
     # Dónde está guardado. Nulo en una copia de algo que no llegó a guardarse.
     archivo: Destino | None
 

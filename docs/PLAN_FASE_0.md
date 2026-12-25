@@ -251,5 +251,5 @@ El vídeo pesa más, porque la imagen tiene más detalle: la demostración a 108
 **Superado si:** el vídeo sale con el mismo fondo que la vista previa por las dos vías, los textos se leen
 con fotos claras y oscuras, y la mediana a 1080p no pasa de 8 ms.
 
-**Por decidir con el autor:** si el fondo se recuerda entre sesiones o por canción, y si hacen falta
-fondos incluidos. Si los hay, tienen que ser propios o de licencia libre, y anotarse.
+**Decidido:** se recuerda por canción, en su proyecto, y no hay fondos de serie. El final del encargo había llegado
+cortado; el autor ha confirmado que no falta nada. Lo que se construyó está en [FASES.md](FASES.md), fase 9.

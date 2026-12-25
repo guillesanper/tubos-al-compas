@@ -81,6 +81,11 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: uv run pytest pruebas/test_pantalla.py -k lo_que_se_toca -s
+      - name: Comparar el vídeo con la vista previa, con una imagen de fondo
+        timeout-minutes: 5
+        env:
+          PYTHONIOENCODING: utf-8
+        run: uv run pytest pruebas/test_pantalla.py -k la_misma_imagen -s
       - name: Importar 10 minutos en cada formato
         timeout-minutes: 5
         env:
@@ -98,6 +103,9 @@ jobs:
       - name: Medir sincronía y memoria con FFmpeg en WebView2
         timeout-minutes: 5
         run: uv run python herramientas/medida_larga.py --segundos 20 --ffmpeg --desglose
+      - name: Medir lo mismo con una imagen de fondo
+        timeout-minutes: 5
+        run: uv run python herramientas/medida_larga.py --segundos 20 --ffmpeg --imagen clara
       - name: Crear el paquete
         timeout-minutes: 10
         shell: powershell

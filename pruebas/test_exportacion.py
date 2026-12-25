@@ -15,9 +15,12 @@ from exportacion import (
     analizar_video,
     compilar_pagina,
     exportar,
+    leer_fotograma,
     medir_retraso,
     unir,
+    variedad_del_fondo,
 )
+from imagenes_de_prueba import crear_imagen
 from tubos.audio.demostracion import crear_audio, crear_escena
 from tubos.contratos import Compas, EstadoTrabajo, Golpe, Pulso
 from tubos.exportacion import codificacion
@@ -79,6 +82,44 @@ def test_el_video_lleva_el_fondo_elegido(pagina, escena_corta, tmp_path, fondo, 
     # La esquina de arriba a la izquierda, donde solo hay fondo.
     esquina = _planos(resultado.video, 1)[0].reshape(720, 1280)[:12, :200]
     assert luz[0] <= esquina.mean() <= luz[1]
+
+
+@pytest.fixture(scope="module")
+def con_imagen(pagina, audio, tmp_path_factory):
+    """La demostración completa sobre una imagen, por cada vía."""
+    finales = {}
+    for via in VIAS:
+        carpeta = tmp_path_factory.mktemp(f"imagen-{via}")
+        resultado = exportar(
+            pagina,
+            crear_escena(),
+            720,
+            30,
+            carpeta,
+            sin_webcodecs=via == "ffmpeg",
+            imagen=crear_imagen("oscura"),
+        )
+        assert resultado.informe["vias"] == [via], resultado.informe
+        finales[via] = carpeta / "con-imagen.mp4"
+        trabajo = unir(resultado.video, audio, finales[via], 1213 / 30)
+        assert trabajo.estado == EstadoTrabajo.COMPLETADO, trabajo.error
+    return finales
+
+
+def test_con_imagen_las_dos_vias_dan_lo_mismo_y_sigue_la_sincronia(con_imagen, demostraciones):
+    for via in VIAS:
+        assert analizar_video(con_imagen[via])["tiempos"] == [Fraction(n, 30) for n in range(1213)]
+        medida = verificar(con_imagen[via])
+        assert medida.fallos == []
+        assert medida.maximo < 0.001
+    for segundo in (0, 9.5, 40):
+        una, otra = (leer_fotograma(con_imagen[via], segundo).astype(int) for via in VIAS)
+        lisa = leer_fotograma(demostraciones["ffmpeg"], segundo)
+        diferencia = np.abs(una - otra).mean()
+        print(f"Entre las dos vías, en {segundo} s: {diferencia:.2f} de 255")
+        assert diferencia < 3
+        # Es la imagen, con sus luces y sus sombras, y no el fondo liso.
+        assert variedad_del_fondo(una) > 4 > 1.5 > variedad_del_fondo(lisa)
 
 
 @pytest.fixture(scope="module")

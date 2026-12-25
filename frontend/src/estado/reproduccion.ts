@@ -3,7 +3,8 @@ import { AJUSTES_INICIALES, type AjustesVista } from "../motor-animacion/dibujar
 import type { Pulso } from "../puente/contratos";
 import { usarProyecto } from "./proyecto";
 
-export interface Ajustes extends AjustesVista {
+/** La imagen de fondo no está: es de la canción, y cambia con ella. */
+export interface Ajustes extends Omit<AjustesVista, "imagen"> {
   /** Segundos que se retrasa la imagen para que coincida con lo que se oye. */
   latencia: number;
 }
@@ -26,7 +27,11 @@ interface Estado {
 export const usarReproduccion = create<Estado>()((poner, leer) => ({
   marcha: "detenida",
   pausa: 0,
-  ajustes: { ...AJUSTES_INICIALES, latencia: 0 },
+  ajustes: {
+    anticipacion: AJUSTES_INICIALES.anticipacion,
+    fondo: AJUSTES_INICIALES.fondo,
+    latencia: 0,
+  },
 
   reproducir: () => {
     const { reproductor, escena } = usarProyecto.getState();

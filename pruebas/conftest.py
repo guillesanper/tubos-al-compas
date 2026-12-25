@@ -24,7 +24,9 @@ def puente(tmp_path, elegidas):
     origenes = Origenes(lambda carpeta: elegidas.pop(0))
     copias = Copias(tmp_path / "copias")
     cierre = Cierre(lambda: None, lambda: None)
-    puente = Puente(gestor, medios, destinos, origenes, origenes, origenes, copias, cierre)
+    puente = Puente(
+        gestor, medios, destinos, origenes, origenes, origenes, origenes, copias, cierre
+    )
     yield puente
     gestor.cerrar()
     puente._cerrar()

@@ -234,6 +234,7 @@ def servir_aplicacion(
     preguntar_proyecto: Callable[[Path], Path | None] = lambda _: None,
     copias: Path | None = None,
     preguntar_midi: Callable[[Path], Path | None] = lambda _: None,
+    preguntar_imagen: Callable[[Path], Path | None] = lambda _: None,
 ) -> Iterator[tuple[str, Puente]]:
     """El backend y la interfaz compilada, sin ventana. Da su dirección y el puente."""
     archivos = RegistroArchivos()
@@ -248,6 +249,7 @@ def servir_aplicacion(
         Origenes(preguntar_cancion),
         Origenes(preguntar_proyecto),
         Origenes(preguntar_midi),
+        Origenes(preguntar_imagen),
         Copias(copias or temporales / "copias"),
         Cierre(lambda: None, lambda: None),
     )

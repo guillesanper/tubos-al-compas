@@ -18,6 +18,7 @@ const proyecto = {
   partitura: { ritmo, notas: [] },
   escena,
 };
+const imagen = { id: "f", nombre: "foto.jpg", velo: 0.4 };
 const abierto: ProyectoAbierto = {
   proyecto,
   contenido: {
@@ -27,9 +28,12 @@ const abierto: ProyectoAbierto = {
     tubos: [{ midi: 60, nombre: "C", color: null }],
     ajustes: { anticipacion: 3, fondo: "blanco" },
     instrumento: { tubos: [60, 61, 62] },
+    imagen,
   },
   transporte: { audio: "http://x/medios/2", duracion: 60, semitonos: 2, variante: "r2" },
   archivo: { id: "a", ruta: "C:\\Mío.tubos" },
+  imagen: { id: "f", nombre: "foto.jpg", direccion: "http://x/medios/foto", animada: false },
+  aviso: null,
 };
 const estado = () => usarArchivo.getState();
 let api: ApiPuente;
@@ -59,6 +63,7 @@ const asentar = () => new Promise((seguir) => setTimeout(seguir, 0));
 beforeEach(async () => {
   vi.stubGlobal("AudioContext", ContextoSimulado);
   vi.stubGlobal("fetch", async () => new Response(new ArrayBuffer(8)));
+  vi.stubGlobal("createImageBitmap", async () => ({ width: 4, height: 3 }));
   preparar();
   usarProyecto.setState({ aspecto: {} });
   usarProyecto.getState().vaciar();
@@ -77,6 +82,42 @@ test("al abrir un proyecto vuelve todo lo que se guardó, y no hay nada sin guar
   expect(usarTransporte.getState()).toMatchObject({ version: "transportada", semitonos: 2 });
   expect(usarReproduccion.getState().ajustes).toMatchObject({ anticipacion: 3, fondo: "blanco" });
   expect(estado()).toMatchObject({ archivo: abierto.archivo, sinGuardar: false });
+});
+
+test("si falta su imagen se avisa, y lo demás se abre igual y está guardado", async () => {
+  const aviso = { codigo: "x", mensaje: "Sin su imagen.", solucion: "Vuelve a elegirla." };
+  const contenido = { ...abierto.contenido, imagen: null };
+  const sinImagen = { ...abierto, contenido, imagen: null, aviso };
+  preparar({ consultar_trabajo: () => bien(trabajo({ estado: "completado", resultado: sinImagen })) });
+  await usarProyecto.getState().abrirProyecto();
+  await asentar();
+  expect(usarProyecto.getState()).toMatchObject({ imagen: null, aviso, error: null });
+  expect(leerContenido()).toEqual(contenido);
+  expect(estado().sinGuardar).toBe(false);
+});
+
+test("si no llega la imagen del proyecto, se abre lo demás", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubGlobal("createImageBitmap", async () => Promise.reject(new Error("dañada")));
+  await usarProyecto.getState().abrirProyecto();
+  expect(usarProyecto.getState()).toMatchObject({
+    imagen: null, aviso: { codigo: "imagen_no_disponible" }, titulo: "Mía",
+  });
+  vi.restoreAllMocks();
+});
+
+test("poner, ajustar y quitar la imagen cuentan como cambios", async () => {
+  await usarProyecto.getState().abrirProyecto();
+  await asentar();
+  const { imagen: puesta, ponerImagen } = usarProyecto.getState();
+  for (const otra of [null, { ...puesta!, velo: 0.5 }, { ...puesta!, id: "g" }]) {
+    ponerImagen(otra);
+    await asentar();
+    expect(estado().sinGuardar).toBe(true);
+    ponerImagen(puesta);
+    await asentar();
+    expect(estado().sinGuardar).toBe(false);
+  }
 });
 
 test("sabe si hay algo sin guardar, también al volver atrás", async () => {

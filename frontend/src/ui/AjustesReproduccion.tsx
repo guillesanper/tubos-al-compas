@@ -1,4 +1,5 @@
 import { usarReproduccion } from "../estado/reproduccion";
+import { AjustesImagen } from "./AjustesImagen";
 import { type Fondo, FONDOS } from "../motor-animacion/temas";
 
 const NOMBRES: Record<Fondo, string> = { oscuro: "Oscuro", blanco: "Blanco" };
@@ -26,6 +27,7 @@ export function AjustesReproduccion() {
           </label>
         ))}
       </fieldset>
+      <AjustesImagen fondo={fondo} />
       <label className="ajuste">
         <span>Anticipación</span>
         <output>{enSegundos.format(anticipacion)} s</output>

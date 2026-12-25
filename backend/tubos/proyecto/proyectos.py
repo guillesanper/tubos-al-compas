@@ -15,8 +15,15 @@ from tubos.contratos import (
 )
 from tubos.errores import ErrorTubos
 from tubos.exportacion.destinos import PROYECTO, Destinos
+from tubos.imagen import AlmacenImagenes
 from tubos.proyecto.apertura import montar_proyecto
-from tubos.proyecto.archivo import copiar_cancion, escribir_proyecto, leer_proyecto, proyecto_danado
+from tubos.proyecto.archivo import (
+    ProyectoLeido,
+    copiar_cancion,
+    escribir_proyecto,
+    leer_proyecto,
+    proyecto_danado,
+)
 from tubos.proyecto.copias import Copias
 from tubos.proyecto.formato import ProyectoDanado, extension
 from tubos.servidor import Medios
@@ -35,12 +42,14 @@ class Proyectos:
         self,
         medios: Medios,
         almacen: AlmacenAudio,
+        imagenes: AlmacenImagenes,
         origenes: Origenes,
         destinos: Destinos,
         copias: Copias,
     ) -> None:
         self._medios = medios
         self._almacen = almacen
+        self._imagenes = imagenes
         self._origenes = origenes
         self._destinos = destinos
         self._copias = copias
@@ -72,23 +81,29 @@ class Proyectos:
         return ruta
 
     def abrir(self, contexto: ContextoTrabajo, origen: Path) -> ProyectoAbierto:
-        datos, original = leer_proyecto(contexto, origen)
+        return self._montar(contexto, leer_proyecto(contexto, origen), self._anotar(origen))
+
+    def _montar(
+        self, contexto: ContextoTrabajo, leido: ProyectoLeido, archivo: Destino | None
+    ) -> ProyectoAbierto:
         return montar_proyecto(
-            contexto, self._medios, self._almacen, datos, original, self._anotar(origen)
+            contexto, self._medios, self._almacen, self._imagenes, leido, archivo
         )
 
     def guardar(
         self, contexto: ContextoTrabajo, audio: str, archivo: str, contenido: ContenidoProyecto
     ) -> ProyectoGuardado:
         destino = self._buscar(archivo)
+        imagen = self._imagenes.buscar(contenido.imagen)
         with self._almacen.usar_original(audio) as (cancion, original):
-            return escribir_proyecto(contexto, destino, cancion, original, contenido)
+            return escribir_proyecto(contexto, destino, cancion, original, contenido, imagen)
 
     def copiar(self, audio: str, archivo: str, contenido: ContenidoProyecto) -> None:
         """La copia automática."""
         ruta = self._buscar(archivo) if archivo else None
+        imagen = self._imagenes.buscar(contenido.imagen)
         with self._almacen.usar_original(audio) as (cancion, original):
-            self._copias.guardar(cancion, original, contenido, ruta)
+            self._copias.guardar(cancion, original, contenido, imagen, ruta)
 
     def buscar_copia(self) -> CopiaEncontrada | None:
         copia = self._copias.buscar()
@@ -122,9 +137,7 @@ class Proyectos:
                 cancion.nombre, "no se puede leer la copia de su canción"
             ) from fallo
         archivo = self._anotar(copia.archivo) if copia.archivo else None
-        return montar_proyecto(
-            contexto, self._medios, self._almacen, copia.datos, original, archivo
-        )
+        return self._montar(contexto, ProyectoLeido(copia.datos, original, copia.imagen), archivo)
 
     def descartar_copia(self) -> None:
         self._copias.descartar()

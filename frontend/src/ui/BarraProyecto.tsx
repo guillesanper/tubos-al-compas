@@ -18,6 +18,7 @@ export function BarraProyecto() {
   const { guardar, guardarComo, cancelar, conPermiso, buscarCopia } = usarArchivo.getState();
   const hayProyecto = usarProyecto((estado) => estado.proyecto !== null);
   const abriendo = usarProyecto((estado) => estado.abriendo);
+  const aviso = usarProyecto((estado) => estado.aviso);
   const transportando = usarTransporte((estado) => estado.transportando);
   const { vaciar, abrirProyecto } = usarProyecto.getState();
   const ocupado = guardando || abriendo;
@@ -80,6 +81,7 @@ export function BarraProyecto() {
         />
       )}
       {error && <AvisoError error={error} />}
+      {aviso && <AvisoError error={aviso} />}
       {errorCopia && <AvisoError error={errorCopia} />}
       {copia && <Recuperacion copia={copia} ocupado={ocupado || transportando} />}
       <PreguntaGuardar />

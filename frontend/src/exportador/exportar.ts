@@ -1,4 +1,4 @@
-import type { Fondo } from "../motor-animacion/temas";
+import type { AjustesVista } from "../motor-animacion/dibujar";
 import type { ErrorApi, Escena, RecepcionVideo, VideoRecibido } from "../puente/contratos";
 import { ErrorPuente, llamar, seguirTrabajo } from "../puente/puente";
 import { admiteH264 } from "./compatibilidad";
@@ -8,8 +8,8 @@ import type { Encargo, Mensaje, Via, VideoCreado } from "./mensajes";
 
 export interface Exportacion {
   escena: Escena;
-  anticipacion: number;
-  fondo: Fondo;
+  /** La imagen de fondo se copia al empezar: después se puede cambiar o quitar. */
+  ajustes: AjustesVista;
   formato: Formato;
   /** Al activarse, la exportación se detiene y se borra lo hecho. */
   senal?: AbortSignal;
@@ -62,11 +62,11 @@ export async function exportarVideo(exportacion: Exportacion): Promise<VideoExpo
 }
 
 async function conWebCodecs(exportacion: Exportacion): Promise<VideoExportado> {
-  const { escena, anticipacion, fondo, formato, senal, alAvanzar } = exportacion;
+  const { escena, ajustes, formato, senal, alAvanzar } = exportacion;
   const recepcion: RecepcionVideo = await llamar((api) => api.abrir_recepcion_video());
   try {
     const { direccion } = recepcion;
-    const encargo: Encargo = { via: "webcodecs", escena, anticipacion, fondo, formato, direccion };
+    const encargo: Encargo = { via: "webcodecs", escena, ajustes, formato, direccion };
     return { id: recepcion.id, ...(await encargar(encargo, senal, alAvanzar)) };
   } catch (fallo) {
     await descartar(recepcion.direccion);
@@ -75,9 +75,9 @@ async function conWebCodecs(exportacion: Exportacion): Promise<VideoExportado> {
 }
 
 async function conFfmpeg(exportacion: Exportacion): Promise<VideoExportado> {
-  const { escena, anticipacion, fondo, formato, senal, alAvanzar } = exportacion;
+  const { escena, ajustes, formato, senal, alAvanzar } = exportacion;
   const { ancho, alto, fps } = formato;
-  const fotogramas = contarFotogramas(escena.duracion, fps, anticipacion);
+  const fotogramas = contarFotogramas(escena.duracion, fps, ajustes.anticipacion);
   const { job_id, direccion } = await llamar((api) =>
     api.codificar_video(ancho, alto, fps, fotogramas),
   );
@@ -85,7 +85,7 @@ async function conFfmpeg(exportacion: Exportacion): Promise<VideoExportado> {
 
   let fallo: unknown = null;
   try {
-    const encargo: Encargo = { via: "ffmpeg", escena, anticipacion, fondo, formato, direccion };
+    const encargo: Encargo = { via: "ffmpeg", escena, ajustes, formato, direccion };
     await encargar(encargo, senal, alAvanzar);
   } catch (motivo) {
     fallo = motivo;

@@ -1,4 +1,4 @@
-"""Lo que se escribe de un proyecto, además de su canción.
+"""Lo que se escribe de un proyecto, además de su canción y su imagen de fondo.
 
 Si un cambio hace que una versión anterior de la aplicación no pueda leerlo bien, hay que
 aumentar `VERSION`: así esa versión dice que el proyecto es más nuevo, y no que está dañado.
@@ -16,8 +16,8 @@ from tubos.contratos.modelos import Contrato
 from tubos.errores import ErrorTubos
 
 FORMATO = "tubos-al-compas"
-VERSION = 2
-"""La 2 añade qué tubos hay. La 1 se sigue abriendo."""
+VERSION = 3
+"""La 2 añade qué tubos hay y la 3, la imagen de fondo. Las anteriores se siguen abriendo."""
 
 
 class NoEsProyecto(Exception):
@@ -37,7 +37,7 @@ class CancionGuardada(Contrato):
 
 class DatosProyecto(Contrato):
     formato: Literal["tubos-al-compas"] = FORMATO
-    version: Literal[1, 2] = VERSION
+    version: Literal[1, 2, 3] = VERSION
     cancion: CancionGuardada
     contenido: ContenidoProyecto
 

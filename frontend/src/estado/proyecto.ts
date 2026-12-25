@@ -1,16 +1,19 @@
 import { create } from "zustand";
 import { abrirAudio, leerAudio, leerOnda } from "../audio/abrir";
 import type { Reproductor } from "../audio/reproductor";
+import type { ImagenDeFondo } from "../motor-animacion/imagen";
 import type {
   ApiPuente,
   ErrorApi,
   Escena,
+  ImagenFondo,
   Partitura,
   Proyecto,
   ProyectoAbierto,
   Respuesta,
   Trabajo,
 } from "../puente/contratos";
+import { leerImagen } from "../puente/imagen";
 import { comoErrorApi, llamar, seguirTrabajo } from "../puente/puente";
 import type { DatosOnda } from "../ritmo/onda";
 import {
@@ -30,6 +33,9 @@ export interface Apertura {
   recuperado: boolean;
 }
 
+/** La imagen de fondo elegida, con lo que se dice de ella. */
+export type ImagenElegida = ImagenDeFondo & Pick<ImagenFondo, "nombre" | "animada">;
+
 interface Estado {
   apertura: Apertura;
   /** Lo que está abierto. Se conserva si lo siguiente falla o se cancela. */
@@ -39,6 +45,8 @@ interface Estado {
   reproductor: Reproductor | null;
   onda: DatosOnda | null;
   titulo: string;
+  /** Es de la canción: al abrir otra no se conserva. Se elige en `estado/imagen.ts`. */
+  imagen: ImagenElegida | null;
   /** Es del aula, no de la canción: se conserva al abrir otra. */
   aspecto: AspectoTubos;
   /** Notas MIDI de los tubos que hay, de grave a agudo. También son del aula. */
@@ -48,6 +56,8 @@ interface Estado {
   /** El que prepara la canción. Es nulo mientras se elige el archivo. */
   trabajo: Trabajo | null;
   error: ErrorApi | null;
+  /** Algo del proyecto que no se ha podido abrir, aunque lo demás esté bien. */
+  aviso: ErrorApi | null;
   elegirCancion: () => Promise<boolean>;
   abrirDemostracion: () => Promise<boolean>;
   /** Todas devuelven si se ha llegado a abrir. */
@@ -57,6 +67,7 @@ interface Estado {
   vaciar: () => void;
   cancelar: () => Promise<void>;
   cambiarTitulo: (titulo: string) => void;
+  ponerImagen: (imagen: ImagenElegida | null) => void;
   /** Lo transportado que está el audio que se oye. Las notas se ven en ese tono. */
   semitonos: number;
   /** Cambia el ritmo o las notas. */
@@ -75,6 +86,8 @@ const NADA = {
   reproductor: null,
   onda: null,
   titulo: "",
+  imagen: null,
+  aviso: null,
   semitonos: 0,
 } as const;
 
@@ -110,6 +123,7 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
       const guardado = "contenido" in resultado ? resultado : null;
       const proyecto = "contenido" in resultado ? resultado.proyecto : resultado;
       const onda = await leerOnda(proyecto.onda);
+      const { imagen, aviso } = await abrirImagen(guardado);
       const reproductor = await abrirAudio(proyecto.cancion.audio);
       if (guardado) await ponerTransporte(reproductor, guardado);
       // Con lo guardado vuelven sus tubos. Una canción nueva usa los que haya.
@@ -123,6 +137,8 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
         reproductor,
         onda,
         titulo,
+        imagen,
+        aviso,
         aspecto,
         tubos,
         escena: componer(proyecto, titulo, aspecto),
@@ -196,6 +212,7 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
     },
 
     cambiarTitulo: (titulo) => cambiar({ titulo }),
+    ponerImagen: (imagen) => poner({ imagen, aviso: null }),
 
     cambiarPartitura: (cambios) => {
       const { proyecto } = leer();
@@ -225,6 +242,20 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
 
 function componer({ escena }: Proyecto, titulo: string, aspecto: AspectoTubos): Escena {
   return { ...personalizar(escena, aspecto), titulo: titulo.trim() };
+}
+
+/** La imagen que se guardó. Si no se puede, se abre lo demás y se avisa. */
+async function abrirImagen(
+  guardado: ProyectoAbierto | null,
+): Promise<Pick<Estado, "imagen" | "aviso">> {
+  if (!guardado?.imagen) return { imagen: null, aviso: guardado?.aviso ?? null };
+  const { direccion, ...datos } = guardado.imagen;
+  try {
+    const velo = guardado.contenido.imagen!.velo;
+    return { imagen: { ...datos, mapa: await leerImagen(direccion), velo }, aviso: null };
+  } catch (fallo) {
+    return { imagen: null, aviso: comoErrorApi(fallo) };
+  }
 }
 
 async function ponerTransporte(reproductor: Reproductor, { transporte, contenido }: ProyectoAbierto) {

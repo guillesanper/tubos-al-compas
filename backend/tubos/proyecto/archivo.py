@@ -1,6 +1,6 @@
-"""El archivo `.tubos`: un ZIP con los datos y la canción original.
+"""El archivo `.tubos`: un ZIP con los datos, la canción original y la imagen de fondo, si hay.
 
-Al abrirlo no se confía en él. Solo se leen esos dos archivos, con un límite de tamaño que
+Al abrirlo no se confía en él. Solo se leen esos archivos, con un límite de tamaño que
 se comprueba al descomprimir, y los nombres que lleva dentro nunca se usan para escribir.
 """
 
@@ -10,12 +10,14 @@ import os
 import struct
 import zipfile
 import zlib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
 from tubos.contratos import AudioImportado, ContenidoProyecto, ProyectoGuardado
 from tubos.errores import ErrorTubos
 from tubos.exportacion.parcial import escribir_aparte
+from tubos.imagen.preparacion import PREPARADA_MAXIMA
 from tubos.proyecto.formato import (
     DatosProyecto,
     NoEsProyecto,
@@ -27,6 +29,7 @@ from tubos.proyecto.formato import (
 from tubos.trabajos.contexto import ContextoTrabajo
 
 DATOS = "proyecto.json"
+IMAGEN = "imagen.png"
 DATOS_MAXIMOS = 20_000_000
 CANCION_MAXIMA = 2**32
 """Bytes. Un WAV no puede ocupar más."""
@@ -45,6 +48,15 @@ _FALLOS_AL_LEER = (
     ValueError,
     OverflowError,
 )
+
+
+@dataclass(frozen=True)
+class ProyectoLeido:
+    datos: DatosProyecto
+    original: Path
+    """La canción, tal como la eligió el usuario."""
+    imagen: Path | None
+    """Sin comprobar. Es nula si no hay o si no se puede leer: sin ella, lo demás vale."""
 
 
 def copiar_cancion(
@@ -75,6 +87,7 @@ def escribir_proyecto(
     cancion: AudioImportado,
     original: Path,
     contenido: ContenidoProyecto,
+    imagen: Path | None,
 ) -> ProyectoGuardado:
     """Hasta que no está entero no sustituye al que hubiera."""
     contexto.avanzar(0, _GUARDANDO)
@@ -99,6 +112,8 @@ def escribir_proyecto(
                     ficha.file_size = total
                     with original.open("rb") as entrada, paquete.open(ficha, "w") as salida:
                         copiar_cancion(contexto, entrada, salida, cancion.sha256, total, _GUARDANDO)
+                    if imagen:
+                        paquete.writestr(zipfile.ZipInfo(IMAGEN), imagen.read_bytes())
                 # Si se va la luz justo después, el archivo ya está en el disco.
                 archivo.flush()
                 os.fsync(archivo.fileno())
@@ -129,7 +144,15 @@ def _buscar(paquete: zipfile.ZipFile, nombre: str) -> zipfile.ZipInfo:
     return ficha
 
 
-def _extraer(contexto: ContextoTrabajo, origen: Path) -> tuple[DatosProyecto, Path]:
+def _extraer_imagen(paquete: zipfile.ZipFile, destino: Path) -> Path | None:
+    try:
+        destino.write_bytes(_leer_con_limite(paquete, IMAGEN, PREPARADA_MAXIMA))
+    except (KeyError, ProyectoDanado, *_FALLOS_AL_LEER):
+        return None
+    return destino
+
+
+def _extraer(contexto: ContextoTrabajo, origen: Path) -> ProyectoLeido:
     with zipfile.ZipFile(origen) as paquete:
         try:
             texto = _leer_con_limite(paquete, DATOS, DATOS_MAXIMOS)
@@ -145,7 +168,10 @@ def _extraer(contexto: ContextoTrabajo, origen: Path) -> tuple[DatosProyecto, Pa
             copiar_cancion(
                 contexto, entrada, salida, datos.cancion.sha256, ficha.file_size, _ABRIENDO
             )
-    return datos, original
+        imagen = datos.contenido.imagen and _extraer_imagen(
+            paquete, contexto.carpeta / "imagen-guardada.png"
+        )
+    return ProyectoLeido(datos, original, imagen)
 
 
 def _parece_zip(ruta: Path) -> bool:
@@ -153,8 +179,8 @@ def _parece_zip(ruta: Path) -> bool:
         return archivo.read(2) == b"PK"
 
 
-def leer_proyecto(contexto: ContextoTrabajo, origen: Path) -> tuple[DatosProyecto, Path]:
-    """Devuelve los datos y la canción original, ya extraída en la carpeta del trabajo."""
+def leer_proyecto(contexto: ContextoTrabajo, origen: Path) -> ProyectoLeido:
+    """La canción y la imagen quedan extraídas en la carpeta del trabajo."""
     contexto.avanzar(0, _ABRIENDO)
     try:
         try:

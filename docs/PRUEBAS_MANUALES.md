@@ -291,6 +291,23 @@ compás de tu canción. Si había notas antes del compás 1, el archivo empieza 
 aquí, todo vuelve a su sitio, y «Deshacer» lo quita de una vez. Las notas de otros archivos empiezan en el compás 1 y
 van a tu tempo. Si algo se queda fuera, dice cuántas notas son y por qué. La foto da un mensaje y tus notas no cambian.
 
+### 4.16. Poner una imagen de fondo
+
+1. Con una canción abierta y unas notas escritas, pulsa **Elegir imagen…** en **Ajustes** y elige una foto tuya.
+   Prueba una hecha con el móvil en vertical.
+2. Prueba con una foto muy clara, otra muy oscura y otra con mucha gente o muchas hojas. En cada una, mira si se
+   leen el título, las líneas y los tubos, con el fondo **Oscuro** y con el **Blanco**.
+3. Mueve **Oscurecer la imagen** (con el fondo blanco se llama **Aclarar la imagen**).
+4. Exporta el vídeo y, mientras se crea, pulsa **Quitar imagen**. Ábrelo y compáralo con lo que veías.
+5. Vuelve a poner la imagen, guarda el proyecto y cierra la aplicación. Cambia de sitio la foto y abre el proyecto.
+6. Con el proyecto abierto, elige otra canción.
+7. Cambia el nombre de una canción por `foto.jpg` e intenta ponerla de fondo.
+
+**Resultado esperado:** la foto sale derecha, llena el cuadro sin deformarse y se recorta lo que sobra. Se lee todo sin
+tocar nada, o subiendo un poco el control. El vídeo lleva la imagen que había al empezar, igual que en la vista previa.
+El proyecto se abre con la misma imagen y el mismo ajuste, aunque la foto ya no esté. La otra canción sale sin imagen.
+La canción disfrazada de foto da un mensaje y no cambia nada.
+
 ## 5. Cerrar, actualizar y desinstalar
 
 ### 5.1. Cerrar a mitad

@@ -58,6 +58,7 @@ export interface ContenidoProyecto {
   tubos: Array<TuboProyecto>;
   instrumento: Instrumento;
   ajustes: AjustesProyecto;
+  imagen: ImagenProyecto | null;
 }
 
 export interface CopiaEncontrada {
@@ -105,6 +106,19 @@ export interface Golpe {
 }
 
 export interface Hecho {
+}
+
+export interface ImagenFondo {
+  id: string;
+  nombre: string;
+  direccion: string;
+  animada: boolean;
+}
+
+export interface ImagenProyecto {
+  id: string;
+  nombre: string;
+  velo: number;
 }
 
 export interface ImportacionIniciada {
@@ -181,6 +195,8 @@ export interface ProyectoAbierto {
   proyecto: Proyecto;
   contenido: ContenidoProyecto;
   transporte: AudioTransportado | null;
+  imagen: ImagenFondo | null;
+  aviso: ErrorApi | null;
   archivo: Destino | null;
 }
 
@@ -274,6 +290,7 @@ export interface ApiPuente {
   elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;
   elegir_destino_audio(titulo: string): Promise<Respuesta<EleccionDestino>>;
   elegir_destino_midi(titulo: string): Promise<Respuesta<EleccionDestino>>;
+  elegir_imagen(): Promise<Respuesta<ImportacionIniciada>>;
   estado_aplicacion(): Promise<Respuesta<EstadoAplicacion>>;
   exportar_midi(titulo: string, partitura: Partitura, semitonos: number, destino: string): Promise<Respuesta<MidiGuardado>>;
   guardar_audio(audio: string, destino: string): Promise<Respuesta<TrabajoIniciado>>;

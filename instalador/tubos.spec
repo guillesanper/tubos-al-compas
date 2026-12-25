@@ -53,7 +53,8 @@ analisis = Analysis(
     [str(RAIZ / "instalador" / "arranque.py")],
     pathex=[str(RAIZ / "backend")],
     datas=[(str(RAIZ / "frontend" / "dist"), "frontend/dist")],
-    excludes=["tkinter", *ajenos()],
+    # Pillow trae también AVIF, que no se admite y ocupa varios megas.
+    excludes=["tkinter", "PIL._avif", *ajenos()],
 )
 # La biblioteca para Android de pywebview.
 datos = [dato for dato in analisis.datas if not dato[0].endswith(".jar")]

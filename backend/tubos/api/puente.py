@@ -32,6 +32,7 @@ from tubos.contratos import (
     Escena,
     EstadoAplicacion,
     Hecho,
+    ImagenFondo,
     ImportacionIniciada,
     Instrumento,
     MidiGuardado,
@@ -53,6 +54,7 @@ from tubos.exportacion.audio import guardar_audio
 from tubos.exportacion.codificacion import abrir_entrada, codificar_video
 from tubos.exportacion.destinos import AUDIO, MIDI, Destinos
 from tubos.exportacion.union import unir_video
+from tubos.imagen import AlmacenImagenes
 from tubos.instrumentos.tubos import crear_tubos, tubos_diatonicos
 from tubos.midi import LecturasMidi, guardar_midi
 from tubos.musica.partitura import componer_escena
@@ -106,6 +108,7 @@ class Puente:
         origenes: Origenes,
         origenes_proyecto: Origenes,
         origenes_midi: Origenes,
+        origenes_imagen: Origenes,
         copias: Copias,
         cierre: Cierre,
     ) -> None:
@@ -115,8 +118,12 @@ class Puente:
         self._destinos = destinos
         self._origenes = origenes
         self._origenes_midi = origenes_midi
+        self._origenes_imagen = origenes_imagen
         self._midis = LecturasMidi()
-        self._proyectos = Proyectos(medios, self._almacen, origenes_proyecto, destinos, copias)
+        self._imagenes = AlmacenImagenes(medios)
+        self._proyectos = Proyectos(
+            medios, self._almacen, self._imagenes, origenes_proyecto, destinos, copias
+        )
         self._cierre = cierre
         self._interfaz_lista = threading.Event()
 
@@ -279,6 +286,18 @@ class Puente:
     ) -> MidiGuardado:
         """Guarda las notas tal como suenan con la canción transportada esos `semitonos`."""
         return guardar_midi(self._destinos.retirar(destino, MIDI), titulo, partitura, semitonos)
+
+    @_expuesto
+    def elegir_imagen(self) -> ImportacionIniciada:
+        """Pregunta qué imagen poner de fondo. El resultado del trabajo es una `ImagenFondo`."""
+        origen = self._origenes_imagen.elegir()
+        if origen is None:
+            return ImportacionIniciada(job_id=None)
+
+        def preparar(contexto: ContextoTrabajo) -> ImagenFondo:
+            return self._imagenes.preparar(contexto, origen)
+
+        return ImportacionIniciada(job_id=self._trabajos.iniciar("imagen", preparar))
 
     @_expuesto
     def transportar_cancion(self, audio: str, semitonos: int, variante: str) -> TrabajoIniciado:

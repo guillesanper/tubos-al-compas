@@ -20,6 +20,7 @@ class WorkerSimulado {
 
 const recepcion = { id: "recepciones/1", direccion: "http://127.0.0.1:1/clave/recepciones/1" };
 const escena = { titulo: "Prueba", duracion: 1 } as Escena;
+const ajustes = { anticipacion: 1.5, fondo: "blanco", imagen: null } as const;
 const formato = { ancho: 1280, alto: 720, fps: 30 } as const;
 const pedir = vi.fn(async (..._: Parameters<typeof fetch>) => new Response(null, { status: 204 }));
 const abrir = vi.fn(() => bien(recepcion));
@@ -32,7 +33,7 @@ const cancelar = vi.fn((_: string) => bien(trabajo({})));
 let ffmpeg: Partial<Trabajo>;
 
 const empezar = async (opciones: Partial<Parameters<typeof exportarVideo>[0]> = {}) => {
-  const exportacion = exportarVideo({ escena, anticipacion: 1.5, fondo: "blanco", formato, ...opciones });
+  const exportacion = exportarVideo({ escena, ajustes, formato, ...opciones });
   exportacion.catch(() => {});
   await vi.waitFor(() => expect(WorkerSimulado.ultimo).not.toBeNull());
   return { exportacion, trabajador: WorkerSimulado.ultimo! };
@@ -70,8 +71,7 @@ test("encarga el vídeo, avisa del avance y conserva lo recibido", async () => {
   expect(trabajador.postMessage).toHaveBeenCalledWith({
     via: "webcodecs",
     escena,
-    anticipacion: 1.5,
-    fondo: "blanco",
+    ajustes,
     formato,
     direccion: recepcion.direccion,
   });
@@ -105,8 +105,7 @@ test("cancelar mientras responde el backend también borra la recepción", async
 test("si ya estaba cancelada no pide nada", async () => {
   const exportacion = exportarVideo({
     escena,
-    anticipacion: 2,
-    fondo: "oscuro",
+    ajustes,
     formato,
     senal: AbortSignal.abort(),
   });
@@ -147,8 +146,7 @@ test("sin H.264 usa FFmpeg y entrega lo mismo", async () => {
   expect(trabajador.postMessage).toHaveBeenCalledWith({
     via: "ffmpeg",
     escena,
-    anticipacion: 1.5,
-    fondo: "blanco",
+    ajustes,
     formato,
     direccion: codificacion.direccion,
   });

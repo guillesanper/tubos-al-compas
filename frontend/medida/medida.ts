@@ -6,6 +6,7 @@
 import "@fontsource/lexend/latin-600.css";
 import "@fontsource/lexend/latin-800.css";
 import { AJUSTES_INICIALES, dibujar } from "../src/motor-animacion/dibujar";
+import { VELO_INICIAL } from "../src/motor-animacion/imagen";
 import { PESOS_LEXEND } from "../src/motor-animacion/letra";
 import { FONDOS } from "../src/motor-animacion/temas";
 import type { Escena } from "../src/puente/contratos";
@@ -25,7 +26,20 @@ const contexto = lienzo.getContext("2d")!;
 /** Con `?fondo=blanco` se mide el otro fondo. */
 const pedido = parametros.get("fondo");
 const fondo = FONDOS.find((nombre) => nombre === pedido) ?? AJUSTES_INICIALES.fondo;
-const pintar = (t: number) => dibujar(contexto, escena, t, { ...AJUSTES_INICIALES, fondo });
+
+/** Con `?imagen` se pone detrás una con mucho detalle. */
+async function crearImagen() {
+  const datos = new ImageData(1920, 1080);
+  // Siempre la misma: una cuenta que parece al azar.
+  for (let i = 0, n = 1; i < datos.data.length; i++) {
+    n = (n * 48271) % 2147483647;
+    datos.data[i] = i % 4 === 3 ? 255 : n & 255;
+  }
+  return { id: "ruido", mapa: await createImageBitmap(datos), velo: VELO_INICIAL };
+}
+const imagen = parametros.has("imagen") ? await crearImagen() : null;
+const ajustes = { ...AJUSTES_INICIALES, fondo, imagen };
+const pintar = (t: number) => dibujar(contexto, escena, t, ajustes);
 
 function resumir(tiempos: number[]) {
   const orden = tiempos.toSorted((a, b) => a - b);
@@ -68,7 +82,7 @@ async function esReproducible(): Promise<boolean> {
     // Con otro fondo entre medias, las piezas guardadas se tienen que volver a hacer.
     if (n % 5 === 0) {
       const otro = FONDOS.find((nombre) => nombre !== fondo)!;
-      dibujar(contexto, escena, t, { ...AJUSTES_INICIALES, fondo: otro });
+      dibujar(contexto, escena, t, { ...ajustes, fondo: otro });
     }
     if ((await huella(t)) !== referencia.get(t)) return false;
   }
@@ -86,6 +100,8 @@ await Promise.all(PESOS_LEXEND.map((peso) => document.fonts.load(`${peso} 20px L
 const medidas = medir();
 const informe = {
   fondo,
+  imagen: imagen !== null,
+  tubos: escena.tubos.length,
   tamano: `${lienzo.width} × ${lienzo.height}`,
   fotogramas: FOTOGRAMAS,
   ms: medidas,

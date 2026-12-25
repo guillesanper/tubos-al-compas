@@ -17,6 +17,7 @@ from pathlib import Path
 from desglose import desglosar
 from escena_larga import crear_cancion
 from exportacion import ANTICIPACION, DESTINO, analizar_video, compilar_pagina, exportar, unir
+from imagenes_de_prueba import NOMBRES, crear_imagen
 from memoria import MedidorMemoria
 from verificar_sincronia import describir, verificar
 
@@ -30,6 +31,7 @@ def main() -> int:
     opciones.add_argument("--alto", type=int, choices=(720, 1080), default=1080)
     opciones.add_argument("--fps", type=int, choices=(30, 60), default=60)
     opciones.add_argument("--fondo", choices=("oscuro", "blanco"), default="oscuro")
+    opciones.add_argument("--imagen", choices=NOMBRES, help="pone una imagen detrás de todo")
     opciones.add_argument(
         "--navegador", action="store_true", help="usa Chrome o Edge en lugar de la ventana"
     )
@@ -66,6 +68,7 @@ def main() -> int:
                 en_ventana=not elegido.navegador,
                 sin_webcodecs=elegido.ffmpeg,
                 fondo=elegido.fondo,
+                imagen=crear_imagen(elegido.imagen) if elegido.imagen else None,
                 limite=_LIMITE_EXPORTAR,
             )
         if not resultado.video:

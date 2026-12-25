@@ -1,5 +1,6 @@
 """Guardar y abrir proyectos, y la copia automática."""
 
+import io
 import json
 import os
 import signal
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from imagenes_de_prueba import crear_imagen
 from tubos.api.puente import Puente
 from tubos.audio.origenes import Origenes
 from tubos.exportacion.destinos import Destinos
@@ -41,6 +43,7 @@ CONTENIDO = {
     "tubos": [{"midi": 60, "nombre": "C", "color": None}],
     "ajustes": {"anticipacion": 2.25, "fondo": "blanco"},
     "instrumento": {"tubos": [58, 60, 61, 64]},
+    "imagen": None,
 }
 
 
@@ -58,6 +61,7 @@ class Aplicacion:
             self.gestor,
             self.medios,
             Destinos(lambda *_: self.elegidas.pop(0)),
+            origenes,
             origenes,
             origenes,
             origenes,
@@ -272,7 +276,7 @@ def _poner(*camino_y_valor):
         (lambda r: r.write_bytes(r.read_bytes()[:-100]), "proyecto_danado"),
         (lambda r: r.write_bytes(r.read_bytes().replace(b"\x00\x10", b"\x01\x10", 1)),
          "proyecto_danado"),
-        (lambda r: _rehacer(r, _poner("version", 3)), "proyecto_mas_nuevo"),
+        (lambda r: _rehacer(r, _poner("version", 4)), "proyecto_mas_nuevo"),
         (lambda r: _rehacer(r, _poner("version", "1")), "proyecto_danado"),
         (lambda r: _rehacer(r, cancion=False), "proyecto_danado"),
         (lambda r: _rehacer(r, _poner("cancion", "sha256", "0" * 64)), "proyecto_danado"),
@@ -302,13 +306,113 @@ def test_un_archivo_que_no_vale_se_explica_y_no_cambia(app, guardado, estropear,
 def test_un_proyecto_de_la_version_1_se_abre_con_los_ocho_tubos(app, guardado):
     def a_la_version_1(datos):
         datos["version"] = 1
-        del datos["contenido"]["instrumento"]
+        del datos["contenido"]["instrumento"], datos["contenido"]["imagen"]
 
     _rehacer(guardado, a_la_version_1)
     abierto = app.abrir(guardado)
     ocho = [60, 62, 64, 65, 67, 69, 71, 72]
     assert abierto["contenido"]["instrumento"]["tubos"] == ocho
     assert [tubo["midi"] for tubo in abierto["proyecto"]["escena"]["tubos"]] == ocho
+
+
+def test_un_proyecto_de_la_version_2_se_abre_sin_imagen(app, guardado):
+    def a_la_version_2(datos):
+        datos["version"] = 2
+        del datos["contenido"]["imagen"]
+
+    _rehacer(guardado, a_la_version_2)
+    abierto = app.abrir(guardado)
+    assert abierto["contenido"] == CONTENIDO
+    assert (abierto["imagen"], abierto["aviso"]) == (None, None)
+
+
+def _elegir_imagen(app, carpeta, nombre="detalle"):
+    """Lo que la interfaz guarda de la imagen, y su dirección. El original se borra."""
+    ruta = carpeta / f"{nombre}.jpg"
+    crear_imagen(nombre, 640, 480).save(ruta)
+    app.elegidas.append(ruta)
+    imagen = app.pedir("elegir_imagen")
+    ruta.unlink()
+    return {"id": imagen["id"], "nombre": ruta.name, "velo": 0.35}, imagen["direccion"]
+
+
+def _bytes(app, direccion):
+    return app.medios.buscar(direccion).read_bytes()
+
+
+def _con_imagen(imagen):
+    return CONTENIDO | {"imagen": imagen}
+
+
+@pytest.fixture
+def con_imagen(app, cancion, tmp_path):
+    audio = app.importar(cancion)["cancion"]["audio"]
+    imagen, direccion = _elegir_imagen(app, tmp_path)
+    ruta = tmp_path / "Mío.tubos"
+    assert app.guardar(audio, ruta, _con_imagen(imagen))["ruta"] == str(ruta)
+    return ruta, imagen, _bytes(app, direccion)
+
+
+def test_la_imagen_vuelve_identica_aunque_ya_no_exista_el_original(abrir_ventana, con_imagen):
+    ruta, imagen, preparada = con_imagen
+    with zipfile.ZipFile(ruta) as paquete:
+        assert paquete.namelist() == ["proyecto.json", "cancion.wav", "imagen.png"]
+        assert paquete.read("imagen.png") == preparada
+    otra = abrir_ventana()
+    abierto = otra.abrir(ruta)
+    assert abierto["contenido"] == _con_imagen(imagen)
+    assert abierto["aviso"] is None
+    assert (abierto["imagen"]["id"], abierto["imagen"]["nombre"]) == (imagen["id"], "detalle.jpg")
+    assert _bytes(otra, abierto["imagen"]["direccion"]) == preparada
+    # Al guardarlo otra vez sale el mismo archivo, y sin la imagen, no la lleva.
+    antes = ruta.read_bytes()
+    audio, sitio = abierto["proyecto"]["cancion"]["audio"], abierto["archivo"]["id"]
+    otra.pedir("guardar_proyecto", audio, sitio, abierto["contenido"])
+    assert ruta.read_bytes() == antes
+    otra.pedir("guardar_proyecto", audio, sitio, CONTENIDO)
+    with zipfile.ZipFile(ruta) as paquete:
+        assert paquete.namelist() == ["proyecto.json", "cancion.wav"]
+
+
+def _png(nombre):
+    salida = io.BytesIO()
+    crear_imagen(nombre, 640, 360).save(salida, "PNG")
+    return salida.getvalue()
+
+
+@pytest.mark.parametrize(
+    "puesta",
+    [None, b"", b"esto no es una imagen", _png("clara"), "cortada", "enorme"],
+    ids=["ausente", "vacia", "falsa", "otra", "cortada", "enorme"],
+)
+def test_sin_su_imagen_se_abre_lo_demas_y_se_explica(app, con_imagen, monkeypatch, puesta):
+    ruta, _, preparada = con_imagen
+    if puesta == "cortada":
+        puesta = preparada[:-500]
+    elif puesta == "enorme":
+        puesta = preparada
+        monkeypatch.setattr(archivo, "PREPARADA_MAXIMA", 1000)
+    _rehacer(ruta, **({} if puesta is None else {"imagen.png": puesta}))
+    antes = ruta.read_bytes()
+    abierto = app.abrir(ruta)
+    assert abierto["contenido"] == CONTENIDO
+    assert len(abierto["contenido"]["partitura"]["notas"]) == 4
+    assert abierto["imagen"] is None
+    assert abierto["aviso"]["codigo"] == "imagen_del_proyecto_danada"
+    assert "Mío.tubos" in abierto["aviso"]["mensaje"]
+    assert "detalle.jpg" in abierto["aviso"]["mensaje"]
+    assert ruta.read_bytes() == antes
+
+
+def test_la_interfaz_solo_puede_guardar_imagenes_ya_preparadas(app, cancion, tmp_path):
+    audio = app.importar(cancion)["cancion"]["audio"]
+    imagen = {"id": "0" * 64, "nombre": "x.png", "velo": 0.5}
+    error = app.guardar(audio, tmp_path / "Otro.tubos", _con_imagen(imagen))
+    assert error["codigo"] == "imagen_no_disponible"
+    assert not (tmp_path / "Otro.tubos").exists()
+    for cambio in ({"id": "../../x"}, {"velo": 1.5}, {"velo": float("nan")}):
+        error = app.guardar(audio, tmp_path / "Otro.tubos", _con_imagen(imagen | cambio))
+        assert error["codigo"], error
 
 
 def test_unos_datos_enormes_no_se_leen_enteros(app, guardado, monkeypatch):
@@ -348,8 +452,8 @@ def test_solo_se_guarda_donde_ha_elegido_el_usuario(app, cancion, tmp_path):
     assert app.pedir("elegir_archivo_proyecto", "x") == {"destino": None}
 
 
-def _copiar(app, audio, titulo, archivo_=""):
-    contenido = CONTENIDO | {"titulo": titulo, "tono": None}
+def _copiar(app, audio, titulo, archivo_="", imagen=None):
+    contenido = CONTENIDO | {"titulo": titulo, "tono": None, "imagen": imagen}
     assert app.pedir("anunciar_cambios", True) == {}
     assert app.pedir("guardar_copia", audio, archivo_, contenido) == {}
     return contenido
@@ -406,6 +510,38 @@ def test_la_copia_solo_conserva_la_ultima_cancion(app, cancion, tmp_path):
     assert app.pedir("buscar_copia")["copia"]["titulo"] == "Otra"
 
 
+def test_la_copia_recupera_la_imagen_y_solo_conserva_la_ultima(
+    app, abrir_ventana, cancion, tmp_path
+):
+    audio = app.importar(cancion)["cancion"]["audio"]
+    _copiar(app, audio, "Una", imagen=_elegir_imagen(app, tmp_path, "clara")[0])
+    imagen, direccion = _elegir_imagen(app, tmp_path)
+    contenido = _copiar(app, audio, "Una", imagen=imagen)
+    preparada = _bytes(app, direccion)
+    [carpeta] = (tmp_path / "copias").iterdir()
+    assert [ruta.read_bytes() for ruta in carpeta.glob("*.png")] == [preparada]
+    _morir(app)
+    otra = abrir_ventana()
+    assert otra.pedir("buscar_copia")["copia"]["titulo"] == "Una"
+    recuperado = otra.pedir("recuperar_copia")
+    assert recuperado["contenido"] == contenido
+    assert _bytes(otra, recuperado["imagen"]["direccion"]) == preparada
+
+
+@pytest.mark.parametrize("fallo", ["borrada", "cambiada"])
+def test_una_copia_sin_su_imagen_se_recupera_sin_ella(app, abrir_ventana, cancion, tmp_path, fallo):
+    audio = app.importar(cancion)["cancion"]["audio"]
+    _copiar(app, audio, "Una", imagen=_elegir_imagen(app, tmp_path)[0])
+    [ruta] = (tmp_path / "copias").glob("*/*.png")
+    ruta.unlink() if fallo == "borrada" else ruta.write_bytes(b"otra cosa")
+    _morir(app)
+    otra = abrir_ventana()
+    otra.pedir("buscar_copia")
+    recuperado = otra.pedir("recuperar_copia")
+    assert recuperado["contenido"] == CONTENIDO | {"titulo": "Una", "tono": None}
+    assert recuperado["aviso"]["codigo"] == "imagen_del_proyecto_danada"
+
+
 def test_una_copia_estropeada_no_molesta(app, tmp_path):
     copias = tmp_path / "copias"
     for nombre, texto in (("a", "{"), ("b", "[]"), ("c", '{"archivo": null, "datos": {}}')):
@@ -419,9 +555,9 @@ def test_una_copia_estropeada_no_molesta(app, tmp_path):
 
 def test_si_se_termina_el_proceso_a_la_fuerza_queda_la_copia(tmp_path, cancion, app):
     codigo = textwrap.dedent("""
-        import sys, time
+        import json, sys, time
         from pathlib import Path
-        sys.path.insert(0, sys.argv[1])
+        sys.path[:0] = json.loads(sys.argv[1])
         from test_proyecto import Aplicacion, _copiar
         app = Aplicacion(Path(sys.argv[2]), "otra")
         audio = app.importar(Path(sys.argv[3]))["cancion"]["audio"]
@@ -429,7 +565,8 @@ def test_si_se_termina_el_proceso_a_la_fuerza_queda_la_copia(tmp_path, cancion, 
         print("lista", flush=True)
         time.sleep(60)
     """)
-    orden = [sys.executable, "-c", codigo, str(Path(__file__).parent), str(tmp_path), str(cancion)]
+    rutas = json.dumps(sys.path)
+    orden = [sys.executable, "-c", codigo, rutas, str(tmp_path), str(cancion)]
     with subprocess.Popen(orden, stdout=subprocess.PIPE, text=True) as proceso:
         assert proceso.stdout.readline().strip() == "lista"
         assert app.pedir("buscar_copia") == {"copia": None}
@@ -473,8 +610,8 @@ def test_el_formato_no_cambia_sin_querer(guardado):
         assert paquete.namelist() == ["proyecto.json", "cancion.wav"]
         datos = json.loads(paquete.read("proyecto.json"))
     assert datos.pop("cancion").keys() == {"nombre", "archivo", "sha256"}
-    assert datos == {"formato": "tubos-al-compas", "version": 2, "contenido": CONTENIDO}
-    assert formato.VERSION == 2
+    assert datos == {"formato": "tubos-al-compas", "version": 3, "contenido": CONTENIDO}
+    assert formato.VERSION == 3
 
 
 def test_la_copia_de_la_anterior_no_quita_la_recien_abierta(app, cancion):

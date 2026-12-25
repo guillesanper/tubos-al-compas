@@ -6,7 +6,13 @@ from pathlib import Path
 import webview
 
 from tubos.api.puente import Puente
-from tubos.audio.origenes import FILTRO, FILTRO_MIDI, FILTRO_PROYECTO, Origenes
+from tubos.audio.origenes import (
+    FILTRO,
+    FILTRO_IMAGEN,
+    FILTRO_MIDI,
+    FILTRO_PROYECTO,
+    Origenes,
+)
 from tubos.errores import ErrorTubos
 from tubos.exportacion.destinos import Destinos
 from tubos.proyecto import Cierre, Copias
@@ -82,6 +88,7 @@ def abrir(solo_comprobar: bool = False) -> bool:
         Origenes(lambda carpeta: preguntar_origen(carpeta, FILTRO)),
         Origenes(lambda carpeta: preguntar_origen(carpeta, FILTRO_PROYECTO), "Documents"),
         Origenes(lambda carpeta: preguntar_origen(carpeta, FILTRO_MIDI), "Documents"),
+        Origenes(lambda carpeta: preguntar_origen(carpeta, FILTRO_IMAGEN), "Pictures"),
         Copias(carpeta_copias()),
         cierre,
     )

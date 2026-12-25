@@ -1,8 +1,8 @@
 """Copia automática del trabajo sin guardar.
 
-Cada ventana tiene su carpeta, con la canción original y los datos. La canción se escribe una
-vez y los datos, con cada cambio: así es rápido aunque la canción ocupe mucho. Al guardar el
-proyecto o cerrar bien se borra. Si queda una, es que la aplicación se cerró mal.
+Cada ventana tiene su carpeta, con la canción original, la imagen de fondo y los datos. La canción
+y la imagen se escriben una vez y los datos, con cada cambio: así es rápido aunque ocupen mucho. Al
+guardar el proyecto o cerrar bien se borra. Si queda una, es que la aplicación se cerró mal.
 """
 
 import contextlib
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
-from tubos.contratos import AudioImportado, ContenidoProyecto
+from tubos.contratos import AudioImportado, ContenidoProyecto, ImagenProyecto
 from tubos.errores import ErrorTubos
 from tubos.proyecto.cerrojo import reservar
 from tubos.proyecto.formato import (
@@ -33,10 +33,15 @@ _DATOS = "copia.json"
 _PARCIAL = ".parcial"
 
 
+def _nombre_de_imagen(imagen: ImagenProyecto) -> str:
+    return f"{imagen.id}.png"
+
+
 @dataclass(frozen=True)
 class Abandonada:
     datos: DatosProyecto
     cancion: Path
+    imagen: Path | None
     archivo: Path | None
     """El proyecto al que pertenecía, si estaba guardado."""
     fecha: float
@@ -71,6 +76,7 @@ class Copias:
         cancion: AudioImportado,
         original: Path,
         contenido: ContenidoProyecto,
+        imagen: Path | None,
         archivo: Path | None,
     ) -> None:
         """Sustituye la copia de esta ventana. Si se corta a la mitad, vale la anterior."""
@@ -78,10 +84,11 @@ class Copias:
             try:
                 carpeta = self._abrir_propia()
                 copiada = carpeta / f"{cancion.sha256}{extension(original.name)}"
-                if not copiada.is_file():
-                    parcial = copiada.with_name(copiada.name + _PARCIAL)
-                    shutil.copyfile(original, parcial)
-                    parcial.replace(copiada)
+                self._copiar(original, copiada)
+                en_uso = {_DATOS, copiada.name}
+                if imagen and contenido.imagen:
+                    en_uso.add(_nombre_de_imagen(contenido.imagen))
+                    self._copiar(imagen, carpeta / _nombre_de_imagen(contenido.imagen))
                 datos = crear_datos(cancion, copiada.name, contenido)
                 self._escribir(
                     carpeta / _DATOS,
@@ -90,7 +97,7 @@ class Copias:
                         "datos": datos.model_dump(mode="json"),
                     },
                 )
-                self._quitar_otras(carpeta, copiada)
+                self._quitar_otras(carpeta, en_uso)
             except OSError as fallo:
                 raise ErrorTubos(
                     "copia_no_guardada",
@@ -109,6 +116,15 @@ class Copias:
         return self._propia.ruta
 
     @staticmethod
+    def _copiar(origen: Path, destino: Path) -> None:
+        """Su nombre depende de su contenido: si ya está, es el mismo."""
+        if destino.is_file():
+            return
+        parcial = destino.with_name(destino.name + _PARCIAL)
+        shutil.copyfile(origen, parcial)
+        parcial.replace(destino)
+
+    @staticmethod
     def _escribir(destino: Path, contenido: dict) -> None:
         parcial = destino.with_name(destino.name + _PARCIAL)
         with parcial.open("w", encoding="utf-8") as archivo:
@@ -118,10 +134,10 @@ class Copias:
         parcial.replace(destino)
 
     @staticmethod
-    def _quitar_otras(carpeta: Path, actual: Path) -> None:
-        """Las canciones de lo que se abrió antes."""
+    def _quitar_otras(carpeta: Path, en_uso: set[str]) -> None:
+        """Las canciones de lo que se abrió antes y las imágenes que se han cambiado."""
         for ruta in carpeta.iterdir():
-            if ruta.name not in (actual.name, _DATOS) and ruta.stem != "en_uso":
+            if ruta.name not in en_uso and ruta.stem != "en_uso":
                 with contextlib.suppress(OSError):
                     ruta.unlink()
 
@@ -179,11 +195,12 @@ class Copias:
         try:
             contenido = json.loads((ruta / _DATOS).read_bytes())
             datos = validar_datos(contenido["datos"])
-            archivo = contenido["archivo"]
+            archivo, imagen = contenido["archivo"], datos.contenido.imagen
             return Abandonada(
                 datos,
                 # Solo el nombre: nunca se sale de la carpeta.
                 ruta / Path(datos.cancion.archivo).name,
+                imagen and ruta / _nombre_de_imagen(imagen),
                 Path(archivo) if archivo else None,
                 (ruta / _DATOS).stat().st_mtime,
             )

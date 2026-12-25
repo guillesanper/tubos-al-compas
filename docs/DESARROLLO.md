@@ -16,7 +16,7 @@
 | Crear la demostración para escucharla | `uv run python herramientas/crear_demostracion.py` (la deja en `build/demostracion`) |
 | Exportar la demostración con audio y medirla | `uv run python herramientas/exportacion.py` (la deja en `build/exportacion`). Con `--alto 720` y `--fps 30` se cambia el formato, con `--navegador` se usa Chrome o Edge y con `--ffmpeg` se quita WebCodecs para usar el plan B |
 | Medir la sincronía de un vídeo | `uv run python herramientas/verificar_sincronia.py video.mp4`, con un vídeo exportado de la demostración o de la medida larga |
-| Exportar 5 minutos y medir sincronía, tiempo y memoria | `uv run python herramientas/medida_larga.py`, y otra vez con `--ffmpeg`. Admite `--navegador`, `--alto`, `--fps` y `--segundos`. Con `--ffmpeg --desglose` dice en qué se va el tiempo |
+| Exportar 5 minutos y medir sincronía, tiempo y memoria | `uv run python herramientas/medida_larga.py`, y otra vez con `--ffmpeg`. Admite `--navegador`, `--alto`, `--fps` y `--segundos`. Con `--imagen clara` pone una imagen de fondo, y con `--ffmpeg --desglose` dice en qué se va el tiempo |
 | Importar una canción y medir el tiempo y la memoria | `uv run python herramientas/importacion.py "canción.mp3"`. Sin archivo, crea una de 10 minutos en los cuatro formatos; `--segundos` cambia la duración |
 | Transportar una canción y medir el tiempo, la memoria y el desfase | `uv run python herramientas/transporte.py "canción.mp3"`. Sin archivo, crea una de 10 minutos; `--segundos` y `--semitonos` lo cambian |
 | Crear el paquete de Windows | `powershell -ExecutionPolicy Bypass -File instalador\compilar.ps1`, después de `preparar.ps1` (lo deja en `build\paquete`) |
@@ -24,7 +24,8 @@
 | Usar la aplicación empaquetada como un usuario | `uv run python herramientas/recorrido.py ruta\al\TubosAlCompas.exe`, solo en Windows |
 | Leer los avisos de un arranque estropeado | `uv run python herramientas/averias.py ruta\al\TubosAlCompas.exe`, solo en Windows y como administrador |
 | Instalar, actualizar y desinstalar buscando restos | `uv run python herramientas/instalacion.py anterior.msi nueva.msi`. Solo en Actions: quita la aplicación si está instalada |
-| Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/`, `/medida/?fondo=blanco` o, con 13 tubos, `/medida/?tubos=13` |
+| Ver las imágenes de fondo que usan las pruebas | `uv run python herramientas/imagenes_de_prueba.py carpeta` |
+| Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/`, `/medida/?fondo=blanco` o, con 13 tubos, `/medida/?tubos=13`. Con `imagen`, como en `/medida/?tubos=13&imagen`, pone una detrás |
 | Medir el piano roll con 1000 notas | Igual, en `http://localhost:5173/medida/piano-roll.html` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
@@ -55,6 +56,8 @@ permisos, y transporta canciones largas. Se puede elegir solo una parte.
 - `backend/tubos/proyecto`: el archivo `.tubos`, la copia automática y la pregunta al cerrar.
 - `backend/tubos/midi`: exportar las notas a un `.mid` e importarlas. `lectura` trata el archivo como no
   fiable, y `lecturas` guarda el último leído, para que por el puente solo vaya la pista elegida.
+- `backend/tubos/imagen`: la imagen de fondo. `preparacion` trata el archivo como no fiable y lo deja en un
+  PNG de 1920 × 1080 como mucho, y `almacen` guarda las preparadas en la sesión.
 - `backend/tubos/exportacion`: elección de la carpeta, plan B con FFmpeg, unión del vídeo
   y el audio en el archivo final, y copia del audio transportado.
 - `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.
@@ -122,6 +125,7 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 | NumPy | Síntesis de la demostración | BSD-3-Clause, con partes 0BSD, MIT, Zlib y CC0-1.0 |
 | mido | Leer y escribir archivos MIDI | MIT |
 | packaging | La usa mido | Apache-2.0 o BSD-2-Clause |
+| Pillow | Leer, girar y reducir la imagen de fondo | MIT-CMU. Su texto incluye el de las bibliotecas que trae: libjpeg-turbo, libwebp, zlib, Little CMS… |
 | pytest, Ruff | Pruebas y estilo | MIT |
 | PyInstaller | Crear el paquete. Su arranque va dentro del ejecutable | GPL-2.0 o posterior, con una excepción que permite usarlo con cualquier licencia |
 | psutil | Medir la memoria en las herramientas. No llega a la aplicación | BSD-3-Clause |

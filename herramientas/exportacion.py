@@ -11,6 +11,7 @@ Las pruebas usan `exportar`, `unir`, `analizar_video` y `medir_retraso`.
 
 import argparse
 import contextlib
+import io
 import json
 import os
 import shutil
@@ -27,6 +28,7 @@ from pathlib import Path
 
 import numpy as np
 import webview
+from PIL import Image
 from tubos.api.puente import Puente
 from tubos.audio.demostracion import crear_audio, crear_escena
 from tubos.audio.origenes import Origenes
@@ -44,6 +46,8 @@ from tubos.webview2 import evitar_copia_de_peticiones
 
 DESTINO = Path("build/exportacion")
 ANTICIPACION = 2.0
+VELO_INICIAL = 0.65
+"""El mismo que pone la aplicación, en `motor-animacion/imagen.ts`."""
 _ANCHOS = {720: 1280, 1080: 1920}
 _COLORES = ("pix_fmt", "color_range", "color_space", "color_transfer", "color_primaries")
 _NAVEGADORES = ("google-chrome", "chromium", "chrome", "msedge")
@@ -171,11 +175,14 @@ def exportar(
     cancelar_en: int | None = None,
     sin_webcodecs: bool = False,
     fondo: str = "oscuro",
+    imagen: Image.Image | None = None,
+    velo: float = VELO_INICIAL,
     limite: float = 120,
 ) -> Resultado:
     """Exporta la escena en `carpeta` y espera a que termine.
 
     Se abre en un navegador o, con `en_ventana`, en la ventana de escritorio y con su puente.
+    `imagen` se pone detrás de todo.
     Con `sin_webcodecs`, la página no tiene `VideoEncoder` y la aplicación pasa sola a FFmpeg.
     """
     archivos = RegistroArchivos()
@@ -188,12 +195,13 @@ def exportar(
     copias = Copias(carpeta / "copias")
     cierre = Cierre(lambda: None, lambda: None)
     destinos = Destinos(lambda carpeta, nombre: None)
-    puente = Puente(trabajos, medios, destinos, nada, nada, nada, copias, cierre)
+    puente = Puente(trabajos, medios, destinos, nada, nada, nada, nada, copias, cierre)
     atender_puente(servidor, puente)
     prueba = {
         "escena": escena.model_dump(mode="json"),
         "anticipacion": ANTICIPACION,
         "fondo": fondo,
+        "velo": velo if imagen else None,
         "formato": {"ancho": _ANCHOS[alto], "alto": alto, "fps": fps},
         "informe": informes.abrir_recepcion().direccion,
         "puente_por_http": not en_ventana,
@@ -203,6 +211,8 @@ def exportar(
     datos = carpeta / "datos"
     datos.mkdir()
     (datos / "prueba.json").write_text(json.dumps(prueba), encoding="utf-8")
+    if imagen:
+        imagen.save(datos / "imagen.png")
     archivos.registrar_carpeta("app", pagina)
     archivos.registrar_carpeta("app", datos)
 
@@ -288,6 +298,28 @@ def medir_retraso(video: Path, audio: Path) -> tuple[float, float]:
     volumen = np.abs(final)
     primero = int(np.argmax(volumen > volumen.max() * 0.05))
     return int(np.argmax(parecido)) / MUESTRAS_POR_SEGUNDO, primero / MUESTRAS_POR_SEGUNDO
+
+
+def leer_fotograma(video: Path, segundo: float) -> np.ndarray:
+    """Lo que se ve en ese segundo del vídeo: filas, columnas y rojo, verde y azul."""
+    orden = [buscar_programa("ffmpeg"), "-v", "error", "-ss", f"{max(0, segundo - 0.004):.4f}"]
+    orden += [
+        "-i",
+        video,
+        "-frames:v",
+        "1",
+    ]
+    orden += ["-pix_fmt", "rgb24", "-c:v", "png", "-f", "image2pipe", "-"]
+    salida = subprocess.run(orden, check=True, capture_output=True, timeout=60)
+    return np.asarray(Image.open(io.BytesIO(salida.stdout)).convert("RGB"))
+
+
+def variedad_del_fondo(fotograma: np.ndarray) -> float:
+    """Cuánto cambia el color en el borde de arriba, donde solo hay fondo.
+
+    Sin imagen es liso y no pasa de 1,5 niveles de 255.
+    """
+    return float(fotograma[2:14].astype(int).std(axis=(0, 1)).max())
 
 
 def analizar_video(video: Path) -> dict:

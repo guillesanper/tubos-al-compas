@@ -35,7 +35,7 @@ beforeEach(() => {
   usarExportacion.setState(usarExportacion.getInitialState(), true);
   usarReproduccion.setState(usarReproduccion.getInitialState(), true);
   usarTransporte.setState(usarTransporte.getInitialState(), true);
-  usarProyecto.setState({ proyecto, escena });
+  usarProyecto.setState({ proyecto, escena, imagen: null });
   usarReproduccion.getState().ajustar({ anticipacion: 1.5, fondo: "blanco", latencia: 0.2 });
   simulado.exportarVideo.mockReset().mockResolvedValue(video);
   consultas = [{ progreso: 0.5 }, { estado: "completado", progreso: 1, resultado: guardado }];
@@ -54,8 +54,7 @@ test("crea el vídeo, le une el audio y enseña dónde está", async () => {
   expect(elegir).toHaveBeenCalledWith("Prueba");
   expect(simulado.exportarVideo.mock.lastCall![0]).toMatchObject({
     escena,
-    anticipacion: 1.5,
-    fondo: "blanco",
+    ajustes: { anticipacion: 1.5, fondo: "blanco", imagen: null },
     formato: { ancho: 1280, alto: 720, fps: 30 },
   });
   expect(unir).toHaveBeenCalledExactlyOnceWith("recepciones/1", 9, cancion.audio, 1.5, 10, "d");
@@ -70,8 +69,7 @@ test("el audio se retrasa lo mismo que el vídeo aunque cambien los ajustes", as
   });
   await estado().exportar();
   expect(simulado.exportarVideo.mock.lastCall![0]).toMatchObject({
-    anticipacion: 1.5,
-    fondo: "blanco",
+    ajustes: { anticipacion: 1.5, fondo: "blanco" },
   });
   // 300 fotogramas a 60 por segundo.
   expect(unir.mock.lastCall!.slice(3, 5)).toEqual([1.5, 5]);
@@ -89,6 +87,20 @@ test("el vídeo lleva la versión que se oye, aunque se cambie mientras se crea"
   consultas = [{ estado: "completado", resultado: guardado }];
   await estado().exportar();
   expect(unir.mock.lastCall![2]).toBe(cancion.audio);
+});
+
+test("el vídeo lleva la imagen que había al empezar, aunque se cambie o se quite", async () => {
+  const imagen = { id: "a", nombre: "a.png", animada: false, mapa: {} as ImageBitmap, velo: 0.4 };
+  usarProyecto.setState({ imagen });
+  simulado.exportarVideo.mockImplementationOnce(async ({ ajustes }: Exportacion) => {
+    usarProyecto.getState().ponerImagen({ ...imagen, velo: 0.9 });
+    usarProyecto.getState().ponerImagen(null);
+    expect(ajustes.imagen).toEqual(imagen);
+    return video;
+  });
+  await estado().exportar();
+  expect(estado()).toMatchObject({ guardado, error: null });
+  expect(imagen.velo).toBe(0.4);
 });
 
 test("cerrar el diálogo sin elegir no exporta ni es un error", async () => {

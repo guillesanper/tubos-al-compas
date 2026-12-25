@@ -1,4 +1,4 @@
-"""Qué canción, qué proyecto o qué archivo MIDI elige el usuario."""
+"""Qué canción, qué proyecto, qué archivo MIDI o qué imagen elige el usuario."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -6,6 +6,7 @@ from pathlib import Path
 FILTRO = "Canciones (*.mp3;*.wav;*.flac;*.ogg)"
 FILTRO_PROYECTO = "Proyectos de Tubos al compás (*.tubos)"
 FILTRO_MIDI = "Archivos MIDI (*.mid;*.midi)"
+FILTRO_IMAGEN = "Imágenes (*.png;*.jpg;*.jpeg;*.webp)"
 
 PreguntarOrigen = Callable[[Path], Path | None]
 """Abre el diálogo del sistema en una carpeta. Devuelve None si se cierra sin elegir."""
