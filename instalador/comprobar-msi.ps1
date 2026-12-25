@@ -23,7 +23,10 @@ function Invoke-Msi($opcion) {
 }
 
 function Get-Instaladas {
-    @(Get-ItemProperty $entradas -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Tubos al compás')
+    # PowerShell 5.1 no sabe contar un solo resultado si no está en una lista.
+    $encontradas = @(Get-ItemProperty $entradas -ErrorAction SilentlyContinue | Where-Object DisplayName -eq 'Tubos al compás')
+    Write-Host "Aplicaciones instaladas con este nombre: $($encontradas.Count)"
+    $encontradas.Count
 }
 
 function Assert($condicion, $mensaje) {
@@ -44,7 +47,7 @@ Assert (Test-Path "$carpeta\licencias\LEEME.txt") 'Están las licencias'
 Assert (Test-Path $acceso) 'El acceso directo está en el menú Inicio'
 $destino = (New-Object -ComObject WScript.Shell).CreateShortcut($acceso).TargetPath
 Assert ($destino -eq "$carpeta\TubosAlCompas.exe") 'El acceso directo abre la aplicación'
-Assert ((Get-Instaladas).Count -eq 1) 'Aparece una vez en las aplicaciones instaladas'
+Assert ((Get-Instaladas) -eq 1) 'Aparece una vez en las aplicaciones instaladas'
 
 & "$PSScriptRoot\comprobar.ps1" "$carpeta\TubosAlCompas.exe"
 Assert (Test-Path $datos) 'La aplicación ha creado su carpeta de datos'
@@ -53,5 +56,5 @@ Invoke-Msi '/x'
 Assert (-not (Test-Path $carpeta)) 'No queda nada en la carpeta del programa'
 Assert (-not (Test-Path $acceso)) 'No queda el acceso directo'
 Assert (-not (Test-Path $clave)) 'No queda nada en el registro de Windows'
-Assert ((Get-Instaladas).Count -eq 0) 'Ya no aparece en las aplicaciones instaladas'
+Assert ((Get-Instaladas) -eq 0) 'Ya no aparece en las aplicaciones instaladas'
 Assert (-not (Test-Path $datos)) 'No quedan datos temporales'
