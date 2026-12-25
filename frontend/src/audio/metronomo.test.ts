@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "./contexto.prueba";
-import { Metronomo } from "./metronomo";
+import { crearMetronomo } from "./metronomo";
 import { MARGEN, Reproductor } from "./reproductor";
 
 const pulsos = (cada: number, cuantos = 400) =>
@@ -23,7 +23,7 @@ function crear() {
 
 test("cada pulso suena una vez y en su sitio, sin programarlos todos de golpe", () => {
   const { contexto, avanzar } = crear();
-  const metronomo = new Metronomo(contexto as unknown as AudioContext);
+  const metronomo = crearMetronomo(contexto as unknown as AudioContext);
   metronomo.poner(pulsos(0.61));
   metronomo.empezar(98, 2);
   expect(contexto.arranques.length).toBeLessThan(6);
@@ -34,12 +34,15 @@ test("cada pulso suena una vez y en su sitio, sin programarlos todos de golpe", 
 
 test("al cambiar los pulsos en marcha se quitan los que aún no han sonado", () => {
   const { contexto, avanzar } = crear();
-  const metronomo = new Metronomo(contexto as unknown as AudioContext);
+  const metronomo = crearMetronomo(contexto as unknown as AudioContext);
   metronomo.poner(pulsos(0.5));
   metronomo.empezar(100, 0);
   avanzar(3);
   metronomo.poner(pulsos(0.7));
-  const vivos = contexto.arranques.filter(({ parada }) => parada === null);
+  // Los que ya han sonado no se tocan.
+  const vivos = contexto.arranques.filter(
+    ({ cuando, parada }) => parada === null && cuando > 103,
+  );
   expect(vivos.map(({ cuando }) => +(cuando - 100).toFixed(3))).toEqual([3.5, 4.2, 4.9]);
   metronomo.callar();
   expect(contexto.arranques.every(({ parada }) => parada !== null)).toBe(true);
@@ -61,4 +64,22 @@ test("sigue a la canción al buscar y al cambiar de versión", () => {
   expect(clics.every(({ parada }) => parada === null)).toBe(true);
   reproductor.callar();
   expect(clics.every(({ parada }) => parada !== null)).toBe(true);
+});
+
+test("las notas suenan en su sitio, y se puede quitar la canción sin perderlo", () => {
+  const { contexto } = crear();
+  const reproductor = new Reproductor(contexto as unknown as AudioContext, {} as AudioBuffer);
+  const nota = (t: number, midi: number) => ({ t, duracion: 0.5, midi });
+  reproductor.ponerNotas([nota(1, 60), nota(2, 64), nota(2, 67)]);
+  reproductor.reproducir(1.5);
+  const origen = 100 + MARGEN - 1.5;
+  const [cancion, ...notas] = contexto.arranques;
+  expect(notas.map(({ cuando, parada }) => [cuando, parada])).toEqual([
+    [origen + 2, origen + 2.5],
+    [origen + 2, origen + 2.5],
+  ]);
+  reproductor.oirCancion(false);
+  expect(cancion!.parada).toBeNull();
+  contexto.currentTime = 100.2;
+  expect(reproductor.posicion(0)).toBeCloseTo(1.65);
 });

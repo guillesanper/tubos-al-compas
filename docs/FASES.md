@@ -724,8 +724,6 @@ Para las fases siguientes:
   compás 1. `musica/partitura.py` los pasa a la cuadrícula, donde todos son positivos.
 - `usarProyecto.ponerRitmo` pide la escena a Python. Si llegan varias respuestas, vale la del último
   cambio. Las notas de 7A pueden seguir el mismo camino.
-- `Reproductor.ponerPulsos` programa los clics con el reloj del audio. Sirve de modelo para oír las
-  notas en 7B.
 
 ### 7A. Piano roll
 
@@ -740,9 +738,12 @@ previa cambia con cada nota.
   límite es 8). Sin GPU.
 - Tras 1000 acciones al azar, deshacer hasta el principio y rehacer deja las mismas notas en cada paso.
 - Cabe en la ventana de 960×640.
+- En el sonido grabado, las notas se separan de su sitio en la canción 0,2 ms como mucho.
 
 Lo que se decidió:
 
+- **Al reproducir se oye solo la canción, solo las notas o las dos.** Lo pidió el autor, y se adelantó de
+  la 7B. El vídeo lleva siempre la canción. Las notas sin tubo también suenan.
 - **Las notas se guardan en el tono original de la canción** y se ven donde suenan. Al transportar, las
   notas se mueven con el audio, y `componer_escena` recibe los semitonos de la versión que se oye.
 - **El audio de la demostración ya no suena un tono por encima.** Con lo anterior, sus notas no podían
@@ -760,6 +761,9 @@ Para las fases siguientes:
 - Una nota es un objeto que no cambia, y la selección es un conjunto de esos objetos. Al abrir un
   proyecto en 7C basta con dejarla vacía.
 - `escenaAlDia` espera a la escena del último cambio. La exportación ya la usa.
+- `audio/programador.ts` hace sonar una lista de sonidos con el reloj del audio. Lo usan el metrónomo y
+  `audio/instrumento.ts`, que tiene el sonido de las notas. Para los volúmenes de la 7B está ya aparte el
+  de la canción, en `Reproductor.oirCancion`.
 - Las teclas del dibujo todavía no suenan: `mirar` ya dice cuándo se pulsa una, con `zona: "teclado"`.
 - `pruebas/casos_de_ritmo.json` es la tabla con la que se comprueba que Python y la interfaz colocan los
   ticks en el mismo segundo.

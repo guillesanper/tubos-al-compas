@@ -1,3 +1,4 @@
+import { ESCUCHAS, usarEscucha } from "../estado/escucha";
 import { avisarSinTubo, REJILLAS, usarNotas, usarSinTubo } from "../estado/notas";
 import { usarProyecto } from "../estado/proyecto";
 import { PianoRoll } from "./PianoRoll";
@@ -24,6 +25,7 @@ export function PanelNotas() {
             onda={onda}
             escena={escena}
           />
+          <QueSeOye />
           <p role="status">
             {notas.length === 0
               ? "Todavía no hay notas. Haz clic en la cuadrícula para poner la primera."
@@ -77,6 +79,29 @@ function Herramientas() {
           {nombre}
         </button>
       ))}
+    </div>
+  );
+}
+
+function QueSeOye() {
+  const { oir, elegir } = usarEscucha();
+  return (
+    <div className="formato">
+      <fieldset>
+        <legend>Al reproducir se oye</legend>
+        {ESCUCHAS.map((opcion) => (
+          <label key={opcion.oir}>
+            <input
+              type="radio"
+              name="oir"
+              checked={oir === opcion.oir}
+              onChange={() => elegir(opcion.oir)}
+            />
+            {opcion.nombre}
+          </label>
+        ))}
+      </fieldset>
+      <p className="ayuda">El vídeo lleva siempre la canción, sin el sonido de las notas.</p>
     </div>
   );
 }

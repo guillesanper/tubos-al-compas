@@ -1011,3 +1011,42 @@ def test_ampliada_y_en_pausa_se_puede_ver_otro_trozo(aplicacion):
         pagina.teclear("End")
         time.sleep(0.2)
         assert pagina.evaluar(f"{barra}.valueAsNumber / {barra}.max") > 0.99
+
+
+def test_se_oye_la_cancion_las_notas_o_las_dos(aplicacion):
+    """Los golpes de la canción van a mitad de cada pulso, y las notas, al principio."""
+    app, pagina = aplicacion, aplicacion.pagina
+    app.grabar()
+    app.abrir(_crear_golpes(app, 12, PULSO / 2))
+    _escribir_tempo(pagina, "97,3")
+    pagina.evaluar("document.querySelector('.marco').focus()")
+    pagina.teclear("Home")
+    pagina.teclear("ArrowRight", 40)
+    pagina.pulsar("El compás 1 empieza aquí")
+    _esperar_piano_roll(pagina)
+    # Semicorcheas, para que haya silencio antes de cada golpe.
+    pagina.evaluar("document.querySelector('.herramientas select').focus()")
+    pagina.teclear("ArrowDown", 2)
+    pagina.evaluar("document.querySelector('.piano-roll').focus()")
+    for i in range(8):
+        pagina.teclear("Enter")
+        pagina.esperar_texto(f"{i + 1} nota")
+        pagina.teclear("ArrowRight", 4)
+    for nombre, separacion, minimo in (
+        ("Solo la canción", PULSO, 4),
+        ("Solo las notas", PULSO, 5),
+        ("Las dos", PULSO / 2, 9),
+    ):
+        pagina.pulsar(nombre)
+        pagina.evaluar("document.querySelector('.marco').focus()")
+        pagina.teclear("Home")
+        pagina.evaluar("window.grabado.length = 0")
+        pagina.pulsar("Reproducir en el piano roll")
+        time.sleep(3.6)
+        pagina.pulsar("Pausar en el piano roll")
+        time.sleep(0.3)
+        ataques = _ataques(app.leer_grabado()[:, 0])
+        error = np.abs(np.diff(ataques) - separacion).max()
+        print(f"{nombre}: {len(ataques)} golpes, error máximo {error * 1000:.2f} ms")
+        assert len(ataques) >= minimo
+        assert error < 0.005

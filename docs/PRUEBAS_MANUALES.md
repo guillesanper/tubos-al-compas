@@ -212,11 +212,12 @@ Con el ritmo ya marcado:
 4. Pulsa **Deshacer** hasta el principio y **Rehacer** hasta el final.
 5. Pon una nota fuera de las filas de colores.
 6. Repite el paso 1 solo con el teclado: flechas, Intro, y Mayúsculas con las flechas.
-7. Exporta el vídeo.
+7. Reproduce con **Solo la canción**, **Solo las notas** y **Las dos**, y cambia también mientras suena.
+8. Exporta el vídeo.
 
 **Resultado esperado:** cada cambio se ve enseguida en la vista previa. Al rehacer vuelven las mismas
 notas. La nota sin tubo sale gris y con el borde a trazos, y se avisa de que no saldrá en el vídeo. En
-el vídeo, cada bloque llega a su tubo con la música.
+el vídeo, cada bloque llega a su tubo con la música, y se oye la canción sin las notas.
 
 ## 5. Cerrar, actualizar y desinstalar
 

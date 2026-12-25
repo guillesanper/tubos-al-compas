@@ -176,7 +176,8 @@ hasta el principio y rehacer deja las mismas notas; y cabe en la ventana de 960�
 Trabajo en: `frontend/src/audio`, `piano-roll` y `audio/transporte.py`.
 
 - El piano suena al pulsarlo, y una nota suena al ponerla o moverla.
-- Oír las notas escritas a la vez que la canción, con un volumen para cada una.
+- Oír las notas escritas a la vez que la canción, con un volumen para cada una. *Elegir entre la canción,
+  las notas o las dos se adelantó a la 7A, a petición del autor. Faltan los volúmenes.*
 - Repetir un trozo elegido, y velocidad al 100, 75 y 50 %.
 
 **Terminada si:** las notas suenan a menos de 5 ms de su sitio en la canción, medido en la salida grabada; repetir 50

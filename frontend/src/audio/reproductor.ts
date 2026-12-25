@@ -9,7 +9,9 @@
  */
 
 import type { Pulso } from "../puente/contratos";
-import { Metronomo } from "./metronomo";
+import { crearInstrumento, type NotaSonora } from "./instrumento";
+import { crearMetronomo } from "./metronomo";
+import type { Programador } from "./programador";
 
 /** Margen, en segundos, para que el audio esté programado antes de sonar. */
 export const MARGEN = 0.05;
@@ -26,7 +28,10 @@ interface Sonando {
 
 export class Reproductor {
   readonly #contexto: AudioContext;
-  readonly #metronomo: Metronomo;
+  readonly #metronomo: Programador<Pulso>;
+  readonly #notas: Programador<NotaSonora>;
+  /** El volumen de la canción, sea cual sea la versión. */
+  readonly #cancion: GainNode;
   readonly #audios: Record<Version, AudioBuffer | null>;
   #version: Version = "original";
   #sonando: Sonando | null = null;
@@ -37,7 +42,10 @@ export class Reproductor {
 
   constructor(contexto: AudioContext, original: AudioBuffer) {
     this.#contexto = contexto;
-    this.#metronomo = new Metronomo(contexto);
+    this.#metronomo = crearMetronomo(contexto);
+    this.#notas = crearInstrumento(contexto);
+    this.#cancion = contexto.createGain();
+    this.#cancion.connect(contexto.destination);
     this.#audios = { original, transportada: null };
   }
 
@@ -56,6 +64,20 @@ export class Reproductor {
     this.#metronomo.poner(pulsos);
   }
 
+  /** Las que suenan encima de la canción. */
+  ponerNotas(notas: readonly NotaSonora[]): void {
+    this.#notas.poner(notas);
+  }
+
+  /** Quita o devuelve el sonido de la canción, que sigue avanzando. */
+  oirCancion(seOye: boolean): void {
+    const { gain } = this.#cancion;
+    const ahora = this.#contexto.currentTime;
+    gain.cancelScheduledValues(ahora);
+    gain.setValueAtTime(gain.value, ahora);
+    gain.linearRampToValueAtTime(seOye ? 1 : 0, ahora + FUNDIDO);
+  }
+
   /** Cambia de una versión a otra sin moverse del instante que está sonando. */
   escuchar(version: Version): void {
     if (version !== this.#version && this.#audios[version]) this.#cambiar(version);
@@ -71,10 +93,12 @@ export class Reproductor {
     this.#origen = comienzo - desde;
     this.#empezar(comienzo);
     this.#metronomo.empezar(this.#origen, desde);
+    this.#notas.empezar(this.#origen, desde);
   }
 
   callar(): void {
     this.#metronomo.callar();
+    this.#notas.callar();
     this.#terminar(this.#contexto.currentTime);
   }
 
@@ -109,7 +133,7 @@ export class Reproductor {
     const fuente = contexto.createBufferSource();
     const volumen = contexto.createGain();
     fuente.buffer = this.#audios[this.#version];
-    fuente.connect(volumen).connect(contexto.destination);
+    fuente.connect(volumen).connect(this.#cancion);
     if (t > 0) {
       volumen.gain.setValueAtTime(0, cuando);
       volumen.gain.linearRampToValueAtTime(1, cuando + FUNDIDO);
