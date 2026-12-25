@@ -20,6 +20,8 @@ Siguen valiendo el contexto, las decisiones cerradas, el modelo de tiempo y las 
 - Las notas sin tubo se pueden escribir. Se marcan y se ofrece transportar o añadir tubos.
 - Cada canción tiene un tempo fijo.
 - Primero la canción propia y el piano roll. La imagen de fondo, V2, va después.
+- El vídeo lleva solo el sonido de la canción, sin el de los tubos.
+- El aula tiene ocho tubos, de Do a Do, sin sostenidos ni más octavas.
 
 ### Fuera de esta fase
 
@@ -251,10 +253,3 @@ de empezar.
 | Retraso del teclado y de los altavoces, sobre todo con Bluetooth | Ajuste en 8A. Se recomienda usar cable |
 | Memoria: cada minuto de audio abierto ocupa unos 23 MB, y hay varias versiones | Solo están abiertas la que suena y la que se compara. Se mide en 7B con una canción de 10 minutos |
 | Unir los dos paneles puede estropear el transporte | Las pruebas de pantalla actuales tienen que seguir pasando en 6A |
-
-## 6. Por confirmar con el autor
-
-Si no dice otra cosa, se hace lo indicado.
-
-1. **Sonido del vídeo:** solo la canción. Se podría añadir una casilla para que suenen también los tubos.
-2. **Tubos disponibles:** se supone el juego de ocho, de Do a Do. Falta saber si el aula tiene sostenidos o más octavas.
