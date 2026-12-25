@@ -156,6 +156,13 @@ class Pagina:
                 time.sleep(durante)
             self.pedir("Input.dispatchKeyEvent", type="keyUp", **datos)
 
+    def escribir(self, nombre: str, texto: str) -> None:
+        """Cambia lo que pone en un campo y pulsa Intro."""
+        self.pulsar(nombre)
+        self.evaluar("document.activeElement.select()")
+        self.pedir("Input.insertText", text=texto)
+        self.teclear("Enter")
+
     def enfocar(self, nombre: str, limite: int = 60) -> None:
         """Llega con el tabulador hasta un control, como quien no usa el ratón."""
         elemento = self._elemento(nombre, "button, input")
@@ -226,6 +233,7 @@ def servir_aplicacion(
     preguntar_destino: Callable[[Path, str], Path | None],
     preguntar_proyecto: Callable[[Path], Path | None] = lambda _: None,
     copias: Path | None = None,
+    preguntar_midi: Callable[[Path], Path | None] = lambda _: None,
 ) -> Iterator[tuple[str, Puente]]:
     """El backend y la interfaz compilada, sin ventana. Da su dirección y el puente."""
     archivos = RegistroArchivos()
@@ -239,6 +247,7 @@ def servir_aplicacion(
         Destinos(preguntar_destino),
         Origenes(preguntar_cancion),
         Origenes(preguntar_proyecto),
+        Origenes(preguntar_midi),
         Copias(copias or temporales / "copias"),
         Cierre(lambda: None, lambda: None),
     )

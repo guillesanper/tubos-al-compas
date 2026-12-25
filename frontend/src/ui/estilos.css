@@ -470,6 +470,18 @@ input[type="radio"] {
   width: 100%;
 }
 
+.resultado {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.resultado ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
 .panel > .guardado {
   color: var(--tinta);
   overflow-wrap: anywhere;
@@ -509,6 +521,56 @@ dialog {
   color: inherit;
   max-width: 34rem;
   padding: 1.5rem;
+}
+
+dialog.ancho {
+  box-sizing: border-box;
+  max-width: 56rem;
+  width: calc(100% - 4rem);
+}
+
+/* Cada una se desplaza por su lado: los botones se ven siempre. */
+.columnas {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 1.5rem;
+}
+
+.columnas > * {
+  box-sizing: border-box;
+  max-height: max(8rem, calc(100vh - 21rem));
+  overflow-y: auto;
+}
+
+.columnas fieldset {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  /* Sin esto se recorta el borde del foco. */
+  padding: 0 0.25rem 0.25rem;
+}
+
+.columnas legend {
+  padding: 0;
+}
+
+.columnas label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 0.625rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.columnas small {
+  grid-column: 2;
+  color: var(--tinta-suave);
+}
+
+.columnas label:has(:disabled) {
+  color: var(--tinta-suave);
+  cursor: default;
 }
 
 dialog::backdrop {

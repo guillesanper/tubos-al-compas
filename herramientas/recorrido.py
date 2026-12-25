@@ -3,9 +3,10 @@
     uv run python herramientas/recorrido.py build\\paquete\\TubosAlCompas\\TubosAlCompas.exe
 
 También sirve su acceso directo. Importa una canción, la transporta, la guarda y la exporta
-en vídeo, con los diálogos de Windows y en una carpeta con espacios y tildes. Guarda el
-proyecto, termina la aplicación a la fuerza con cambios sin guardar y los recupera. Después
-cierra la ventana a mitad de un transporte. Termina con error si algo no sale bien.
+en vídeo, con los diálogos de Windows y en una carpeta con espacios y tildes. Exporta las notas
+a un archivo MIDI y las vuelve a importar. Guarda el proyecto, termina la aplicación a la fuerza
+con cambios sin guardar y los recupera. Después cierra la ventana a mitad de un transporte.
+Termina con error si algo no sale bien.
 """
 
 import argparse
@@ -220,6 +221,38 @@ def _recuperar(ruta: Path, archivo: Path) -> None:
     bien(quedan == [], f"No quedan copias de lo ya guardado {quedan or ''}")
 
 
+def _midi(proceso: psutil.Process, pagina: Pagina, carpeta: Path) -> Path:
+    """Escribe unas notas, las exporta y las vuelve a importar."""
+    pagina.escribir("Pulsos por minuto", "97,3")
+    pagina.esperar("document.querySelector('.piano-roll canvas')?.height > 300")
+    pagina.evaluar("document.querySelector('.piano-roll').focus()")
+    for i in range(3):
+        pagina.teclear("Enter")
+        pagina.esperar_texto(f"{i + 1} nota")
+        pagina.teclear("Escape")
+        pagina.teclear("ArrowRight", 2)
+        pagina.teclear("ArrowUp")
+    melodia = carpeta / "Notas de mi niño.mid"
+    pagina.pulsar("Exportar MIDI…")
+    ventanas.elegir_archivo(proceso.pid, str(melodia))
+    pagina.esperar_texto("Exportadas 3 notas")
+    bien(melodia.read_bytes().startswith(b"MThd"), "Exporta las notas a un archivo MIDI")
+    malo = carpeta / "Dañado.mid"
+    malo.write_bytes(melodia.read_bytes()[:-20])
+    pagina.pulsar("Importar MIDI…")
+    ventanas.elegir_archivo(proceso.pid, str(malo))
+    pagina.esperar_texto("«Dañado.mid» está dañado o incompleto.")
+    malo.unlink()
+    bien("3 notas." in pagina.texto(), "Un MIDI dañado se explica y no cambia las notas")
+    pagina.pulsar("Importar MIDI…")
+    ventanas.elegir_archivo(proceso.pid, str(melodia))
+    pagina.esperar_texto("Se importan 3 notas.")
+    pagina.pulsar("Añadir")
+    pagina.esperar_texto("3 notas sustituyen a otras que ya había")
+    bien("3 notas." in pagina.texto(), "Al importarlas caen justo encima de las que había")
+    return melodia
+
+
 def _guardados(pagina: Pagina) -> list[str]:
     return pagina.evaluar("[...document.querySelectorAll('.guardado')].map(x => x.innerText)")
 
@@ -293,6 +326,7 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
             analisis["pistas"] == ["video", "audio"] and analisis["alto"] == 720,
             f"Exporta un vídeo de {float(analisis['duracion']):.1f} s en {tardado:.0f} s",
         )
+        melodia = _midi(proceso, pagina, musica)
         proyecto = musica / "Proyecto de mi niño.tubos"
         pagina.pulsar("Guardar…")
         ventanas.elegir_archivo(proceso.pid, str(proyecto))
@@ -319,7 +353,7 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
     bien({"ffmpeg.exe", "rubberband.exe"} == nombres, f"Usa FFmpeg y Rubber Band: {nombres}")
     bien(all(p.is_relative_to(propia) for p in usados), "Son los suyos, no los del sistema")
     bien(hashlib.sha256(cancion.read_bytes()).hexdigest() == resumen, "El original no cambia")
-    esperados = {base.name, cancion.name, audio.name, video.name, proyecto.name}
+    esperados = {base.name, cancion.name, audio.name, video.name, melodia.name, proyecto.name}
     bien({r.name for r in musica.iterdir()} == esperados, "No deja archivos junto a los guardados")
     sesiones = list((carpeta_datos() / "temporales").iterdir())
     bien(sesiones == [], f"No deja temporales al cerrar {sesiones or ''}")

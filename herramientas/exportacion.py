@@ -188,7 +188,7 @@ def exportar(
     copias = Copias(carpeta / "copias")
     cierre = Cierre(lambda: None, lambda: None)
     destinos = Destinos(lambda carpeta, nombre: None)
-    puente = Puente(trabajos, medios, destinos, nada, nada, copias, cierre)
+    puente = Puente(trabajos, medios, destinos, nada, nada, nada, copias, cierre)
     atender_puente(servidor, puente)
     prueba = {
         "escena": escena.model_dump(mode="json"),

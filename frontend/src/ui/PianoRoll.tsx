@@ -9,6 +9,7 @@ import {
 import { usarEnsayo } from "../estado/ensayo";
 import { tocar } from "../estado/escucha";
 import { usarGrabacion } from "../estado/grabacion";
+import { usarMidi } from "../estado/midi";
 import { usarNotas } from "../estado/notas";
 import { usarProyecto } from "../estado/proyecto";
 import { leerPosicion, usarReproduccion } from "../estado/reproduccion";
@@ -203,6 +204,19 @@ export function PianoRoll({ ritmo, notas, onda, escena }: Propiedades) {
     if (midi > arriba) ponerArriba(midi);
     else if (midi <= arriba - filas) ponerArriba(midi + filas - 1);
   };
+
+  const importado = usarMidi((estado) => estado.importado);
+  const ensenarImportado = useEffectEvent(() => {
+    const elegidas = [...seleccion];
+    const alturas = elegidas.map(({ midi }) => midi + semitonos);
+    if (!elegidas.length) return;
+    ponerVista(encajar({ ...vista, desde: aSegundos(ritmo, elegidas[0]!.tick) - 0.5 }, duracion));
+    const centro = (Math.min(...alturas) + Math.max(...alturas)) / 2;
+    ponerArriba(acotarArriba(Math.round(centro + filasVisibles(alto) / 2), alto));
+  });
+  useEffect(() => {
+    if (importado) ensenarImportado();
+  }, [importado]);
 
   const alTeclear = (evento: KeyboardEvent) => {
     // Escape abandona lo que se está arrastrando. Las demás teclas esperan.

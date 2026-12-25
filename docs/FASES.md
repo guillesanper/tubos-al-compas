@@ -34,7 +34,8 @@ se entrega al autor el texto de relevo.
 | 7B | Piano y escucha | Hecha y aprobada |
 | 7C | Guardar y abrir proyectos | Hecha y aprobada |
 | 7D | Notas sin tubo | Hecha y aprobada |
-| 8A | Grabar tocando con las teclas | Hecha, pendiente de que el autor la apruebe |
+| 8A | Grabar tocando con las teclas | Hecha y aprobada |
+| 8B | Importar y exportar MIDI | Hecha, pendiente de que el autor la apruebe |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -893,7 +894,8 @@ canción o sobre el trozo que se repite. Al terminar se ajusta a la rejilla, y u
 La primera medida en Windows dio hasta 36 ms: el sonido de cada nota se calculaba la primera vez que se tocaba, y
 eso cuesta unos 12 ms. Ahora se preparan al entrar en el piano roll y al cambiar de octava.
 
-Falta que el autor grabe una melodía, que es parte del criterio.
+Con eso pasa también en Windows, en las tres situaciones
+([ejecución](https://github.com/guillesanper/tubos-al-compas/actions/runs/51811752503)).
 
 Lo que se decidió:
 
@@ -909,3 +911,46 @@ Para las fases siguientes:
 
 - `Reproductor.instanteAl(evento.timeStamp, retraso)` dice qué sonaba al ocurrir un evento.
 - Lo que se guarda lleva la toma a medias: sale de `leerNotasConToma`, no de `leerNotas`.
+
+### 8B. Importar y exportar MIDI
+
+Bajo el piano roll, **Exportar MIDI** guarda las notas en un `.mid` con el tempo y el compás de la canción, e
+**Importar MIDI** las trae de otro programa. Se elige la pista y, antes de aceptar, se ve cuántas notas entran y qué
+se queda fuera. Si ya hay notas, pregunta si se sustituyen o se añaden. Un solo «Deshacer» lo quita.
+
+**Comprobada, en Linux:**
+
+- Exportar e importar devuelve exactamente las mismas notas: 45 combinaciones de compás (2/4, 3/4, 4/4 y 6/8), tempo
+  con decimales, anacrusa, notas que se pisan y canción transportada, y 200 melodías al azar. En la pantalla, en 3/4,
+  6/8 y 4/4, con anacrusa y con la canción a +2, 0 y −5.
+- 3000 archivos estropeados al azar se leen o dan un mensaje, sin tocar nada de lo abierto.
+- El peor archivo que se admite, de 1 MB y 333 000 notas, se lee en 1,4 s, y se puede cancelar. Al importar 5000 notas la
+  pantalla no se para más de 17 ms.
+
+Falta que el autor abra el `.mid` en otro programa, que es parte del criterio.
+
+Lo que se decidió:
+
+- **Se exporta como suena**, no en el tono original: es lo que se ve en el piano roll, y así el otro programa puede
+  tocar encima de la canción que se oye. Al importar, las notas suenan a la altura del archivo, y se guardan en el tono
+  original, como las demás. Si entre medias se cambia el tono, siguen sonando a la altura del archivo.
+- **Anacrusa:** un `.mid` no tiene nada antes del tick 0. El archivo empieza los compases enteros que hagan falta antes,
+  y una marca de texto, «Compás 1», dice dónde está el compás 1. Los demás programas dibujan así cada nota en su pulso.
+  Al importar, si está la marca, se cuenta desde ella. Si no, el compás 1 es el principio del archivo.
+- **Notas que se pisan a la misma altura:** en un canal no se sabe de quién es cada final. La segunda va a otro canal de
+  la misma pista. Caben 15 a la vez.
+- El tempo se guarda en microsegundos enteros por negra, porque MIDI no admite más: a 97,3 son 0,2 ms de diferencia en 4
+  minutos. No afecta al volver a importar.
+- **Al importar no se usan el tempo ni el compás del archivo.** Si tiene varios tempos u otro compás, se avisa.
+- Se quedan fuera, y se dice cuántas son: la percusión (canal 10), las notas que empiezan fuera de la canción o que no
+  están en un piano, y las repetidas en el mismo sitio. A una nota sin final se le da una negra. Con otra resolución,
+  cada nota va al tick más cercano.
+- Se admite 1 MB, 200 pistas y 5000 notas por pista.
+- mido pierde el tiempo de los metadatos que no conoce, y las notas siguientes se adelantarían. También rechaza archivos
+  por una armadura rara. `_ignorar_metadatos`, en `midi/lectura.py`, evita las dos cosas.
+
+Para las fases siguientes:
+
+- `ui/Dialogo.tsx` es la ventana de las preguntas. La usan la de guardar y la de elegir pista.
+- `Puente` recibe un `Origenes` para cada clase de archivo que se abre. La imagen de fondo necesita el suyo.
+- El final del encargo de la imagen de fondo llegó cortado: hay que pedírselo al autor antes de empezar la fase 9.

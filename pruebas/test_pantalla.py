@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from exportacion import analizar_video, decodificar, medir_retraso
+from mido import Message, MetaMessage, MidiFile, MidiTrack
 from pantalla import (
     CONTROL,
     MAYUSCULAS,
@@ -95,6 +96,7 @@ class Aplicacion:
     destinos: list = field(default_factory=list)
     propuestos: list = field(default_factory=list)
     proyectos: list = field(default_factory=list)
+    midis: list = field(default_factory=list)
 
     def preguntar_destino(self, carpeta, nombre):
         self.propuestos.append(nombre)
@@ -188,6 +190,7 @@ def aplicacion(puerto, tmp_path):
             lambda _: app.canciones.pop(0),
             app.preguntar_destino,
             lambda _: app.proyectos.pop(0),
+            preguntar_midi=lambda _: app.midis.pop(0),
         ) as (direccion, puente):
             app.direccion, app.puente = direccion, puente
             cargar(pagina, direccion)
@@ -779,10 +782,7 @@ def _situar(pagina, segundos):
 
 
 def _escribir_tempo(pagina, tempo):
-    pagina.pulsar("Pulsos por minuto")
-    pagina.evaluar("document.activeElement.select()")
-    pagina.pedir("Input.insertText", text=tempo)
-    pagina.teclear("Enter")
+    pagina.escribir("Pulsos por minuto", tempo)
 
 
 def test_el_metronomo_coincide_con_la_cuadricula(aplicacion):
@@ -1450,6 +1450,253 @@ def test_medir_el_retraso_al_tocar(aplicacion):
     retraso = pagina.evaluar("document.querySelector('[aria-describedby=ayuda-retraso]').value")
     print(f"Pulsando unos 150 ms tarde, mide {retraso} ms")
     assert 90 <= int(retraso) <= 230
+
+
+def _esperar_notas(listas, esperadas):
+    fin = time.monotonic() + 10
+    while listas[-1] != esperadas:
+        assert time.monotonic() < fin, listas[-1]
+        time.sleep(0.02)
+
+
+def _capturar_si_se_pide(pagina, nombre):
+    if carpeta := os.environ.get("TUBOS_CAPTURAS"):
+        _capturar(pagina, Path(carpeta) / nombre)
+
+
+def _importar_midi(app, ruta):
+    app.midis.append(ruta)
+    app.pagina.pulsar("Importar MIDI…")
+
+
+@pytest.mark.parametrize(
+    ("compas", "tempo", "semitonos"), [("3/4", "97,3", 2), ("6/8", "71,37", 0), ("4/4", "120", -5)]
+)
+def test_exportar_e_importar_midi_devuelve_las_mismas_notas(
+    aplicacion, monkeypatch, compas, tempo, semitonos
+):
+    app, pagina = aplicacion, aplicacion.pagina
+    listas = _espiar_notas(monkeypatch)
+    app.abrir()
+    pagina.pulsar(compas)
+    _escribir_tempo(pagina, tempo)
+    # El compás 1, a los dos segundos: queda sitio para la anacrusa.
+    pagina.evaluar("document.querySelector('.marco').focus()")
+    pagina.teclear("Home")
+    pagina.teclear("ArrowRight", 200)
+    pagina.pulsar("El compás 1 empieza aquí")
+    _esperar_piano_roll(pagina)
+    if semitonos:
+        app.transportar(semitonos)
+    assert not pagina.esta("Exportar MIDI…")
+    pagina.evaluar("document.querySelector('.piano-roll').focus()")
+    pagina.teclear("ArrowLeft", 2)
+    for i in range(6):
+        pagina.teclear("Enter")
+        pagina.esperar_texto(f"{i + 1} nota")
+        # Suelta la nota, y el recuadro avanza.
+        pagina.teclear("Escape")
+        pagina.teclear("ArrowRight")
+        pagina.teclear("ArrowUp" if i % 2 else "ArrowDown", 2)
+    escritas = listas[-1]
+    assert escritas[0][0] < 0 < escritas[-1][0]
+
+    ruta = app.carpeta / "Mis notas.mid"
+    app.destinos.append(ruta)
+    pagina.pulsar("Exportar MIDI…")
+    pagina.esperar_texto("Exportadas 6 notas")
+    assert app.propuestos[-1] == "Canción de prueba.mid"
+    assert "el archivo empieza un compás antes." in pagina.texto()
+    _capturar_si_se_pide(pagina, f"midi-exportado-{compas.replace('/', '-')}.png")
+
+    pagina.pulsar("Nuevo")
+    app.no_guardar()
+    pagina.esperar_texto("Elegir canción…")
+    app.abrir(app.carpeta / "Canción de prueba.wav")
+    pagina.pulsar(compas)
+    _escribir_tempo(pagina, tempo)
+    pagina.evaluar("document.querySelector('.marco').focus()")
+    pagina.teclear("Home")
+    pagina.teclear("ArrowRight", 200)
+    pagina.pulsar("El compás 1 empieza aquí")
+    _esperar_piano_roll(pagina)
+    if semitonos:
+        app.transportar(semitonos)
+    _importar_midi(app, ruta)
+    pagina.esperar_texto("Se importan 6 notas.")
+    pagina.pulsar("Importar")
+    pagina.esperar_texto("Importadas 6 notas")
+    _esperar_notas(listas, escritas)
+
+
+def _crear_grupo(ruta):
+    """Varias pistas, con todo lo que no se puede importar tal cual."""
+
+    def nota(altura, espera=0, canal=0, dura=480):
+        return [
+            Message("note_on", note=altura, channel=canal, time=espera),
+            Message("note_on", note=altura, channel=canal, velocity=0, time=dura),
+        ]
+
+    voz = [m for i in range(20) for m in nota(60 + i % 13)]
+    voz += [*nota(5), *nota(64, 480 * 1000), Message("note_on", note=62)]
+    bajo = [m for i in range(4) for m in nota(40, canal=1) + nota(36, canal=9)]
+    bajo += nota(43, canal=2)
+    direccion = [
+        MetaMessage("time_signature", numerator=3, denominator=4),
+        MetaMessage("set_tempo", tempo=400_000),
+        MetaMessage("set_tempo", tempo=450_000, time=960),
+    ]
+    MidiFile(
+        tracks=[
+            MidiTrack(direccion),
+            MidiTrack([MetaMessage("track_name", name="Batería"), *nota(36, canal=9)]),
+            MidiTrack([MetaMessage("track_name", name="Voz"), *voz]),
+            MidiTrack([MetaMessage("track_name", name="Bajo y percusión"), *bajo]),
+        ]
+    ).save(ruta)
+    return ruta
+
+
+def test_importar_midi_eligiendo_la_pista(aplicacion, monkeypatch):
+    app, pagina = aplicacion, aplicacion.pagina
+    listas = _espiar_notas(monkeypatch)
+    app.abrir()
+    _escribir_tempo(pagina, "120")
+    _esperar_piano_roll(pagina)
+    _pulsar_nota(pagina, 0.1, 60)
+    _pulsar_nota(pagina, 5.1, 72)
+    pagina.esperar_texto("2 notas.")
+    antes = listas[-1]
+    ruta = _crear_grupo(app.carpeta / "Grupo.mid")
+
+    # Cerrar sin elegir no cambia nada, ni en el diálogo de Windows ni en el propio.
+    _importar_midi(app, None)
+    pagina.esperar(f"({_ACTIVO})('Importar MIDI…')")
+    _importar_midi(app, ruta)
+    pagina.esperar_texto("Se importan 20 notas.")
+    texto = pagina.texto()
+    for frase in (
+        "solo percusión",
+        "23 notas, de Fa-1 a Do5",
+        "canal 2, 4 notas, Mi2",
+        "2 notas empiezan fuera de la canción",
+        "1 nota es más grave o más aguda",
+        "1 nota no tiene final",
+        "El archivo tiene 2 tempos distintos",
+        "El archivo está en 3/4 y tu canción, en 4/4",
+        "Ya hay 2 notas.",
+    ):
+        assert frase in texto, frase
+    _capturar_si_se_pide(pagina, "midi-elegir.png")
+    # Los botones se ven sin desplazarse, aunque la ventana sea baja.
+    assert pagina.evaluar("""(() => {
+      const { bottom } = document.querySelector("dialog .botones").getBoundingClientRect();
+      const { scrollHeight, clientHeight } = document.querySelector("dialog");
+      return bottom < innerHeight && scrollHeight <= clientHeight;
+    })()""")
+    pagina.teclear("Escape")
+    pagina.esperar("!document.querySelector('dialog[open]')")
+    assert listas[-1] == antes
+
+    # Añadir conserva las que hay. Solo se pisa la que coincide.
+    _importar_midi(app, ruta)
+    pagina.esperar_texto("Se importan 20 notas.")
+    pagina.pulsar("Añadir")
+    pagina.esperar_texto("Importadas 20 notas")
+    pagina.esperar_texto("1 nota sustituye a otra que ya había")
+    pagina.esperar_texto("21 notas.")
+    _capturar_si_se_pide(pagina, "midi-importado.png")
+    pagina.evaluar("document.querySelector('.piano-roll').scrollIntoView({ block: 'center' })")
+    _capturar_si_se_pide(pagina, "midi-piano-roll.png")
+    pagina.pulsar("Deshacer")
+    _esperar_notas(listas, antes)
+    assert "Importadas 20 notas" not in pagina.texto()
+
+    # Otra pista, con el teclado, y en el sitio de las que hay.
+    _importar_midi(app, ruta)
+    pagina.esperar_texto("Se importan 20 notas.")
+    pagina.teclear("ArrowDown")
+    pagina.esperar_texto("4 golpes de percusión no se importan.")
+    pagina.pulsar("Sustituir")
+    pagina.esperar_texto("Importadas 5 notas")
+    esperadas = [(960 * i, 40, 480) for i in range(4)] + [(3840, 43, 480)]
+    _esperar_notas(listas, esperadas)
+    pagina.pulsar("Deshacer")
+    _esperar_notas(listas, antes)
+
+
+def test_un_midi_danado_se_explica_y_no_cambia_nada(aplicacion, monkeypatch):
+    app, pagina = aplicacion, aplicacion.pagina
+    listas = _espiar_notas(monkeypatch)
+    app.abrir()
+    _escribir_tempo(pagina, "120")
+    _esperar_piano_roll(pagina)
+    _pulsar_nota(pagina, 0.1, 60)
+    pagina.esperar_texto("1 nota.")
+    antes = listas[-1]
+    ruta = _crear_grupo(app.carpeta / "Entero.mid")
+    cortado = app.carpeta / "Cortado.mid"
+    cortado.write_bytes(ruta.read_bytes()[:-30])
+    _importar_midi(app, cortado)
+    pagina.esperar_texto("«Cortado.mid» está dañado o incompleto.")
+    pagina.evaluar("document.querySelector('.aviso').scrollIntoView({ block: 'center' })")
+    _capturar_si_se_pide(pagina, "midi-danado.png")
+    _importar_midi(app, app.carpeta / "Canción de prueba.wav")
+    pagina.esperar_texto("«Canción de prueba.wav» no es un archivo MIDI.")
+    assert "dañado" not in pagina.texto()
+    assert "1 nota." in pagina.texto()
+    assert listas[-1] == antes
+
+    # Si falla el guardado, el archivo anterior sigue entero.
+    destino = app.carpeta / "anterior.mid"
+    destino.write_bytes(b"lo que habia")
+
+    def fallar(ruta, *opciones, original=Path.open):
+        if ruta.suffix == ".parcial":
+            raise OSError(28, "No queda espacio")
+        return original(ruta, *opciones)
+
+    with monkeypatch.context() as cambios:
+        cambios.setattr(Path, "open", fallar)
+        app.destinos.append(destino)
+        pagina.pulsar("Exportar MIDI…")
+        pagina.esperar_texto("No se ha podido guardar el archivo MIDI.")
+    assert destino.read_bytes() == b"lo que habia"
+    assert not list(app.carpeta.glob("*.parcial"))
+
+
+def test_importar_todas_las_notas_que_se_admiten_no_bloquea(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    app.abrir(app.crear_cancion(segundos=30))
+    _escribir_tempo(pagina, "300")
+    _esperar_piano_roll(pagina)
+    muchas = [
+        Message(clase, note=48 + i % 30, time=12 if clase == "note_off" else 0)
+        for i in range(5000)
+        for clase in ("note_on", "note_off")
+    ]
+    ruta = app.carpeta / "Muchas.mid"
+    MidiFile(tracks=[MidiTrack(muchas)]).save(ruta)
+    _importar_midi(app, ruta)
+    pagina.esperar_texto("Se importan 5000 notas.")
+    # Lo más que pasa entre dos fotogramas desde que se pulsa hasta que está todo.
+    pagina.evaluar("""(() => {
+      let antes = performance.now();
+      window.parada = 0;
+      const mirar = (ahora) => {
+        window.parada = Math.max(window.parada, ahora - antes);
+        antes = ahora;
+        requestAnimationFrame(mirar);
+      };
+      requestAnimationFrame(mirar);
+    })()""")
+    pagina.pulsar("Importar")
+    pagina.esperar_texto("Importadas 5000 notas")
+    time.sleep(1)
+    parada = pagina.evaluar("window.parada")
+    print(f"Con 5000 notas, la pantalla se para {parada:.0f} ms como mucho")
+    assert parada < 1000
 
 
 def _capturar(pagina, destino):

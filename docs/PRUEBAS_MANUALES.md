@@ -272,6 +272,25 @@ Usa altavoces o auriculares con cable.
 **Resultado esperado:** suena cada tecla sin retraso molesto. Se cuenta un compás antes de empezar. Las notas quedan
 donde las has tocado, también al repetir y al 50 %, y «Deshacer» quita la toma entera de una vez.
 
+### 4.15. Llevar las notas a otro programa y traerlas
+
+Hace falta un programa que abra archivos MIDI, como MuseScore, que es gratuito.
+
+1. Con una canción, su ritmo y unas notas escritas, pon también una nota antes del compás 1. Pulsa
+   **Exportar MIDI…** y elige una carpeta.
+2. Abre el `.mid` en el otro programa y reprodúcelo.
+3. Vuelve a la aplicación, pulsa **Importar MIDI…**, elige el mismo archivo y pulsa **Sustituir**. Después,
+   **Deshacer**.
+4. Cambia algo en el otro programa, expórtalo como MIDI e impórtalo con **Añadir**.
+5. Importa un MIDI de internet con varias pistas y elige la de la melodía. Mira lo que dice a la derecha antes
+   de aceptar.
+6. Cambia el nombre de una foto por `foto.mid` e intenta importarla.
+
+**Resultado esperado:** en el otro programa salen las mismas notas, a la altura a la que las oías, con el tempo y el
+compás de tu canción. Si había notas antes del compás 1, el archivo empieza uno o más compases antes. Al importarlo
+aquí, todo vuelve a su sitio, y «Deshacer» lo quita de una vez. Las notas de otros archivos empiezan en el compás 1 y
+van a tu tempo. Si algo se queda fuera, dice cuántas notas son y por qué. La foto da un mensaje y tus notas no cambian.
+
 ## 5. Cerrar, actualizar y desinstalar
 
 ### 5.1. Cerrar a mitad

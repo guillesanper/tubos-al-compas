@@ -6,7 +6,7 @@ from pathlib import Path
 import webview
 
 from tubos.api.puente import Puente
-from tubos.audio.origenes import FILTRO, FILTRO_PROYECTO, Origenes
+from tubos.audio.origenes import FILTRO, FILTRO_MIDI, FILTRO_PROYECTO, Origenes
 from tubos.errores import ErrorTubos
 from tubos.exportacion.destinos import Destinos
 from tubos.proyecto import Cierre, Copias
@@ -28,6 +28,7 @@ _FILTROS = {
     ".mp4": "Vídeo MP4 (*.mp4)",
     ".wav": "Audio WAV (*.wav)",
     ".tubos": FILTRO_PROYECTO,
+    ".mid": "Archivo MIDI (*.mid)",
 }
 
 
@@ -80,6 +81,7 @@ def abrir(solo_comprobar: bool = False) -> bool:
         Destinos(preguntar_destino),
         Origenes(lambda carpeta: preguntar_origen(carpeta, FILTRO)),
         Origenes(lambda carpeta: preguntar_origen(carpeta, FILTRO_PROYECTO), "Documents"),
+        Origenes(lambda carpeta: preguntar_origen(carpeta, FILTRO_MIDI), "Documents"),
         Copias(carpeta_copias()),
         cierre,
     )

@@ -1,4 +1,4 @@
-"""Dónde guarda el usuario los vídeos, el audio y los proyectos."""
+"""Dónde guarda el usuario los vídeos, el audio, los proyectos y los archivos MIDI."""
 
 import re
 import secrets
@@ -24,6 +24,7 @@ class ClaseArchivo:
 VIDEO = ClaseArchivo(".mp4", "vídeo", "Videos")
 AUDIO = ClaseArchivo(".wav", "audio", "Music")
 PROYECTO = ClaseArchivo(".tubos", "proyecto", "Documents")
+MIDI = ClaseArchivo(".mid", "archivo MIDI", "Documents")
 # Lo que Windows no admite en el nombre de un archivo.
 _PROHIBIDOS = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 _LARGO_MAXIMO = 100
@@ -43,7 +44,7 @@ def proponer_nombre(titulo: str, clase: ClaseArchivo = VIDEO) -> str:
         # Se acorta el nombre de la canción, no el tono que lleva detrás.
         tono = _TONO.search(limpio)[0]
         limpio = limpio[: _LARGO_MAXIMO - len(tono)].strip(" .") + tono
-    return f"{limpio or clase.nombre.capitalize()}{clase.extension}"
+    return f"{limpio or clase.nombre[0].upper() + clase.nombre[1:]}{clase.extension}"
 
 
 def _carpeta_inicial(clase: ClaseArchivo) -> Path:

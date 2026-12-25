@@ -115,10 +115,34 @@ export interface Instrumento {
   tubos: Array<number>;
 }
 
+export interface MidiGuardado {
+  ruta: string;
+  notas: number;
+  fuera: number;
+  compases_previos: number;
+}
+
+export interface MidiLeido {
+  id: string;
+  nombre: string;
+  pistas: Array<PistaMidi>;
+  maximo: number;
+  tempos: number;
+  compases: Array<string>;
+}
+
 export interface Nota {
   tick: number;
   duracion: number;
   midi: number;
+}
+
+export interface NotasMidi {
+  notas: Array<Nota>;
+  percusion: number;
+  repetidas: number;
+  sin_final: number;
+  ajustadas: number;
 }
 
 export interface Onda {
@@ -129,6 +153,16 @@ export interface Onda {
 export interface Partitura {
   ritmo: Ritmo | null;
   notas: Array<Nota>;
+}
+
+export interface PistaMidi {
+  nombre: string;
+  canal: number | null;
+  notas: number;
+  percusion: number;
+  grave: number | null;
+  agudo: number | null;
+  cabe: boolean;
 }
 
 export interface ProgramaExterno {
@@ -239,11 +273,15 @@ export interface ApiPuente {
   elegir_archivo_proyecto(titulo: string): Promise<Respuesta<EleccionDestino>>;
   elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;
   elegir_destino_audio(titulo: string): Promise<Respuesta<EleccionDestino>>;
+  elegir_destino_midi(titulo: string): Promise<Respuesta<EleccionDestino>>;
   estado_aplicacion(): Promise<Respuesta<EstadoAplicacion>>;
+  exportar_midi(titulo: string, partitura: Partitura, semitonos: number, destino: string): Promise<Respuesta<MidiGuardado>>;
   guardar_audio(audio: string, destino: string): Promise<Respuesta<TrabajoIniciado>>;
   guardar_copia(audio: string, archivo: string, contenido: ContenidoProyecto): Promise<Respuesta<Hecho>>;
   guardar_proyecto(audio: string, archivo: string, contenido: ContenidoProyecto): Promise<Respuesta<TrabajoIniciado>>;
   importar_cancion(): Promise<Respuesta<ImportacionIniciada>>;
+  importar_midi(): Promise<Respuesta<ImportacionIniciada>>;
+  leer_pista_midi(midi: string, pista: number): Promise<Respuesta<NotasMidi>>;
   preparar_demostracion(): Promise<Respuesta<TrabajoIniciado>>;
   ralentizar_cancion(audio: string, semitonos: number, variante: string, velocidad: number): Promise<Respuesta<TrabajoIniciado>>;
   recuperar_copia(): Promise<Respuesta<TrabajoIniciado>>;

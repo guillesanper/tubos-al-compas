@@ -53,6 +53,8 @@ permisos, y transporta canciones largas. Se puede elegir solo una parte.
   canciones al WAV canónico y transporte. `formatos` comprueba que el archivo está entero y
   `almacen` guarda las canciones y los transportes de la sesión.
 - `backend/tubos/proyecto`: el archivo `.tubos`, la copia automática y la pregunta al cerrar.
+- `backend/tubos/midi`: exportar las notas a un `.mid` e importarlas. `lectura` trata el archivo como no
+  fiable, y `lecturas` guarda el último leído, para que por el puente solo vaya la pista elegida.
 - `backend/tubos/exportacion`: elección de la carpeta, plan B con FFmpeg, unión del vídeo
   y el audio en el archivo final, y copia del audio transportado.
 - `backend/tubos/instrumentos`: los tubos, con su nota, nombre, color y longitud.
@@ -118,6 +120,8 @@ Las versiones exactas están en `uv.lock` y `frontend/package-lock.json`.
 | Lexend (Fontsource) | Tipografía, incluida para funcionar sin conexión | OFL-1.1 |
 | hatchling | Construir el paquete de Python | MIT |
 | NumPy | Síntesis de la demostración | BSD-3-Clause, con partes 0BSD, MIT, Zlib y CC0-1.0 |
+| mido | Leer y escribir archivos MIDI | MIT |
+| packaging | La usa mido | Apache-2.0 o BSD-2-Clause |
 | pytest, Ruff | Pruebas y estilo | MIT |
 | PyInstaller | Crear el paquete. Su arranque va dentro del ejecutable | GPL-2.0 o posterior, con una excepción que permite usarlo con cualquier licencia |
 | psutil | Medir la memoria en las herramientas. No llega a la aplicación | BSD-3-Clause |

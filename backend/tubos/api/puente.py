@@ -34,6 +34,9 @@ from tubos.contratos import (
     Hecho,
     ImportacionIniciada,
     Instrumento,
+    MidiGuardado,
+    MidiLeido,
+    NotasMidi,
     Partitura,
     Proyecto,
     ProyectoAbierto,
@@ -48,9 +51,10 @@ from tubos.contratos import (
 from tubos.errores import ErrorTubos
 from tubos.exportacion.audio import guardar_audio
 from tubos.exportacion.codificacion import abrir_entrada, codificar_video
-from tubos.exportacion.destinos import AUDIO, Destinos
+from tubos.exportacion.destinos import AUDIO, MIDI, Destinos
 from tubos.exportacion.union import unir_video
 from tubos.instrumentos.tubos import crear_tubos, tubos_diatonicos
+from tubos.midi import LecturasMidi, guardar_midi
 from tubos.musica.partitura import componer_escena
 from tubos.musica.ritmo import ajustar_tempo
 from tubos.proyecto import Cierre, Copias, Proyectos
@@ -101,6 +105,7 @@ class Puente:
         destinos: Destinos,
         origenes: Origenes,
         origenes_proyecto: Origenes,
+        origenes_midi: Origenes,
         copias: Copias,
         cierre: Cierre,
     ) -> None:
@@ -109,6 +114,8 @@ class Puente:
         self._almacen = AlmacenAudio(medios)
         self._destinos = destinos
         self._origenes = origenes
+        self._origenes_midi = origenes_midi
+        self._midis = LecturasMidi()
         self._proyectos = Proyectos(medios, self._almacen, origenes_proyecto, destinos, copias)
         self._cierre = cierre
         self._interfaz_lista = threading.Event()
@@ -243,6 +250,35 @@ class Puente:
     def ajustar_tempo(self, ritmo: Ritmo, otro_compas: float) -> Ritmo:
         """Calcula el tempo sabiendo en qué segundo empieza otro compás."""
         return ajustar_tempo(ritmo, otro_compas)
+
+    @_expuesto
+    def importar_midi(self) -> ImportacionIniciada:
+        """Pregunta qué archivo leer. El resultado del trabajo es un `MidiLeido`."""
+        origen = self._origenes_midi.elegir()
+        if origen is None:
+            return ImportacionIniciada(job_id=None)
+
+        def leer(contexto: ContextoTrabajo) -> MidiLeido:
+            return self._midis.leer(contexto, origen)
+
+        return ImportacionIniciada(job_id=self._trabajos.iniciar("midi", leer))
+
+    @_expuesto
+    def leer_pista_midi(self, midi: str, pista: int) -> NotasMidi:
+        """`midi` es el identificador de un `MidiLeido` y `pista`, la posición en su lista."""
+        return self._midis.leer_pista(midi, pista)
+
+    @_expuesto
+    def elegir_destino_midi(self, titulo: str) -> EleccionDestino:
+        """Pregunta dónde guardar las notas. No responde hasta que se cierra el diálogo."""
+        return EleccionDestino(destino=self._destinos.elegir(titulo, MIDI))
+
+    @_expuesto
+    def exportar_midi(
+        self, titulo: str, partitura: Partitura, semitonos: int, destino: str
+    ) -> MidiGuardado:
+        """Guarda las notas tal como suenan con la canción transportada esos `semitonos`."""
+        return guardar_midi(self._destinos.retirar(destino, MIDI), titulo, partitura, semitonos)
 
     @_expuesto
     def transportar_cancion(self, audio: str, semitonos: int, variante: str) -> TrabajoIniciado:

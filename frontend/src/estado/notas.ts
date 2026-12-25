@@ -78,7 +78,7 @@ const INICIAL = {
 export const leerNotas = (): Notas => usarProyecto.getState().proyecto?.partitura.notas ?? VACIO;
 
 /** Nulos si no hay ritmo: entonces no se puede escribir. */
-function leerLimites(): Limites | null {
+export function leerLimites(): Limites | null {
   const { proyecto, escena, semitonos } = usarProyecto.getState();
   const ritmo = proyecto?.partitura.ritmo;
   return ritmo && escena ? limitesDe({ ritmo, duracion: escena.duracion, semitonos }) : null;

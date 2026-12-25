@@ -13,6 +13,7 @@ from tubos.contratos.escena import (
     Ritmo,
     Tubo,
 )
+from tubos.contratos.midi import MidiGuardado, MidiLeido, NotasMidi, PistaMidi
 from tubos.contratos.modelos import (
     AudioGuardado,
     AudioImportado,
@@ -69,9 +70,13 @@ __all__ = [
     "Hecho",
     "ImportacionIniciada",
     "Instrumento",
+    "MidiGuardado",
+    "MidiLeido",
     "Nota",
+    "NotasMidi",
     "Onda",
     "Partitura",
+    "PistaMidi",
     "ProgramaExterno",
     "Proyecto",
     "ProyectoAbierto",

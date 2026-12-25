@@ -5,6 +5,8 @@ import { usarProyecto } from "../estado/proyecto";
 import { Avance } from "./Avance";
 import { AvisoError } from "./AvisoError";
 import { AyudaGrabar } from "./AyudaGrabar";
+import { contarNotas } from "./cambiosMidi";
+import { IntercambioMidi } from "./IntercambioMidi";
 import { NotasYTubos } from "./NotasYTubos";
 import { PianoRoll } from "./PianoRoll";
 
@@ -39,9 +41,10 @@ export function PanelNotas() {
           <p role="status">
             {notas.length === 0
               ? "Todavía no hay notas. Haz clic en la cuadrícula para poner la primera."
-              : `${notas.length} ${notas.length === 1 ? "nota" : "notas"}.`}
+              : `${contarNotas(notas.length)}.`}
           </p>
           {notas.length > 0 && <NotasYTubos notas={notas} />}
+          <IntercambioMidi notas={notas} ritmo={ritmo} />
           <AyudaGrabar />
           <Ayuda />
         </>

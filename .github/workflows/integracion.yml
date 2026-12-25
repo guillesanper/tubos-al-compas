@@ -76,6 +76,11 @@ jobs:
       - name: Medir el tono, el desfase y el volumen del transporte
         timeout-minutes: 5
         run: uv run pytest pruebas/test_transporte.py -k "cambia_el_tono or golpes or maximo" -s
+      - name: Medir el retraso al tocar
+        timeout-minutes: 5
+        env:
+          PYTHONIOENCODING: utf-8
+        run: uv run pytest pruebas/test_pantalla.py -k lo_que_se_toca -s
       - name: Importar 10 minutos en cada formato
         timeout-minutes: 5
         env:

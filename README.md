@@ -6,8 +6,8 @@ y exporta un vídeo sincronizado. Funciona sin conexión y sin cuentas.
 
 **Estado:** fase 0 construida y fase 1 empezada. Abre una canción propia o la de demostración, la
 transporta, la reproduce con los tubos y la exporta en MP4 con su audio. En las canciones propias
-se marca el ritmo y se escriben las notas en un piano roll. Tiene un instalador para Windows, sin
-versión publicada todavía.
+se marca el ritmo y se escriben las notas en un piano roll, que también se importan y se exportan en
+MIDI. Tiene un instalador para Windows, sin versión publicada todavía.
 
 ## Preparar el equipo
 

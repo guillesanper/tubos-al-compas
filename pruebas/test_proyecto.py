@@ -60,6 +60,7 @@ class Aplicacion:
             Destinos(lambda *_: self.elegidas.pop(0)),
             origenes,
             origenes,
+            origenes,
             Copias(carpeta / "copias"),
             Cierre(lambda: None, lambda: None),
         )
