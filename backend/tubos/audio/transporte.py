@@ -32,6 +32,8 @@ _MARGEN = 1 << 13
 _PICO_MAXIMO = 2**15 - 1
 _MUESTRAS_MAXIMAS = (2**32 - 4096) // (_CANALES * _BYTES_CON_MARGEN)
 """Un WAV no puede ocupar más de 4 GB. Son algo más de 3 horas."""
+_MUESTRAS_MINIMAS = MUESTRAS_POR_SEGUNDO
+"""Con unas pocas, el motor R3 no devuelve nada. Lo que falta se rellena con silencio."""
 _LEER_DE_UNA_VEZ = 1 << 18
 _OPCIONES = {
     VarianteTransporte.R2: ("-2",),
@@ -118,6 +120,8 @@ def _copiar_con_margen(
     ):
         for trozo in _leer_trozos(contexto, origen, muestras):
             copia.writeframesraw((trozo.astype("<i4") * _MARGEN).tobytes())
+        relleno = max(0, _MUESTRAS_MINIMAS - muestras)
+        copia.writeframesraw(bytes(relleno * _CANALES * _BYTES_CON_MARGEN))
 
 
 def _incompleto() -> ErrorTubos:
@@ -137,10 +141,11 @@ def _ajustar_volumen(
     """
     with wave.open(str(resultado), "rb") as origen:
         formato = origen.getframerate(), origen.getnchannels(), origen.getsampwidth()
+        esperadas = max(muestras, _MUESTRAS_MINIMAS)
         obtenidas = min(muestras, origen.getnframes())
         if (
             formato != (MUESTRAS_POR_SEGUNDO, _CANALES, _BYTES_CON_MARGEN)
-            or abs(origen.getnframes() - muestras) >= _DIFERENCIA_MAXIMA * MUESTRAS_POR_SEGUNDO
+            or abs(origen.getnframes() - esperadas) >= _DIFERENCIA_MAXIMA * MUESTRAS_POR_SEGUNDO
         ):
             raise _incompleto()
         pico = 0

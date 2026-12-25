@@ -161,6 +161,19 @@ def test_el_volumen_solo_cambia_si_hace_falta(banco):
     assert np.std(onda) == pytest.approx(esperado, rel=0.01)
 
 
+@pytest.mark.parametrize("muestras", [1, 10, 100, 1000, 30_000])
+@pytest.mark.parametrize("variante", VARIANTES)
+def test_un_sonido_muy_corto_tambien_se_transporta(banco, variante, muestras):
+    # Empieza en su máximo, para que se oiga aunque tenga una sola muestra.
+    onda = 0.5 * np.cos(2 * np.pi * 440 * np.arange(muestras) / FRECUENCIA)
+    audio = banco.importar(onda=np.stack([onda, onda], axis=1))
+    for semitonos in (-12, 2):
+        resultado = banco.transportar(audio, semitonos, variante)
+        obtenida = _leer(banco.medios.buscar(resultado["audio"]))
+        assert len(obtenida) == muestras
+        assert np.abs(obtenida).max() > 0.02
+
+
 def test_la_segunda_vez_sale_de_la_cache(banco, ejecuciones):
     primero = banco.transportar(banco.importar(), 2, "r2")
     # Aunque se vuelva a importar: cuenta el contenido del original.
