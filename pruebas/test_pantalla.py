@@ -58,6 +58,7 @@ window.AudioContext = class extends Contexto {
   // Con la frecuencia de los archivos, lo grabado se puede comparar con ellos exactamente.
   constructor() {
     super({ sampleRate: 48000 });
+    window.contexto = this;
     this.grabadora = this.createGain();
     const modulo = URL.createObjectURL(new Blob([PROCESADOR], { type: "text/javascript" }));
     this.audioWorklet.addModule(modulo).then(() => {
@@ -1369,6 +1370,8 @@ def test_lo_que_se_toca_queda_escrito_donde_suena(aplicacion, monkeypatch, caso)
         tocadas %= 4
     escritas = np.array([escritas[midi] for midi in alturas])
     retrasos = 1000 * (tocadas - escritas) * entre
+    salida = pagina.evaluar("1000 * window.contexto.outputLatency")
+    print(f"El sistema declara {salida:.1f} ms de salida")
     print(f"{caso}: la tecla suena entre {retrasos.min():.1f} y {retrasos.max():.1f} ms después")
     assert np.abs(retrasos).max() < 30
 

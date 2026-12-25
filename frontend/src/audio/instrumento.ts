@@ -62,13 +62,26 @@ export class Instrumento {
     this.#sonar(midi, ahora, DE_MUESTRA, this.#muestra);
   }
 
+  /** Crea los sonidos antes de que hagan falta: calcular uno tarda, y retrasaría la tecla. */
+  preparar(alturas: Iterable<number>): void {
+    const [midi, ...resto] = [...alturas].filter((altura) => !this.#sonidos.has(altura));
+    if (midi === undefined) return;
+    this.#buscar(midi);
+    // De uno en uno, para no detener la imagen.
+    setTimeout(() => this.preparar(resto));
+  }
+
+  #buscar(midi: number): AudioBuffer {
+    const sonido = this.#sonidos.get(midi) ?? crearSonido(this.#contexto, midi);
+    this.#sonidos.set(midi, sonido);
+    return sonido;
+  }
+
   #sonar(midi: number, cuando: number, duracion: number, salida: AudioNode): AudioBufferSourceNode {
     const contexto = this.#contexto;
-    const sonido = this.#sonidos.get(midi) ?? crearSonido(contexto, midi);
-    this.#sonidos.set(midi, sonido);
     const fuente = contexto.createBufferSource();
     const volumen = contexto.createGain();
-    fuente.buffer = sonido;
+    fuente.buffer = this.#buscar(midi);
     fuente.connect(volumen).connect(salida);
     fuente.start(cuando);
     const fin = cuando + Math.min(MAXIMO, Math.max(BAJADA, duracion));

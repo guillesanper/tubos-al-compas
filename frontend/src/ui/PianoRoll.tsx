@@ -230,7 +230,10 @@ export function PianoRoll({ ritmo, notas, onda, escena }: Propiedades) {
         tabIndex={0}
         aria-label="Piano roll"
         aria-describedby="donde-se-escribe"
-        onFocus={() => ponerConFoco(true)}
+        onFocus={() => {
+          ponerConFoco(true);
+          usarGrabacion.getState().preparar();
+        }}
         onBlur={() => ponerConFoco(false)}
         onKeyDown={alTeclear}
         onPointerDown={alApretar}

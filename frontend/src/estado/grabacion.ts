@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { Reproductor } from "../audio/reproductor";
 import type { Notas } from "../piano-roll/edicion";
-import { BASE_INICIAL, BASE_MAXIMA, BASE_MINIMA, notaDeTecla } from "../piano-roll/teclas";
+import { BASE_INICIAL, BASE_MAXIMA, BASE_MINIMA, letrasDesde, notaDeTecla } from "../piano-roll/teclas";
 import type { Nota, Pulso, Ritmo } from "../puente/contratos";
 import { aSegundos, aTicks, ticksPorCompas, ticksPorPulso } from "../ritmo/cuentas";
 import { usarEnsayo } from "./ensayo";
@@ -31,6 +31,8 @@ interface Estado {
   pulsar: (codigo: string, marca: number) => boolean;
   soltar: (codigo: string, marca: number) => void;
   soltarTodas: () => void;
+  /** Crea los sonidos de las teclas, para que la primera vez no se retrasen. */
+  preparar: () => void;
   cambiarOctava: (octavas: number) => void;
   ponerRetraso: (retraso: number) => void;
 }
@@ -128,9 +130,15 @@ export const usarGrabacion = create<Estado>()((poner, leer) => {
       for (const codigo of [...apretadas.keys()]) leer().soltar(codigo, performance.now());
     },
 
+    preparar: () => {
+      usarProyecto.getState().reproductor?.preparar(letrasDesde(leer().base).keys());
+    },
+
     cambiarOctava: (octavas) => {
       const base = leer().base + 12 * octavas;
-      if (base >= BASE_MINIMA && base <= BASE_MAXIMA) poner({ base });
+      if (base < BASE_MINIMA || base > BASE_MAXIMA) return;
+      poner({ base });
+      leer().preparar();
     },
     ponerRetraso: (retraso) => poner({ retraso }),
   };

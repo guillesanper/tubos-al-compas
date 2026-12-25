@@ -886,9 +886,12 @@ canción o sobre el trozo que se repite. Al terminar se ajusta a la rejilla, y u
 
 - Pulsaciones simuladas en instantes conocidos caen en su tick exacto: a velocidad normal, al 50 % y repitiendo un
   trozo, hasta la vuelta 41.
-- El retraso sin ajustar es de 8 a 22 ms (el límite es 30). Se mide grabando el sonido que sale del navegador: es
+- El retraso sin ajustar es de 13 ms como mucho (el límite es 30). Se mide grabando el sonido que sale del navegador: es
   la diferencia entre donde suena la tecla y donde queda escrita. **No incluye** lo que tardan el teclado, los
   altavoces ni la persona: eso lo mide «Medir el retraso».
+
+La primera medida en Windows dio hasta 36 ms: el sonido de cada nota se calculaba la primera vez que se tocaba, y
+eso cuesta unos 12 ms. Ahora se preparan al entrar en el piano roll y al cambiar de octava.
 
 Falta que el autor grabe una melodía, que es parte del criterio.
 

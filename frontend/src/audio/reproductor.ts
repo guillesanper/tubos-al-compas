@@ -94,6 +94,11 @@ export class Reproductor {
     this.#instrumento.tocar(midi, sola);
   }
 
+  /** Para que esas notas suenen sin retraso la primera vez. */
+  preparar(alturas: Iterable<number>): void {
+    this.#instrumento.preparar(alturas);
+  }
+
   /** De 0 a 1. Sin volumen, la canción sigue avanzando. */
   ponerVolumen(de: "cancion" | "notas", volumen: number): void {
     const { gain } = this.#volumenes[de];
