@@ -1,0 +1,334 @@
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+import { usarNotas } from "../estado/notas";
+import { usarProyecto } from "../estado/proyecto";
+import { leerPosicion, usarReproduccion } from "../estado/reproduccion";
+import { dibujarPianoRoll } from "../piano-roll/dibujar";
+import { type Edicion, final, type Notas } from "../piano-roll/edicion";
+import {
+  acotarArriba,
+  ANCHO_TECLADO,
+  enT,
+  filasVisibles,
+  mirar,
+  type Plano,
+  type Punto,
+} from "../piano-roll/geometria";
+import { continuar, empezar, type Gesto } from "../piano-roll/gestos";
+import { nombrar } from "../piano-roll/nombres";
+import type { Escena, Ritmo } from "../puente/contratos";
+import { aSegundos, aTicks, ticksPorCompas, ticksPorPulso } from "../ritmo/cuentas";
+import { ampliar, ANCHO_MINIMO, type DatosOnda, encajar, seguir, type Vista } from "../ritmo/onda";
+import { usarCursor } from "./usarCursor";
+import { usarTamano } from "./usarTamano";
+
+/** Segundos que se ven al abrir una canción. */
+const ANCHO_INICIAL = 10;
+/** Los tubos, de Do4 a Do5, quedan centrados. */
+const ARRIBA_INICIAL = 76;
+
+interface Propiedades {
+  ritmo: Ritmo;
+  notas: Notas;
+  onda: DatosOnda;
+  escena: Escena;
+}
+
+export function PianoRoll({ ritmo, notas, onda, escena }: Propiedades) {
+  const { duracion, tubos } = escena;
+  const semitonos = usarProyecto((estado) => estado.semitonos);
+  const seleccion = usarNotas((estado) => estado.seleccion);
+  const rejilla = usarNotas((estado) => estado.rejilla);
+  const celda = usarNotas((estado) => estado.celda);
+  const sonando = usarReproduccion((estado) => estado.marcha === "en_marcha");
+  const [vista, ponerVista] = useState<Vista>(() =>
+    encajar({ desde: 0, ancho: ANCHO_INICIAL }, duracion),
+  );
+  const [filaDeArriba, ponerArriba] = useState(ARRIBA_INICIAL);
+  const [gesto, ponerGesto] = useState<Gesto | null>(null);
+  const [conFoco, ponerConFoco] = useState(false);
+  const refMarco = useRef<HTMLDivElement>(null);
+  const refLienzo = useRef<HTMLCanvasElement>(null);
+  const refCursor = useRef<HTMLDivElement>(null);
+  const tamano = usarTamano(refLienzo);
+
+  const alto = tamano.alto / tamano.escala;
+  const arriba = acotarArriba(filaDeArriba, alto);
+  const plano: Plano = {
+    ancho: tamano.ancho / tamano.escala,
+    alto,
+    vista,
+    arriba,
+    ritmo,
+    semitonos,
+    duracion,
+  };
+  // Lo que se está arrastrando se ve antes de guardarlo.
+  const visible: Edicion = gesto?.edicion ?? { notas, seleccion };
+  const rectangulo = gesto?.tipo === "elegir" ? gesto.rectangulo : null;
+
+  // Como en la forma de onda, el cursor va aparte: en marcha no hay que redibujar las notas.
+  useEffect(() => {
+    if (!tamano.ancho) return;
+    const lienzo = refLienzo.current!;
+    if (lienzo.width !== tamano.ancho) lienzo.width = tamano.ancho;
+    if (lienzo.height !== tamano.alto) lienzo.height = tamano.alto;
+    dibujarPianoRoll(
+      lienzo.getContext("2d")!,
+      plano,
+      { ...visible, tubos, onda, rejilla, celda: conFoco ? celda : null, rectangulo },
+      tamano.escala,
+    );
+  });
+
+  usarCursor(vista, ponerVista, duracion, (t, { desde, ancho }) => {
+    const parte = (t - desde) / ancho;
+    const cursor = refCursor.current!;
+    cursor.hidden = parte < 0 || parte > 1;
+    cursor.style.left = `calc(${ANCHO_TECLADO}px + ${parte} * (100% - ${ANCHO_TECLADO}px))`;
+  });
+
+  const cambiarAncho = (factor: number, t = Math.max(0, leerPosicion())) =>
+    ponerVista(ampliar(vista, factor, t, duracion));
+
+  const alRodar = useEffectEvent((evento: WheelEvent) => {
+    const { deltaX, deltaY, shiftKey, ctrlKey } = evento;
+    if (ctrlKey) {
+      evento.preventDefault();
+      cambiarAncho(2 ** (-deltaY / 300), enT(plano, puntoDe(evento)[0]));
+    } else if (shiftKey || Math.abs(deltaX) > Math.abs(deltaY)) {
+      evento.preventDefault();
+      const parte = (deltaX || deltaY) / plano.ancho;
+      ponerVista(encajar({ ...vista, desde: vista.desde + parte * vista.ancho }, duracion));
+    } else {
+      const otra = acotarArriba(arriba - Math.sign(deltaY) * 2, alto);
+      // En los extremos del teclado sigue moviéndose la página.
+      if (otra === arriba) return;
+      evento.preventDefault();
+      ponerArriba(otra);
+    }
+  });
+  // React escucha la rueda sin dejar que se anule el desplazamiento de la página.
+  useEffect(() => {
+    const marco = refMarco.current!;
+    marco.addEventListener("wheel", alRodar, { passive: false });
+    return () => marco.removeEventListener("wheel", alRodar);
+  }, []);
+
+  const puntoDe = ({ clientX, clientY }: { clientX: number; clientY: number }): Punto => {
+    const { left, top } = refMarco.current!.getBoundingClientRect();
+    return [clientX - left, clientY - top];
+  };
+
+  const alApretar = (evento: PointerEvent<HTMLDivElement>) => {
+    if (evento.button !== 0 || !evento.isPrimary) return;
+    evento.currentTarget.setPointerCapture(evento.pointerId);
+    const punto = puntoDe(evento);
+    const lugar = mirar(plano, notas, ...punto);
+    if (lugar.zona === "regla") usarReproduccion.getState().buscar(lugar.t);
+    if (lugar.zona === "regla" || lugar.zona === "vacio") {
+      const tick = Math.floor(aTicks(ritmo, lugar.t) / rejilla + 1e-6) * rejilla;
+      const { midi } = lugar.zona === "vacio" ? lugar : celda;
+      usarNotas.getState().ponerCelda({ tick, midi });
+    }
+    const varias = evento.shiftKey || evento.ctrlKey;
+    ponerGesto(empezar(plano, { notas, seleccion }, rejilla, punto, varias));
+  };
+  const alMover = (evento: PointerEvent<HTMLDivElement>) => {
+    const punto = puntoDe(evento);
+    if (gesto) ponerGesto(continuar(gesto, plano, punto));
+    else evento.currentTarget.style.cursor = elegirPuntero(plano, notas, punto);
+  };
+  const alSoltar = (evento: PointerEvent<HTMLDivElement>) => {
+    if (!gesto) return;
+    usarNotas.getState().aplicar(continuar(gesto, plano, puntoDe(evento)).alSoltar);
+    ponerGesto(null);
+  };
+  const borrarEn = (evento: { clientX: number; clientY: number; preventDefault: () => void }) => {
+    evento.preventDefault();
+    const lugar = mirar(plano, notas, ...puntoDe(evento));
+    if (lugar.zona !== "nota" || gesto) return;
+    usarNotas.getState().elegir([lugar.nota]);
+    usarNotas.getState().borrar();
+  };
+
+  /** Mueve lo que se ve para que quepan el tick y la nota. */
+  const ensenar = (tick: number, midi: number) => {
+    ponerVista(seguir(vista, Math.max(0, aSegundos(ritmo, tick)), duracion));
+    const filas = filasVisibles(alto);
+    if (midi > arriba) ponerArriba(midi);
+    else if (midi <= arriba - filas) ponerArriba(midi + filas - 1);
+  };
+
+  const alTeclear = (evento: KeyboardEvent) => {
+    // Escape abandona lo que se está arrastrando. Las demás teclas esperan.
+    if (gesto) return evento.key === "Escape" ? ponerGesto(null) : undefined;
+    const accion = buscarAccion(evento, { notas, semitonos, cambiarAncho });
+    if (!accion) return;
+    evento.preventDefault();
+    accion();
+    const ahora = usarNotas.getState();
+    if (!evento.key.startsWith("Arrow") && !["Enter", "Home", "End"].includes(evento.key)) return;
+    const [primera] = ahora.seleccion;
+    if (primera) ensenar(primera.tick, primera.midi + semitonos);
+    else ensenar(ahora.celda.tick, ahora.celda.midi);
+  };
+
+  return (
+    <>
+      <div
+        ref={refMarco}
+        className="piano-roll"
+        role="application"
+        tabIndex={0}
+        aria-label="Piano roll"
+        aria-describedby="donde-se-escribe"
+        onFocus={() => ponerConFoco(true)}
+        onBlur={() => ponerConFoco(false)}
+        onKeyDown={alTeclear}
+        onPointerDown={alApretar}
+        onPointerMove={alMover}
+        onPointerUp={alSoltar}
+        onPointerCancel={() => ponerGesto(null)}
+        onContextMenu={borrarEn}
+      >
+        <canvas ref={refLienzo} />
+        <div ref={refCursor} className="cursor" />
+      </div>
+      {vista.ancho < duracion && (
+        <input
+          type="range"
+          aria-label="Trozo del piano roll que se ve"
+          min={0}
+          max={duracion - vista.ancho}
+          step="any"
+          value={vista.desde}
+          onChange={(evento) =>
+            ponerVista(encajar({ ...vista, desde: evento.target.valueAsNumber }, duracion))
+          }
+        />
+      )}
+      <div className="herramientas">
+        <button
+          type="button"
+          aria-label={sonando ? "Pausar en el piano roll" : "Reproducir en el piano roll"}
+          onClick={alternarMarcha}
+        >
+          {sonando ? "Pausar" : "Reproducir"}
+        </button>
+        <button
+          type="button"
+          className="secundario"
+          aria-label="Acercar el piano roll"
+          disabled={vista.ancho <= Math.min(ANCHO_MINIMO, duracion)}
+          onClick={() => cambiarAncho(2)}
+        >
+          Acercar
+        </button>
+        <button
+          type="button"
+          className="secundario"
+          aria-label="Alejar el piano roll"
+          disabled={vista.ancho >= duracion}
+          onClick={() => cambiarAncho(0.5)}
+        >
+          Alejar
+        </button>
+        <span id="donde-se-escribe" role="status">
+          {seleccion.size > 0
+            ? `${seleccion.size} ${seleccion.size === 1 ? "nota elegida" : "notas elegidas"}`
+            : `Recuadro en ${describirCelda(ritmo, celda.tick)}, ${nombrar(celda.midi)}`}
+        </span>
+      </div>
+    </>
+  );
+}
+
+function alternarMarcha() {
+  const { marcha, reproducir, pausar } = usarReproduccion.getState();
+  if (marcha === "en_marcha") pausar();
+  else reproducir();
+}
+
+function describirCelda(ritmo: Ritmo, tick: number): string {
+  const largo = ticksPorCompas(ritmo);
+  const compas = Math.floor(tick / largo);
+  const pulso = Math.floor((tick - compas * largo) / ticksPorPulso(ritmo)) + 1;
+  return compas < 0 ? `el pulso ${pulso}, antes del compás 1` : `el compás ${compas + 1}, pulso ${pulso}`;
+}
+
+function elegirPuntero(plano: Plano, notas: Notas, [x, y]: Punto): string {
+  const lugar = mirar(plano, notas, x, y);
+  if (lugar.zona === "nota") return lugar.borde ? "ew-resize" : "grab";
+  return lugar.zona === "vacio" ? "crosshair" : "default";
+}
+
+interface Contexto {
+  notas: Notas;
+  semitonos: number;
+  cambiarAncho: (factor: number) => void;
+}
+
+/** Qué hace una tecla, o nada si no es de aquí. */
+function buscarAccion(
+  { key, shiftKey, ctrlKey, metaKey, altKey }: KeyboardEvent,
+  { notas, semitonos, cambiarAncho }: Contexto,
+): (() => void) | undefined {
+  const estado = usarNotas.getState();
+  const { celda, rejilla, seleccion } = estado;
+  if (altKey) return undefined;
+  const vertical = { ArrowUp: 1, ArrowDown: -1 }[key];
+  const horizontal = { ArrowRight: 1, ArrowLeft: -1 }[key];
+  if (vertical) {
+    const salto = vertical * (ctrlKey ? 12 : 1);
+    if (seleccion.size) return () => estado.mover(0, salto);
+    return () => estado.ponerCelda({ ...celda, midi: celda.midi + salto });
+  }
+  if (horizontal) {
+    if (seleccion.size) {
+      return () => (shiftKey ? estado.alargar(horizontal) : estado.mover(horizontal, 0));
+    }
+    return () => estado.moverCelda(horizontal);
+  }
+  if (ctrlKey || metaKey) {
+    const conControl: Record<string, () => void> = {
+      z: shiftKey ? estado.rehacer : estado.deshacer,
+      y: estado.rehacer,
+      c: estado.copiar,
+      v: estado.pegar,
+      d: estado.duplicar,
+      a: estado.elegirTodo,
+    };
+    return conControl[key.toLowerCase()];
+  }
+  const sueltas: Record<string, () => void> = {
+    " ": alternarMarcha,
+    Enter: () => {
+      const hay = notas.findLast(
+        ({ tick, duracion, midi }) =>
+          midi + semitonos === celda.midi && celda.tick >= tick && celda.tick < tick + duracion,
+      );
+      if (hay) estado.elegir([hay]);
+      else estado.escribir(celda.tick, celda.midi);
+    },
+    Escape: () => estado.elegir([]),
+    Delete: estado.borrar,
+    Backspace: estado.borrar,
+    Home: () => estado.ponerCelda({ ...celda, tick: 0 }),
+    End: () => {
+      if (notas.length) {
+        const tick = Math.ceil(final(notas) / rejilla) * rejilla;
+        estado.ponerCelda({ ...celda, tick });
+      }
+    },
+    "+": () => cambiarAncho(2),
+    "-": () => cambiarAncho(0.5),
+  };
+  return sueltas[key];
+}

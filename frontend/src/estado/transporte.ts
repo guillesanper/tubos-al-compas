@@ -71,6 +71,7 @@ export const usarTransporte = create<Estado>()((poner, leer) => ({
         if (!sigueAbierta()) return;
         reproductor.ponerTransportada(audio);
         poner({ resultado, version: "transportada" });
+        usarProyecto.getState().ponerTono(resultado.semitonos);
       } else {
         poner({ cancelado: final.estado === "cancelado", error: final.error });
       }
@@ -95,13 +96,16 @@ export const usarTransporte = create<Estado>()((poner, leer) => ({
     if (leer().transportando) return;
     usarProyecto.getState().reproductor?.ponerTransportada(null);
     poner(SIN_TRANSPORTAR);
+    usarProyecto.getState().ponerTono(0);
   },
 
   escuchar: (version) => {
     const { reproductor } = usarProyecto.getState();
-    if (!reproductor || (version === "transportada" && !leer().resultado)) return;
+    const { resultado } = leer();
+    if (!reproductor || (version === "transportada" && !resultado)) return;
     reproductor.escuchar(version);
     poner({ version });
+    usarProyecto.getState().ponerTono(version === "transportada" ? resultado!.semitonos : 0);
   },
 }));
 

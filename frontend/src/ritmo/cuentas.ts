@@ -80,3 +80,27 @@ export function leerTempo(texto: string): { pulsos: number; margen: number } | n
   if (pulsos < TEMPO_MINIMO || pulsos > TEMPO_MAXIMO) return null;
   return { pulsos, margen: (0.5 * 10 ** -decimales) / pulsos };
 }
+
+const TICKS_POR_NEGRA = 480;
+
+function segundosPorTick(ritmo: Ritmo): number {
+  return 60 / (ritmo.negras_por_minuto * TICKS_POR_NEGRA);
+}
+
+/** Segundo del audio en el que cae un tick, contado desde el compás 1. */
+export function aSegundos(ritmo: Ritmo, tick: number): number {
+  return ritmo.compas_1 + tick * segundosPorTick(ritmo);
+}
+
+/** Tick en el que cae un segundo del audio, sin redondear. */
+export function aTicks(ritmo: Ritmo, t: number): number {
+  return (t - ritmo.compas_1) / segundosPorTick(ritmo);
+}
+
+export function ticksPorCompas({ numerador, denominador }: TipoCompas): number {
+  return (numerador * 4 * TICKS_POR_NEGRA) / denominador;
+}
+
+export function ticksPorPulso(tipo: TipoCompas): number {
+  return negrasPorPulso(tipo) * TICKS_POR_NEGRA;
+}

@@ -1,7 +1,6 @@
 """Canción de demostración: el Himno de la alegría, de Beethoven.
 
-El audio suena un tono por encima de los golpes a propósito: está en Re mayor y
-los tubos en Do mayor. Sirve para probar el transporte.
+El audio y los golpes están en Do mayor: al abrirla, lo que se ve es lo que se oye.
 """
 
 import hashlib
@@ -22,7 +21,6 @@ from tubos.servidor import Medios
 from tubos.trabajos.contexto import ContextoTrabajo
 
 TITULO = "Himno de la alegría"
-SEMITONOS_DEL_AUDIO = 2
 NEGRAS_POR_MINUTO = 100
 TEMPO = MapaTempo([CambioTempo(0, NEGRAS_POR_MINUTO)])
 
@@ -81,11 +79,11 @@ def crear_escena() -> Escena:
 def crear_audio(ruta: Path) -> None:
     """Usa las mismas notas y el mismo tempo que la escena."""
     melodia = [
-        Sonido(tick, ticks, midi + SEMITONOS_DEL_AUDIO, TUBO)
+        Sonido(tick, ticks, midi, TUBO)
         for tick, (midi, ticks) in zip(_INICIOS, _MELODIA, strict=True)
     ]
     acompanamiento = [
-        Sonido(i * _COMPAS // 2, _COMPAS // 2, midi + SEMITONOS_DEL_AUDIO, ACOMPANAMIENTO)
+        Sonido(i * _COMPAS // 2, _COMPAS // 2, midi, ACOMPANAMIENTO)
         for i, acorde in enumerate(_ACORDES)
         for midi in acorde
     ]

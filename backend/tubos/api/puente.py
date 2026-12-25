@@ -137,9 +137,14 @@ class Puente:
         return ImportacionIniciada(job_id=self._trabajos.iniciar("importacion", importar))
 
     @_expuesto
-    def componer_escena(self, titulo: str, duracion: float, partitura: Partitura) -> Escena:
-        """La escena de una canción después de cambiar su ritmo o sus notas."""
-        return componer_escena(titulo, tubos_diatonicos(), partitura, duracion)
+    def componer_escena(
+        self, titulo: str, duracion: float, partitura: Partitura, semitonos: int
+    ) -> Escena:
+        """La escena de una canción después de cambiar su ritmo, sus notas o su tono.
+
+        `semitonos` es lo transportado que está el audio que se oye.
+        """
+        return componer_escena(titulo, tubos_diatonicos(), partitura, duracion, semitonos)
 
     @_expuesto
     def ajustar_tempo(self, ritmo: Ritmo, otro_compas: float) -> Ritmo:

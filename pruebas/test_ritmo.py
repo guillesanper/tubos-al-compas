@@ -1,5 +1,7 @@
+import json
 import urllib.request
 import wave
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -130,7 +132,7 @@ def test_por_el_puente(puente):
     ritmo = _ritmo().model_dump()
     ajustado = puente.ajustar_tempo(ritmo, 20.2)["datos"]
     assert ajustado["negras_por_minuto"] == pytest.approx(120 * 20 / 20.2)
-    escena = puente.componer_escena("Mía", 30, {"ritmo": ajustado, "notas": []})["datos"]
+    escena = puente.componer_escena("Mía", 30, {"ritmo": ajustado, "notas": []}, 0)["datos"]
     assert escena["titulo"] == "Mía"
     assert escena["compases"][10]["t"] == pytest.approx(20.2)
     assert puente.ajustar_tempo(ritmo, 1000)["error"]["codigo"] == "marca_demasiado_lejos"
@@ -156,3 +158,22 @@ def test_la_onda_llega_con_un_minimo_y_un_maximo_por_tramo(puente, elegidas, tmp
     assert len(tramos) == 203
     assert tramos[100].tolist() == [-50, 100]
     assert np.count_nonzero(tramos) == 2
+
+
+CASOS = json.loads(Path(__file__).with_name("casos_de_ritmo.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("caso", CASOS)
+def test_los_ticks_caen_en_el_segundo_que_dice_la_tabla(caso):
+    """La interfaz hace la misma cuenta y se prueba con la misma tabla: ritmo/cuentas.test.ts."""
+    nota = Nota(tick=caso["tick"], duracion=1, midi=60)
+    [golpe] = _componer(Ritmo(**caso["ritmo"]), [nota], duracion=300).golpes
+    assert golpe.t == pytest.approx(caso["segundos"], abs=1e-9)
+
+
+def test_solo_entran_las_notas_que_tienen_tubo_en_el_tono_que_se_oye():
+    notas = [Nota(tick=i * 480, duracion=480, midi=midi) for i, midi in enumerate((60, 61, 74))]
+    partitura = Partitura(ritmo=_ritmo(), notas=notas)
+    for semitonos, esperadas in ((0, [60]), (-2, [72]), (-1, [60]), (1, [62])):
+        escena = componer_escena("Prueba", tubos_diatonicos(), partitura, 10, semitonos)
+        assert [golpe.midi for golpe in escena.golpes] == esperadas

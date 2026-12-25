@@ -18,7 +18,7 @@ const proyecto: Proyecto = {
 const estado = () => usarRitmo.getState();
 const ritmo = () => usarProyecto.getState().proyecto!.partitura.ritmo;
 /** Una escena reconocible: un solo pulso, en el compás 1. */
-const componer = (_: string, __: number, { ritmo }: Partitura) =>
+const componer = (_: string, __: number, { ritmo }: Partitura, ____: number) =>
   bien({ ...escena, pulsos: [{ t: ritmo!.compas_1, numero: 1 }] });
 
 const abrir = async (api: Partial<ApiPuente> = {}, abierto = proyecto) => {

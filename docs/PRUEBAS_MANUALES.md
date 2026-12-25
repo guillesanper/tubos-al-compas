@@ -61,7 +61,7 @@ abajo.
 
 **Resultado esperado:** suena el *Himno de la alegría* y caen bloques de colores sobre ocho tubos.
 Cada bloque entra en la boca de su tubo justo cuando suena su nota, y el tubo se hunde y destella. El movimiento es
-fluido. El acompañamiento suena un tono más alto que las notas de los tubos: es a propósito.
+fluido. La melodía que suena es la que se ve.
 
 ### 2.2. Pausar, buscar y detener
 
@@ -201,6 +201,22 @@ Con una canción de tempo fijo, mejor grabada con metrónomo o hecha por ordenad
 **Resultado esperado:** sale «Tempo ajustado», el metrónomo coincide con la música en toda la canción y
 en la vista previa las líneas llegan a los tubos con cada pulso. Si se va separando poco a poco, apunta
 la canción: puede que no tenga un tempo fijo.
+
+### 4.10. Las notas de tu canción
+
+Con el ritmo ya marcado:
+
+1. En «Notas», haz clic en un hueco para poner una nota. Arrástrala, y arrastra su final para alargarla.
+2. Escribe un trozo de la melodía. Pulsa **Reproducir** y mira cómo el cursor sigue a la música.
+3. Con **Mayúsculas** y arrastrando, elige varias notas. Cópialas y pégalas más adelante.
+4. Pulsa **Deshacer** hasta el principio y **Rehacer** hasta el final.
+5. Pon una nota fuera de las filas de colores.
+6. Repite el paso 1 solo con el teclado: flechas, Intro, y Mayúsculas con las flechas.
+7. Exporta el vídeo.
+
+**Resultado esperado:** cada cambio se ve enseguida en la vista previa. Al rehacer vuelven las mismas
+notas. La nota sin tubo sale gris y con el borde a trazos, y se avisa de que no saldrá en el vídeo. En
+el vídeo, cada bloque llega a su tubo con la música.
 
 ## 5. Cerrar, actualizar y desinstalar
 

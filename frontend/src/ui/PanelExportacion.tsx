@@ -1,4 +1,5 @@
 import { usarExportacion } from "../estado/exportacion";
+import { avisarSinTubo, usarSinTubo } from "../estado/notas";
 import { enSemitonos } from "../estado/semitonos";
 import { usarTransporte } from "../estado/transporte";
 import { FOTOGRAMAS_POR_SEGUNDO, RESOLUCIONES } from "../exportador/formato";
@@ -16,6 +17,7 @@ export function PanelExportacion() {
     estado.version === "transportada" ? estado.resultado : null,
   );
   const parada = fase === "parada";
+  const sinTubo = usarSinTubo();
 
   return (
     <section className="panel" aria-labelledby="titulo-exportacion">
@@ -24,6 +26,7 @@ export function PanelExportacion() {
         Crea un MP4 con la animación, los ajustes actuales y la canción que se oye, que ahora es la{" "}
         {resultado ? `transportada (${enSemitonos(resultado.semitonos)})` : "original"}.
       </p>
+      {sinTubo > 0 && <p className="atencion">{avisarSinTubo(sinTubo)}</p>}
       <div className="formato">
         <fieldset disabled={!parada}>
           <legend>Tamaño</legend>

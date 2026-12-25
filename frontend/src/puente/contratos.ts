@@ -163,7 +163,7 @@ export interface ApiPuente {
   ajustar_tempo(ritmo: Ritmo, otro_compas: number): Promise<Respuesta<Ritmo>>;
   cancelar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   codificar_video(ancho: number, alto: number, fps: number, fotogramas: number): Promise<Respuesta<CodificacionIniciada>>;
-  componer_escena(titulo: string, duracion: number, partitura: Partitura): Promise<Respuesta<Escena>>;
+  componer_escena(titulo: string, duracion: number, partitura: Partitura, semitonos: number): Promise<Respuesta<Escena>>;
   comprobar_programas(): Promise<Respuesta<TrabajoIniciado>>;
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;

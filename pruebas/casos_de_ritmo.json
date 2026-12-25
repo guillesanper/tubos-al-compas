@@ -1,0 +1,57 @@
+[
+  {
+    "ritmo": {
+      "negras_por_minuto": 120,
+      "numerador": 4,
+      "denominador": 4,
+      "compas_1": 0,
+      "margen": 0.01
+    },
+    "tick": 960,
+    "segundos": 1.0
+  },
+  {
+    "ritmo": {
+      "negras_por_minuto": 97.3,
+      "numerador": 3,
+      "denominador": 4,
+      "compas_1": 1.234,
+      "margen": 0.01
+    },
+    "tick": 1440,
+    "segundos": 3.0839486125385407
+  },
+  {
+    "ritmo": {
+      "negras_por_minuto": 97.3,
+      "numerador": 4,
+      "denominador": 4,
+      "compas_1": 3.7,
+      "margen": 0.01
+    },
+    "tick": -240,
+    "segundos": 3.3916752312435765
+  },
+  {
+    "ritmo": {
+      "negras_por_minuto": 90,
+      "numerador": 6,
+      "denominador": 8,
+      "compas_1": 0.5,
+      "margen": 0.01
+    },
+    "tick": 144000,
+    "segundos": 200.5
+  },
+  {
+    "ritmo": {
+      "negras_por_minuto": 133.337,
+      "numerador": 2,
+      "denominador": 4,
+      "compas_1": 7.77,
+      "margen": 0.01
+    },
+    "tick": 160,
+    "segundos": 7.919995875113434
+  }
+]

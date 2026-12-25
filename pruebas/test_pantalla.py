@@ -16,12 +16,23 @@ from pathlib import Path
 import numpy as np
 import pytest
 from exportacion import analizar_video, decodificar, medir_retraso
-from pantalla import Pagina, abrir_navegador, cargar, conectar, servir_aplicacion
+from pantalla import (
+    CONTROL,
+    MAYUSCULAS,
+    Pagina,
+    abrir_navegador,
+    cargar,
+    conectar,
+    servir_aplicacion,
+)
 from tubos.api import puente as modulo_puente
 from tubos.api.puente import Puente
 from tubos.audio import transporte
+from tubos.audio.sintesis import TUBO, Sonido, sintetizar
 from tubos.errores import ErrorTubos
+from tubos.musica.tempo import TICKS_POR_NEGRA, CambioTempo, MapaTempo
 from tubos.rutas import buscar_programa
+from verificar_sincronia import describir, verificar
 
 FRECUENCIA = 48_000
 TRANSPORTADA = "Transportada"
@@ -541,6 +552,11 @@ def test_cabe_en_una_ventana_pequena(aplicacion, ancho, alto):
         app.destinos.append(app.carpeta / ("Sin_espacios_" * 12 + ".wav"))
         pagina.pulsar("Guardar el audio transportado…")
         pagina.esperar_texto("Audio guardado")
+        _escribir_tempo(pagina, "97,3")
+        _esperar_piano_roll(pagina)
+        _pulsar_nota(pagina, 1, 61)
+        pagina.esperar_texto("Hay 1 nota sin tubo")
+        pagina.evaluar("document.querySelector('details').open = true")
         fuera = pagina.evaluar("""[...document.querySelectorAll("main *")]
           .filter((e) => e.getBoundingClientRect().right > innerWidth + 1
             || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline"
@@ -794,9 +810,9 @@ def test_se_ajusta_el_tempo_marcando_compases(aplicacion, monkeypatch):
     ritmos = []
     original = modulo_puente.componer_escena
 
-    def componer(titulo, tubos, partitura, duracion):
+    def componer(titulo, tubos, partitura, *resto):
         ritmos.append(partitura.ritmo)
-        return original(titulo, tubos, partitura, duracion)
+        return original(titulo, tubos, partitura, *resto)
 
     monkeypatch.setattr(modulo_puente, "componer_escena", componer)
     app.abrir(_crear_golpes(app, 240, 0))
@@ -850,3 +866,148 @@ def test_marcar_el_ritmo_con_el_raton_y_con_el_teclado(aplicacion):
     pagina.pulsar("6/8")
     pagina.pulsar("Metrónomo sobre la canción. No sale en el vídeo.")
     pagina.pulsar("Pausar la canción")
+
+
+def _esperar_piano_roll(pagina):
+    """Hasta que está dibujado: antes, un lienzo mide 150 píxeles de alto."""
+    pagina.esperar("document.querySelector('.piano-roll canvas')?.height > 300")
+
+
+def _punto_del_piano_roll(pagina, segundos, midi):
+    """Con la vista del principio: los 10 primeros segundos y Mi5 en la fila de arriba."""
+    x, y, ancho = pagina.evaluar("""(() => {
+      const marco = document.querySelector(".piano-roll");
+      marco.scrollIntoView({ block: "center" });
+      const r = marco.getBoundingClientRect();
+      return [r.x, r.y, r.width];
+    })()""")
+    return {"x": x + 56 + segundos / 10 * (ancho - 56), "y": y + 40 + (76 - midi) * 18 + 9}
+
+
+def _arrastrar(pagina, desde, hasta, boton="left", con=0):
+    comun = {"button": boton, "clickCount": 1, "modifiers": con}
+    pagina.pedir("Input.dispatchMouseEvent", type="mousePressed", **desde, **comun)
+    if hasta != desde:
+        pagina.pedir("Input.dispatchMouseEvent", type="mouseMoved", buttons=1, **hasta, **comun)
+    pagina.pedir("Input.dispatchMouseEvent", type="mouseReleased", **hasta, **comun)
+
+
+def _pulsar_nota(pagina, segundos, midi, **opciones):
+    punto = _punto_del_piano_roll(pagina, segundos, midi)
+    _arrastrar(pagina, punto, punto, **opciones)
+
+
+def test_un_video_con_las_notas_escritas_a_mano_va_sincronizado(aplicacion):
+    """La mitad se escribe con el ratón y la otra mitad con el teclado."""
+    app, pagina = aplicacion, aplicacion.pagina
+    alturas = [60, 64, 67, 72, 71, 69, 65, 62] * 2
+    pulso, silencio = 60 / 97, 0.5
+    sonidos = [Sonido(i * TICKS_POR_NEGRA, 240, midi, TUBO) for i, midi in enumerate(alturas)]
+    tempo = MapaTempo([CambioTempo(0, 97)])
+    musica = sintetizar(sonidos, tempo, (len(alturas) + 1) * TICKS_POR_NEGRA)
+    onda = np.concatenate([np.zeros(round(silencio * FRECUENCIA)), musica]).astype("<i2")
+    ruta = app.carpeta / "Escala.wav"
+    with wave.open(str(ruta), "wb") as archivo:
+        archivo.setparams((1, 2, FRECUENCIA, 0, "NONE", ""))
+        archivo.writeframes(onda.tobytes())
+    app.abrir(ruta)
+    assert "Marca antes el ritmo" in pagina.texto()
+    _escribir_tempo(pagina, "97")
+    pagina.evaluar("document.querySelector('.marco').focus()")
+    pagina.teclear("Home")
+    pagina.teclear("ArrowRight", 50)
+    pagina.pulsar("El compás 1 empieza aquí")
+    pagina.esperar_texto("Todavía no hay notas")
+    _esperar_piano_roll(pagina)
+
+    for i, midi in enumerate(alturas[:8]):
+        _pulsar_nota(pagina, silencio + (i + 0.5) * pulso, midi)
+        pagina.esperar_texto(f"{i + 1} nota")
+    pagina.teclear("Escape")
+    anterior = alturas[7]
+    for i, midi in enumerate(alturas[8:], 9):
+        pagina.teclear("ArrowRight")
+        pasos = midi - anterior
+        pagina.teclear("ArrowUp" if pasos > 0 else "ArrowDown", abs(pasos))
+        pagina.teclear("Enter")
+        pagina.esperar_texto(f"{i} notas")
+        anterior = midi
+    # Una nota de más, sin tubo: se avisa y no sale.
+    _pulsar_nota(pagina, silencio + 0.5 * pulso, 61)
+    pagina.esperar("document.body.innerText.split('Hay 1 nota sin tubo').length === 3")
+
+    if captura := os.environ.get("TUBOS_CAPTURAS"):
+        imagen = pagina.pedir("Page.captureScreenshot", captureBeyondViewport=True)["data"]
+        Path(captura, "notas.png").write_bytes(base64.b64decode(imagen))
+    pagina.pulsar("720p")
+    medida = verificar(_exportar(app, "Con mis notas.mp4"))
+    print(describir(medida))
+    assert medida.fallos == []
+    assert len(medida.desfases) == len(alturas)
+
+
+def test_editar_deshacer_y_rehacer_en_la_pantalla(aplicacion, monkeypatch):
+    app, pagina = aplicacion, aplicacion.pagina
+    notas = [[]]
+    original = modulo_puente.componer_escena
+
+    def componer(titulo, tubos, partitura, *resto):
+        notas.append([(n.tick, n.midi, n.duracion) for n in partitura.notas])
+        return original(titulo, tubos, partitura, *resto)
+
+    monkeypatch.setattr(modulo_puente, "componer_escena", componer)
+
+    def esperar(*esperadas):
+        fin = time.monotonic() + 10
+        while notas[-1] != list(esperadas):
+            assert time.monotonic() < fin, notas[-1]
+            time.sleep(0.02)
+
+    app.abrir()
+    _escribir_tempo(pagina, "60")
+    _esperar_piano_roll(pagina)
+    _pulsar_nota(pagina, 1.5, 67)
+    esperar((480, 67, 480))
+
+    def en(segundos, midi):
+        return _punto_del_piano_roll(pagina, segundos, midi)
+
+    _arrastrar(pagina, en(1.5, 67), en(3.5, 65))
+    esperar((1440, 65, 480))
+    _arrastrar(pagina, en(3.98, 65), en(5.1, 65))
+    esperar((1440, 65, 960))
+    pagina.teclear("d", con=CONTROL)
+    esperar((1440, 65, 960), (2400, 65, 960))
+    _arrastrar(pagina, en(2.5, 70), en(7.5, 60), con=MAYUSCULAS)
+    pagina.esperar_texto("2 notas elegidas")
+    pagina.teclear("ArrowUp", con=CONTROL)
+    esperar((1440, 77, 960), (2400, 77, 960))
+    pagina.teclear("z", 2, con=CONTROL)
+    esperar((1440, 65, 960))
+    # Al subir de octava, la vista ha subido una fila.
+    _pulsar_nota(pagina, 3.5, 64, boton="right")
+    esperar()
+    pagina.teclear("z", 4, con=CONTROL)
+    pagina.esperar("""[...document.querySelectorAll("button")]
+      .find((b) => b.textContent === "Deshacer").disabled""")
+    esperar()
+    pagina.pulsar("Rehacer")
+    esperar((480, 67, 480))
+    _pulsar_nota(pagina, 1.5, 66)
+    pagina.esperar_texto("1 nota elegida")
+    pagina.teclear("Delete")
+    esperar()
+
+
+def test_ampliada_y_en_pausa_se_puede_ver_otro_trozo(aplicacion):
+    app, pagina = aplicacion, aplicacion.pagina
+    app.abrir()
+    _escribir_tempo(pagina, "60")
+    pagina.pulsar("Acercar")
+    pagina.pulsar("Acercar")
+    for nombre in ("Trozo que se ve", "Trozo del piano roll que se ve"):
+        barra = f"document.querySelector('[aria-label=\"{nombre}\"]')"
+        pagina.evaluar(f"{barra}.focus()")
+        pagina.teclear("End")
+        time.sleep(0.2)
+        assert pagina.evaluar(f"{barra}.valueAsNumber / {barra}.max") > 0.99

@@ -7,10 +7,11 @@ import {
   type DatosOnda,
   dibujarOnda,
   encajar,
-  seguir,
   type Vista,
 } from "../ritmo/onda";
 import { formatearInstante } from "./tiempo";
+import { usarCursor } from "./usarCursor";
+import { usarTamano } from "./usarTamano";
 
 /** Segundos que se mueve el cursor con cada flecha. */
 const PASO = 0.01;
@@ -19,26 +20,15 @@ const PASO_LARGO = 0.25;
 /** La canción entera o un trozo ampliado, con los compases y un cursor para marcar. */
 export function FormaDeOnda({ onda, escena }: { onda: DatosOnda; escena: Escena }) {
   const marcha = usarReproduccion((estado) => estado.marcha);
-  const pausa = usarReproduccion((estado) => estado.pausa);
   const { reproducir, pausar, buscar } = usarReproduccion.getState();
   const { duracion, pulsos, compases } = escena;
   const [vista, ponerVista] = useState<Vista>({ desde: 0, ancho: duracion });
-  const [tamano, ponerTamano] = useState({ ancho: 0, alto: 0, escala: 1 });
   const refLienzo = useRef<HTMLCanvasElement>(null);
+  const tamano = usarTamano(refLienzo);
   const refCursor = useRef<HTMLDivElement>(null);
   const refMarco = useRef<HTMLDivElement>(null);
   const refTiempo = useRef<HTMLSpanElement>(null);
   const sonando = marcha === "en_marcha";
-
-  useEffect(() => {
-    const observador = new ResizeObserver(([entrada]) => {
-      const { inlineSize, blockSize } = entrada!.devicePixelContentBoxSize[0]!;
-      const escala = inlineSize / entrada!.contentBoxSize[0]!.inlineSize;
-      ponerTamano({ ancho: inlineSize, alto: blockSize, escala });
-    });
-    observador.observe(refLienzo.current!, { box: "device-pixel-content-box" });
-    return () => observador.disconnect();
-  }, []);
 
   // La onda solo se dibuja cuando cambia lo que se ve. El cursor va aparte, encima.
   useEffect(() => {
@@ -49,23 +39,13 @@ export function FormaDeOnda({ onda, escena }: { onda: DatosOnda; escena: Escena 
     dibujarOnda(lienzo.getContext("2d")!, onda, { pulsos, compases }, vista, tamano.escala);
   }, [tamano, onda, pulsos, compases, vista]);
 
-  useEffect(() => {
-    let pedido = 0;
-    const pintar = () => {
-      const t = Math.max(0, leerPosicion());
-      const visible = seguir(vista, t, duracion);
-      if (visible !== vista) ponerVista(visible);
-      const parte = (t - visible.desde) / visible.ancho;
-      refCursor.current!.style.left = `${parte * 100}%`;
-      const instante = formatearInstante(t);
-      refTiempo.current!.textContent = instante;
-      refMarco.current!.setAttribute("aria-valuenow", t.toFixed(3));
-      refMarco.current!.setAttribute("aria-valuetext", instante);
-      if (sonando) pedido = requestAnimationFrame(pintar);
-    };
-    pintar();
-    return () => cancelAnimationFrame(pedido);
-  }, [vista, duracion, sonando, pausa, marcha]);
+  usarCursor(vista, ponerVista, duracion, (t, visible) => {
+    refCursor.current!.style.left = `${((t - visible.desde) / visible.ancho) * 100}%`;
+    const instante = formatearInstante(t);
+    refTiempo.current!.textContent = instante;
+    refMarco.current!.setAttribute("aria-valuenow", t.toFixed(3));
+    refMarco.current!.setAttribute("aria-valuetext", instante);
+  });
 
   const irAlPuntero = (evento: PointerEvent<HTMLDivElement>) => {
     const { left, width } = evento.currentTarget.getBoundingClientRect();

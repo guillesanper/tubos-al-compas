@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
+import casos from "../../../pruebas/casos_de_ritmo.json";
 import {
   alcance,
+  aSegundos,
+  aTicks,
   anadirPulsacion,
   leerTempo,
   negrasPorMinuto,
@@ -42,4 +45,10 @@ test("lee el tempo escrito", () => {
   for (const malo of ["", "rápido", "5", "19", "301", "-90", "1e2"]) {
     expect(leerTempo(malo)).toBeNull();
   }
+});
+
+/** Python hace la misma cuenta y se prueba con la misma tabla: pruebas/test_ritmo.py. */
+test.each(casos)("el tick $tick cae en el segundo que dice la tabla", ({ ritmo, tick, segundos }) => {
+  expect(aSegundos(ritmo, tick)).toBeCloseTo(segundos, 9);
+  expect(aTicks(ritmo, segundos)).toBeCloseTo(tick, 5);
 });

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { abrirAudio, leerOnda } from "../audio/abrir";
 import type { Reproductor } from "../audio/reproductor";
-import type { ApiPuente, ErrorApi, Escena, Proyecto, Respuesta, Ritmo, Trabajo } from "../puente/contratos";
+import type { ApiPuente, ErrorApi, Escena, Partitura, Proyecto, Respuesta, Trabajo } from "../puente/contratos";
 import { comoErrorApi, llamar, seguirTrabajo } from "../puente/puente";
 import type { DatosOnda } from "../ritmo/onda";
 import { type AspectoTubo, type AspectoTubos, personalizar } from "./tubos";
@@ -25,13 +25,22 @@ interface Estado {
   abrirDemostracion: () => Promise<void>;
   cancelar: () => Promise<void>;
   cambiarTitulo: (titulo: string) => void;
-  /** Termina cuando la escena ya lo tiene. */
-  ponerRitmo: (ritmo: Ritmo) => Promise<void>;
+  /** Lo transportado que está el audio que se oye. Las notas se ven en ese tono. */
+  semitonos: number;
+  /** Cambia el ritmo o las notas. */
+  cambiarPartitura: (cambios: Partial<Partitura>) => void;
+  ponerTono: (semitonos: number) => void;
   cambiarTubo: (midi: number, cambios: Partial<AspectoTubo>) => void;
   restaurarTubos: () => void;
 }
 
 type Pedir = (api: ApiPuente) => Promise<Respuesta<{ job_id: string | null }>>;
+
+let peticion = 0;
+let alDia: Promise<boolean> = Promise.resolve(true);
+
+/** Espera a que la escena tenga los últimos cambios. Es falso si no se ha podido. */
+export const escenaAlDia = (): Promise<boolean> => alDia;
 
 export const usarProyecto = create<Estado>()((poner, leer) => {
   const abrir = async (pedir: Pedir) => {
@@ -48,12 +57,36 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
       const anterior = leer().reproductor;
       const { titulo } = proyecto.escena;
       const escena = componer(proyecto, titulo, leer().aspecto);
-      poner({ proyecto, reproductor, onda, titulo, escena });
+      peticion++;
+      alDia = Promise.resolve(true);
+      poner({ proyecto, reproductor, onda, titulo, escena, semitonos: 0 });
       anterior?.cerrar().catch(console.error);
     } catch (fallo) {
       poner({ error: comoErrorApi(fallo) });
     } finally {
       poner({ abriendo: false });
+    }
+  };
+
+  /** Pide a Python la escena de lo que hay ahora. Dice si ha quedado al día. */
+  const recomponer = async (): Promise<boolean> => {
+    const { proyecto, semitonos } = leer();
+    if (!proyecto) return true;
+    const propia = ++peticion;
+    const { titulo, duracion } = proyecto.escena;
+    try {
+      const escena = await llamar((api) =>
+        api.componer_escena(titulo, duracion, proyecto.partitura, semitonos),
+      );
+      // Si ya hay otro cambio u otra canción, su escena viene detrás.
+      if (propia !== peticion) return alDia;
+      const compuesto = { ...leer().proyecto!, escena };
+      poner({ proyecto: compuesto, escena: componer(compuesto, leer().titulo, leer().aspecto) });
+      return true;
+    } catch (fallo) {
+      if (propia !== peticion) return alDia;
+      poner({ error: comoErrorApi(fallo) });
+      return false;
     }
   };
 
@@ -69,6 +102,7 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
     onda: null,
     titulo: "",
     aspecto: {},
+    semitonos: 0,
     abriendo: false,
     trabajo: null,
     error: null,
@@ -88,22 +122,17 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
 
     cambiarTitulo: (titulo) => cambiar({ titulo }),
 
-    ponerRitmo: async (ritmo) => {
+    cambiarPartitura: (cambios) => {
       const { proyecto } = leer();
       if (!proyecto) return;
-      const partitura = { ...proyecto.partitura, ritmo };
+      const partitura = { ...proyecto.partitura, ...cambios };
       poner({ proyecto: { ...proyecto, partitura }, error: null });
-      try {
-        const { titulo, duracion } = proyecto.escena;
-        const escena = await llamar((api) => api.componer_escena(titulo, duracion, partitura));
-        // Si ya hay otro ritmo u otra canción, su escena viene detrás.
-        const actual = leer().proyecto;
-        if (actual?.partitura !== partitura) return;
-        const compuesto = { ...actual, escena };
-        poner({ proyecto: compuesto, escena: componer(compuesto, leer().titulo, leer().aspecto) });
-      } catch (fallo) {
-        poner({ error: comoErrorApi(fallo) });
-      }
+      alDia = recomponer();
+    },
+    ponerTono: (semitonos) => {
+      if (semitonos === leer().semitonos) return;
+      poner({ semitonos });
+      alDia = recomponer();
     },
     cambiarTubo: (midi, cambios) => {
       const { aspecto } = leer();

@@ -4,7 +4,7 @@ import { FOTOGRAMAS_POR_SEGUNDO, type Formato, RESOLUCIONES } from "../exportado
 import type { Via } from "../exportador/mensajes";
 import type { ErrorApi, Trabajo, VideoGuardado } from "../puente/contratos";
 import { comoErrorApi, llamar, seguirTrabajo } from "../puente/puente";
-import { usarProyecto } from "./proyecto";
+import { escenaAlDia, usarProyecto } from "./proyecto";
 import { usarReproduccion } from "./reproduccion";
 import { leerAudioElegido } from "./transporte";
 
@@ -57,16 +57,20 @@ export const usarExportacion = create<Estado>()((poner, leer) => ({
   },
 
   exportar: async () => {
-    const { escena } = usarProyecto.getState();
+    if (leer().fase !== "parada" || !usarProyecto.getState().escena) return;
+    poner({ ...SIN_EMPEZAR, fase: "destino" });
+    // Puede quedar por llegar la escena del último cambio.
+    if (!(await escenaAlDia())) {
+      return poner({ fase: "parada", error: usarProyecto.getState().error });
+    }
     const { ajustes } = usarReproduccion.getState();
     const audio = leerAudioElegido();
-    if (leer().fase !== "parada" || !escena || !audio) return;
+    const escena = usarProyecto.getState().escena!;
     // Se guarda lo que hay ahora: la canción y los ajustes pueden cambiar mientras se exporta.
     const { formato } = leer();
     const { anticipacion, fondo } = ajustes;
     control = new AbortController();
     const { signal: senal } = control;
-    poner({ ...SIN_EMPEZAR, fase: "destino" });
     try {
       const { destino } = await llamar((api) => api.elegir_destino(escena.titulo));
       if (!destino) return;
@@ -88,7 +92,7 @@ export const usarExportacion = create<Estado>()((poner, leer) => ({
         api.unir_video(
           video.id,
           video.tamano,
-          audio,
+          audio!,
           anticipacion,
           total / formato.fps,
           destino.id,

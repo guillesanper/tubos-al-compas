@@ -25,6 +25,7 @@
 | Leer los avisos de un arranque estropeado | `uv run python herramientas/averias.py ruta\al\TubosAlCompas.exe`, solo en Windows y como administrador |
 | Instalar, actualizar y desinstalar buscando restos | `uv run python herramientas/instalacion.py anterior.msi nueva.msi`. Solo en Actions: quita la aplicación si está instalada |
 | Medir el motor de dibujo | `npm --prefix frontend run dev` y abrir `http://localhost:5173/medida/`, o `/medida/?fondo=blanco` |
+| Medir el piano roll con 1000 notas | Igual, en `http://localhost:5173/medida/piano-roll.html` |
 
 En Linux la ventana necesita además GTK y WebKit. Sirve para una comprobación
 rápida, pero no equivale a probar en WebView2.
@@ -60,6 +61,7 @@ permisos, y transporta canciones largas. Se puede elegir solo una parte.
 - `frontend/src/audio`: descarga y reproducción del audio, el reloj de la vista previa y el
   cambio entre la canción original y la transportada.
 - `frontend/src/ritmo`: cuentas al marcar el ritmo y dibujo de la forma de onda, sin React.
+- `frontend/src/piano-roll`: cambios sobre las notas, gestos del ratón y dibujo, sin React ni estado.
 - `frontend/src/exportador`: elección de la vía, y creación del vídeo o de sus
   fotogramas en un worker y su envío al servidor.
 - `frontend/comprobacion`: página con la que las pruebas exportan un vídeo. No forma

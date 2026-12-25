@@ -29,7 +29,8 @@ se entrega al autor el texto de relevo.
 | 5B | MSI | Hecha, pendiente de que el autor la apruebe |
 | V1 | Tubos más bonitos, en la sección 9 del [plan](PLAN_FASE_0.md) | Hecha y aprobada |
 | 6A | Tu canción en la vista previa y en el vídeo | Hecha y aprobada |
-| 6B | Tempo, compás y compás 1 | Hecha, pendiente de que el autor la apruebe |
+| 6B | Tempo, compás y compás 1 | Hecha y aprobada |
+| 7A | Piano roll | Hecha, pendiente de que el autor la apruebe |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -127,7 +128,7 @@ Para las fases siguientes:
   que la escena.
 - El primer golpe cae en el segundo 0. Para verlo caer hay que empezar en
   `t = -anticipacion`, con el audio en silencio hasta `t = 0`.
-- El audio suena un tono por encima de los golpes a propósito. No es un error.
+- El audio sonaba un tono por encima de los golpes a propósito. Desde la 7A suenan igual.
 - Los archivos que crea un trabajo y deben durar más que él se entregan con
   `Medios.publicar`, en `backend/tubos/servidor/medios.py`. También sirve para el
   bloque 4.
@@ -691,9 +692,6 @@ Para las fases siguientes:
   vista; y `transporte.ts`, el tono y la versión que se oye.
 - `construir_escena` recibe la `duracion` del audio, el `desplazo` y los `compases_previos` al
   compás 1. Calcularlos a partir de lo que marque el autor es de la 6B.
-- El audio de la demostración sigue sonando un tono por encima de sus golpes, a propósito. Al bajarla 2
-  semitonos coinciden. Con las notas en el tono original, como pide el plan, hay que decidir en 7A
-  cómo se guardan las suyas.
 
 ### 6B. Tempo, compás y compás 1
 
@@ -728,4 +726,40 @@ Para las fases siguientes:
   cambio. Las notas de 7A pueden seguir el mismo camino.
 - `Reproductor.ponerPulsos` programa los clics con el reloj del audio. Sirve de modelo para oír las
   notas en 7B.
-- Una nota sin tubo todavía hace fallar `componer_escena`. En 7A hay que dejarla fuera y contarla.
+
+### 7A. Piano roll
+
+El apartado «Notas» aparece al marcar el ritmo. Se escribe con el ratón o con el teclado, y la vista
+previa cambia con cada nota.
+
+**Medida, en Linux:**
+
+- Un vídeo a 720p60 con 16 notas escritas a mano, la mitad con el teclado: desfase máximo de 16,3 ms (el
+  límite es un fotograma, 16,7) y sin deriva.
+- Dibujar 1000 notas: mediana de 2,0 ms con toda la canción a la vista y de 1,8 ms con 10 segundos (el
+  límite es 8). Sin GPU.
+- Tras 1000 acciones al azar, deshacer hasta el principio y rehacer deja las mismas notas en cada paso.
+- Cabe en la ventana de 960×640.
+
+Lo que se decidió:
+
+- **Las notas se guardan en el tono original de la canción** y se ven donde suenan. Al transportar, las
+  notas se mueven con el audio, y `componer_escena` recibe los semitonos de la versión que se oye.
+- **El audio de la demostración ya no suena un tono por encima.** Con lo anterior, sus notas no podían
+  coincidir a la vez con el audio y con los tubos.
+- Escribir una nota justo encima de otra igual la sustituye. Mover un grupo contra un límite lo para sin
+  deformarlo.
+- La rejilla empieza en negras. También hay corcheas, semicorcheas, tresillos y libre.
+- De paso se corrigió un fallo de la 6B: con la onda ampliada y en pausa no se podía ver otro trozo.
+- El autor pidió quitar los dos anillos del tubo de Sol. Los bloques de Sol los conservan.
+
+Para las fases siguientes:
+
+- `estado/notas.ts` tiene la selección, el historial y el portapapeles. **Todo cambio de notas tiene que
+  pasar por `aplicar`**, para que se pueda deshacer. Las notas grabadas de 8A, también, de una vez.
+- Una nota es un objeto que no cambia, y la selección es un conjunto de esos objetos. Al abrir un
+  proyecto en 7C basta con dejarla vacía.
+- `escenaAlDia` espera a la escena del último cambio. La exportación ya la usa.
+- Las teclas del dibujo todavía no suenan: `mirar` ya dice cuándo se pulsa una, con `zona: "teclado"`.
+- `pruebas/casos_de_ritmo.json` es la tabla con la que se comprueba que Python y la interfaz colocan los
+  ticks en el mismo segundo.

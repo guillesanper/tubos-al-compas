@@ -5,7 +5,7 @@ import wave
 
 import numpy as np
 import pytest
-from tubos.audio.demostracion import SEMITONOS_DEL_AUDIO, crear_audio, crear_escena
+from tubos.audio.demostracion import crear_audio, crear_escena
 from tubos.audio.sintesis import MUESTRAS_POR_SEGUNDO, TUBO, Sonido, sintetizar
 from tubos.musica.tempo import CambioTempo, MapaTempo
 
@@ -69,10 +69,10 @@ def test_los_ataques_coinciden_con_los_golpes(audio):
     assert errores.max() < TOLERANCIA
 
 
-def test_cada_golpe_suena_un_tono_por_encima(audio):
+def test_cada_golpe_suena_con_su_nota(audio):
     ataques = detectar_ataques(audio)
     sonido = [nota_que_suena(audio, ataque) for ataque in ataques]
-    assert sonido == [golpe.midi + SEMITONOS_DEL_AUDIO for golpe in crear_escena().golpes]
+    assert sonido == [golpe.midi for golpe in crear_escena().golpes]
 
 
 def test_el_detector_nota_un_retraso(audio):
@@ -100,4 +100,4 @@ def test_el_audio_dura_lo_mismo_que_la_escena(audio):
 def test_el_audio_es_siempre_el_mismo(ruta):
     """Si se cambia la canción o el sonido a propósito, hay que actualizar la huella."""
     huella = hashlib.sha256(ruta.read_bytes()).hexdigest()
-    assert huella == "894a4360469fdbc27f0eaaa54a595408b15082586848f22901f37c87be09e1de"
+    assert huella == "5b184f1208b94bce1625514fa281aaff1d9a2cc1ed224276a607743335567616"

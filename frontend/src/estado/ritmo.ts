@@ -45,7 +45,7 @@ export const usarRitmo = create<Estado>()((poner, leer) => {
     const { numerador, denominador, compas_1 } = { ...preparado, ...cambios };
     poner({ preparado: { numerador, denominador, compas_1 }, error: null });
     const ritmo = { ...preparado, ...leerRitmo(), ...cambios };
-    if (completo(ritmo)) void usarProyecto.getState().ponerRitmo(ritmo);
+    if (completo(ritmo)) usarProyecto.getState().cambiarPartitura({ ritmo });
   };
   const ponerTempo = (pulsos: number, margen: number) =>
     cambiar({ negras_por_minuto: negrasPorMinuto(pulsos, leer().preparado), margen });

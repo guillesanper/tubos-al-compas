@@ -29,6 +29,7 @@ ESPERA = 30
 _TECLAS = {
     "Tab": 9,
     "Enter": 13,
+    "Escape": 27,
     " ": 32,
     "End": 35,
     "Home": 36,
@@ -36,7 +37,12 @@ _TECLAS = {
     "ArrowUp": 38,
     "ArrowRight": 39,
     "ArrowDown": 40,
+    "Delete": 46,
+    "d": 68,
+    "y": 89,
+    "z": 90,
 }
+MAYUSCULAS, CONTROL = 8, 2
 # En un navegador no hay pywebview: las funciones del puente se llaman por HTTP.
 _PUENTE_POR_HTTP = """
 window.pywebview = { api: new Proxy({}, { get: (_, metodo) =>
@@ -130,8 +136,10 @@ class Pagina:
             self.pedir("Input.dispatchMouseEvent", type="mousePressed", clickCount=vez, **raton)
             self.pedir("Input.dispatchMouseEvent", type="mouseReleased", clickCount=vez, **raton)
 
-    def teclear(self, tecla: str, veces: int = 1) -> None:
-        datos = {"key": tecla, "code": tecla if len(tecla) > 1 else "Space"}
+    def teclear(self, tecla: str, veces: int = 1, con: int = 0) -> None:
+        """`con` es MAYUSCULAS o CONTROL si se mantienen pulsadas."""
+        codigo = "Space" if tecla == " " else f"Key{tecla.upper()}"
+        datos = {"key": tecla, "code": tecla if len(tecla) > 1 else codigo, "modifiers": con}
         datos["windowsVirtualKeyCode"] = _TECLAS[tecla]
         texto = {"Enter": "\r", " ": " "}.get(tecla)
         for _ in range(veces):
