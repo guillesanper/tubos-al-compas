@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from tubos.contratos import ErrorApi, EstadoTrabajo, Trabajo
 from tubos.errores import ErrorTubos
+from tubos.rutas import temporales_sin_acceso
 from tubos.trabajos.contexto import ContextoTrabajo, TrabajoCancelado
 
 registro = logging.getLogger(__name__)
@@ -106,7 +107,10 @@ class GestorTrabajos:
     def _trabajar(self, job_id: str, entrada: _Entrada, funcion: Funcion) -> None:
         carpeta = self._temporales / job_id
         try:
-            carpeta.mkdir(parents=True)
+            try:
+                carpeta.mkdir(parents=True)
+            except OSError as fallo:
+                raise temporales_sin_acceso(self._temporales) from fallo
             contexto = ContextoTrabajo(
                 carpeta,
                 entrada.cancelado,

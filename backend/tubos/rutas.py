@@ -56,7 +56,11 @@ def crear_temporales_de_sesion(base: Path | None = None) -> Path:
     una semana sin cambios, para no tocar las de otra ventana abierta.
     """
     base = base or carpeta_datos() / "temporales"
-    base.mkdir(parents=True, exist_ok=True)
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        nueva = Path(tempfile.mkdtemp(prefix="sesion-", dir=base))
+    except OSError as fallo:
+        raise temporales_sin_acceso(base) from fallo
     limite = time.time() - _ANTIGUEDAD_MAXIMA
     for carpeta in base.glob("sesion-*"):
         try:
@@ -64,7 +68,15 @@ def crear_temporales_de_sesion(base: Path | None = None) -> Path:
                 shutil.rmtree(carpeta, ignore_errors=True)
         except OSError:
             continue
-    return Path(tempfile.mkdtemp(prefix="sesion-", dir=base))
+    return nueva
+
+
+def temporales_sin_acceso(carpeta: Path) -> ErrorTubos:
+    return ErrorTubos(
+        "temporales_sin_acceso",
+        f"No se puede escribir en la carpeta de archivos temporales, {carpeta}.",
+        "Comprueba que queda espacio en el disco y que tienes permiso para escribir en ella.",
+    )
 
 
 def buscar_programa(nombre: str) -> Path:

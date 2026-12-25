@@ -18,6 +18,16 @@ def test_borra_solo_las_sesiones_abandonadas(tmp_path):
     assert not vieja.exists()
 
 
+def test_si_no_se_puede_escribir_se_dice_donde(tmp_path):
+    # Un archivo en su sitio falla igual que una carpeta sin permiso, en cualquier sistema.
+    ocupada = tmp_path / "temporales"
+    ocupada.write_text("")
+    with pytest.raises(ErrorTubos) as fallo:
+        rutas.crear_temporales_de_sesion(ocupada)
+    assert fallo.value.codigo == "temporales_sin_acceso"
+    assert str(ocupada) in fallo.value.mensaje
+
+
 def test_un_programa_que_falta_da_una_solucion():
     with pytest.raises(ErrorTubos) as fallo:
         rutas.buscar_programa("programa-inexistente")

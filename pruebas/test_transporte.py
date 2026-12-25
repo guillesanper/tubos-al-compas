@@ -87,7 +87,7 @@ class Banco:
     """Lo que la aplicación tiene abierto, con una canción de prueba ya importada."""
 
     def __init__(self, carpeta, limite=10**9):
-        self.temporales = carpeta / "temporales de prueba"
+        self.temporales = carpeta / "Música de José, Ольга y 音楽"
         archivos = RegistroArchivos()
         self.medios = Medios(self.temporales / "medios", archivos, ServidorLocal(archivos))
         self.almacen = AlmacenAudio(self.medios, limite)
@@ -278,12 +278,61 @@ def test_dos_peticiones_iguales_a_la_vez_solo_se_calculan_una_vez(banco, ejecuci
     assert len(ejecuciones) == 1
 
 
-def test_un_resultado_danado_se_vuelve_a_crear(banco, ejecuciones):
+def test_si_se_cancela_la_primera_sigue_la_segunda(banco, ejecuciones):
+    audio = banco.importar(segundos=60)
+    primera = banco.iniciar(audio, 1, "r3")
+    while banco.gestor.consultar(primera).progreso < 0.05:
+        time.sleep(0.02)
+    segunda, tercera = (banco.iniciar(audio, 1, "r3") for _ in range(2))
+    # La que espera se cancela al momento, sin que termine la que calcula.
+    banco.gestor.cancelar(tercera)
+    assert banco.terminar(tercera).estado == "cancelado"
+    assert banco.gestor.consultar(primera).estado == "en_curso"
+    banco.gestor.cancelar(primera)
+    assert banco.terminar(primera).estado == "cancelado"
+    assert banco.terminar(segunda).error is None
+    assert len(ejecuciones) == 2
+
+
+def test_muchas_peticiones_a_la_vez_no_pierden_ni_dejan_archivos(tmp_path):
+    # Caben cuatro archivos, y hay hasta doce.
+    banco = Banco(tmp_path, limite=1_600_000)
+    try:
+        canciones = [banco.importar(sha256=letra, segundos=2) for letra in "ab"]
+        azar = np.random.default_rng(7)
+        pedidos = [
+            banco.iniciar(canciones[azar.integers(2)], int(azar.integers(1, 6)), "r2")
+            for _ in range(40)
+        ]
+        for pedido in pedidos:
+            error = banco.terminar(pedido).error
+            # Una canción se puede haber borrado para hacer sitio, y entonces se dice.
+            assert error is None or error.codigo == "audio_no_disponible"
+        banco.importar(sha256="c", segundos=2)
+        quedan = {guardado.ruta for guardado in banco.almacen._guardados.values()}
+        assert set(banco.archivos()) == quedan
+        assert sum(ruta.stat().st_size for ruta in quedan) <= 1_600_000
+    finally:
+        banco.gestor.cerrar()
+
+
+def test_la_carpeta_sin_permiso_da_una_solucion(banco):
+    audio = banco.importar()
+    banco.gestor._temporales = banco.medios.buscar(audio)
+    trabajo = banco.terminar(banco.iniciar(audio, 2, "r2"))
+    assert trabajo.error.codigo == "temporales_sin_acceso"
+
+
+@pytest.mark.parametrize("dano", ["cambiado", "a medias", "borrado"])
+def test_un_resultado_danado_se_vuelve_a_crear(banco, ejecuciones, dano):
     audio = banco.importar()
     primero = banco.transportar(audio, 2, "r2")
     ruta = banco.medios.buscar(primero["audio"])
     bueno = ruta.read_bytes()
-    ruta.write_bytes(bueno[:-1000] + bytes(1000))
+    if dano == "borrado":
+        ruta.unlink()
+    else:
+        ruta.write_bytes(bueno[:-1000] + (bytes(1000) if dano == "cambiado" else b""))
     segundo = banco.transportar(audio, 2, "r2")
     assert len(ejecuciones) == 2
     assert banco.medios.buscar(segundo["audio"]).read_bytes() == bueno
@@ -362,6 +411,19 @@ def test_lo_que_se_esta_usando_no_se_borra(tmp_path):
         assert len(banco.archivos()) == 1
     finally:
         banco.gestor.cerrar()
+
+
+@pytest.mark.parametrize("parte", [0, 50])
+def test_si_la_cancion_guardada_se_estropea_hay_un_error(banco, parte):
+    audio = banco.importar()
+    ruta = banco.medios.buscar(audio)
+    contenido = ruta.read_bytes()
+    ruta.write_bytes(contenido[: len(contenido) * parte // 100])
+    trabajo = banco.terminar(banco.iniciar(audio, 2, "r2"))
+    assert trabajo.error.codigo == "transporte_incompleto"
+    ruta.unlink()
+    trabajo = banco.terminar(banco.iniciar(audio, 2, "r2"))
+    assert trabajo.error.codigo == "audio_no_disponible"
 
 
 def test_no_se_transporta_un_resultado(banco):
