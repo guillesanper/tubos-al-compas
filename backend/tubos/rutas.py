@@ -80,6 +80,17 @@ def crear_temporales_de_sesion(base: Path | None = None) -> Path:
     return nueva
 
 
+def llevar_lo_temporal_a(carpeta: Path) -> None:
+    """Desde ahora, este programa y los que abra dejan ahí sus archivos temporales.
+
+    WebView2 guarda el perfil y lo que descarga en la carpeta temporal de Windows. Si la
+    aplicación se cierra mal, nadie lo borraría. En la de la sesión se limpia con lo demás.
+    """
+    carpeta.mkdir(parents=True, exist_ok=True)
+    os.environ.update(TEMP=str(carpeta), TMP=str(carpeta), TMPDIR=str(carpeta))
+    tempfile.tempdir = str(carpeta)
+
+
 def temporales_sin_acceso(carpeta: Path) -> ErrorTubos:
     return ErrorTubos(
         "temporales_sin_acceso",

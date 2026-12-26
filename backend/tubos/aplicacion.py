@@ -22,6 +22,7 @@ from tubos.rutas import (
     carpeta_frontend,
     crear_temporales_de_sesion,
     empaquetada,
+    llevar_lo_temporal_a,
 )
 from tubos.servidor import Medios, RegistroArchivos, ServidorLocal
 from tubos.trabajos import GestorTrabajos
@@ -58,6 +59,7 @@ def abrir(solo_comprobar: bool = False) -> bool:
     archivos.registrar_carpeta("app", frontend)
     servidor = ServidorLocal(archivos)
     temporales = crear_temporales_de_sesion()
+    llevar_lo_temporal_a(temporales / "navegador")
     trabajos = GestorTrabajos(temporales)
     medios = Medios(temporales / "medios", archivos, servidor)
 

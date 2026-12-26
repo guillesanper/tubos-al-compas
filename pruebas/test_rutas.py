@@ -1,4 +1,7 @@
 import os
+import subprocess
+import sys
+import tempfile
 import time
 
 import pytest
@@ -26,6 +29,18 @@ def test_si_no_se_puede_escribir_se_dice_donde(tmp_path):
         rutas.crear_temporales_de_sesion(ocupada)
     assert fallo.value.codigo == "temporales_sin_acceso"
     assert str(ocupada) in fallo.value.mensaje
+
+
+def test_lo_temporal_de_otros_programas_va_a_la_sesion(tmp_path, monkeypatch):
+    for nombre in ("TEMP", "TMP", "TMPDIR"):
+        monkeypatch.setenv(nombre, "otra")
+    monkeypatch.setattr(tempfile, "tempdir", None)
+    carpeta = tmp_path / "sesión" / "navegador"
+    rutas.llevar_lo_temporal_a(carpeta)
+    assert tempfile.gettempdir() == str(carpeta)
+    orden = [sys.executable, "-c", "import tempfile; print(ascii(tempfile.gettempdir()))"]
+    hijo = subprocess.run(orden, capture_output=True, text=True, check=True).stdout
+    assert hijo.strip() == ascii(str(carpeta))
 
 
 def test_un_programa_que_falta_da_una_solucion():
