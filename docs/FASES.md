@@ -36,7 +36,8 @@ se entrega al autor el texto de relevo.
 | 7D | Notas sin tubo | Hecha y aprobada |
 | 8A | Grabar tocando con las teclas | Hecha y aprobada |
 | 8B | Importar y exportar MIDI | Hecha y aprobada |
-| 9 | Imagen de fondo | Hecha, pendiente de que el autor la apruebe |
+| 9 | Imagen de fondo | Hecha y aprobada |
+| 10 | Pruebas en Windows, guía y MSI | Construida. Falta que el autor haga un vídeo suyo |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -1023,5 +1024,25 @@ Para las fases siguientes:
 - La interfaz nombra la imagen por su `id`, que es el SHA-256 de la preparada. Python solo guarda las que ha preparado.
 - `AjustesVista.imagen` lleva la imagen decodificada y su velo. `piezas.ts` la dibuja una vez y no en cada fotograma.
 - El vídeo usa el rango de color completo. Para comparar un fotograma está `leer_fotograma`, en `herramientas/exportacion.py`.
-- En Actions, `uv run pytest` tarda 13 minutos y medio en Windows y su límite es 15. Si se añaden más pruebas de vídeo,
-  conviene partirlo en dos pasos.
+
+### 10. Cierre
+
+Trabajo en: `herramientas`, `pruebas` y `docs`.
+
+- Recorrido completo en Windows con la aplicación empaquetada: canción, notas, imagen, guardado y vídeo.
+- [Guía de uso](GUIA.md) y prueba manual 4.17.
+
+**Terminada si:** el autor crea de principio a fin el vídeo de una canción suya con el MSI instalado.
+
+`herramientas/principio_a_fin.py` hace lo que haría el autor, solo con la interfaz: abre una canción en Re mayor que no
+cabe en los tubos, ajusta el tempo con dos marcas, escribe la melodía, cambia al mejor tono, pone una foto y guarda.
+Después borra la canción y la foto, cierra la aplicación, abre el proyecto, exporta a 1080p60 y mide el vídeo.
+
+**En Linux**, con los diálogos simulados: están las 32 notas y el desfase máximo es de 14,7 ms (el límite es 16,7), con la
+canción transportada. **En Windows** está por comprobar.
+
+Para las fases siguientes:
+
+- El piano roll enseña lo que hay alrededor del cursor. Después de marcar el final de la canción hay que volver al
+  principio para escribir allí.
+- En Actions, las pruebas de la pantalla van en un paso aparte en Windows: todas juntas tardaban 13 minutos y medio de 15.

@@ -17,6 +17,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 from exportacion import analizar_video, decodificar, leer_fotograma, medir_retraso
+from gestos import (
+    arrastrar,
+    escribir_tempo,
+    esperar_piano_roll,
+    pulsar_nota,
+    punto_del_piano_roll,
+    situar,
+)
 from imagenes_de_prueba import crear_imagen
 from mido import Message, MetaMessage, MidiFile, MidiTrack
 from pantalla import (
@@ -29,6 +37,7 @@ from pantalla import (
     servir_aplicacion,
 )
 from PIL import Image
+from principio_a_fin import FONDO_MINIMO, MELODIA, VECES, crear_proyecto, exportar_proyecto
 from tubos.api import puente as modulo_puente
 from tubos.api.puente import Puente
 from tubos.audio import transporte
@@ -579,9 +588,9 @@ def test_cabe_en_una_ventana_pequena(aplicacion, ancho, alto):
         app.destinos.append(app.carpeta / ("Sin_espacios_" * 12 + ".wav"))
         pagina.pulsar("Guardar el audio transportado…")
         pagina.esperar_texto("Audio guardado")
-        _escribir_tempo(pagina, "97,3")
-        _esperar_piano_roll(pagina)
-        _pulsar_nota(pagina, 1, 61)
+        escribir_tempo(pagina, "97,3")
+        esperar_piano_roll(pagina)
+        pulsar_nota(pagina, 1, 61)
         pagina.esperar_texto("Hay 1 nota sin tubo")
         pagina.evaluar("document.querySelector('details').open = true")
         fuera = pagina.evaluar("""[...document.querySelectorAll("main *")]
@@ -773,40 +782,18 @@ def _crear_golpes(app, segundos, retraso):
     return ruta
 
 
-def _situar(pagina, segundos):
-    """Pone el cursor en ese instante, de 10 en 10 ms, como quien amplía y usa las flechas."""
-    marco = "document.querySelector('.marco')"
-    x, y, ancho, desde, total = pagina.evaluar(f"""(() => {{
-      {marco}.scrollIntoView({{ block: "center" }});
-      const r = {marco}.getBoundingClientRect();
-      return [r.x, r.y + r.height / 2, r.width, 0, Number({marco}.ariaValueMax)];
-    }})()""")
-    raton = {"x": x + ancho * segundos / total, "y": y, "button": "left", "clickCount": 1}
-    pagina.pedir("Input.dispatchMouseEvent", type="mousePressed", **raton)
-    pagina.pedir("Input.dispatchMouseEvent", type="mouseReleased", **raton)
-    aqui = f"Number({marco}.ariaValueNow)"
-    pagina.esperar(f"Math.abs({aqui} - {segundos}) < {2 * total / ancho + 0.01}")
-    pasos = round((segundos - pagina.evaluar(aqui)) / 0.01)
-    pagina.teclear("ArrowRight" if pasos > 0 else "ArrowLeft", abs(pasos))
-    pagina.esperar(f"Math.abs({aqui} - {segundos}) < 0.0061")
-
-
-def _escribir_tempo(pagina, tempo):
-    pagina.escribir("Pulsos por minuto", tempo)
-
-
 def test_el_metronomo_coincide_con_la_cuadricula(aplicacion):
     """Los golpes de la canción van justo a mitad de cada pulso: así se distinguen los clics."""
     app, pagina = aplicacion, aplicacion.pagina
     app.grabar()
     app.abrir(_crear_golpes(app, 240, PULSO / 2))
-    _situar(pagina, COMPAS_1)
+    situar(pagina, COMPAS_1)
     pagina.pulsar("El compás 1 empieza aquí")
-    _escribir_tempo(pagina, "97,3")
+    escribir_tempo(pagina, "97,3")
     pagina.pulsar("Metrónomo sobre la canción. No sale en el vídeo.")
     marcado = pagina.evaluar("Number(document.querySelector('.marco').ariaValueNow)")
     for desde in (0.2, 233):
-        _situar(pagina, desde)
+        situar(pagina, desde)
         pagina.evaluar("window.grabado.length = 0")
         pagina.pulsar("Reproducir la canción")
         time.sleep(5)
@@ -842,17 +829,17 @@ def test_se_ajusta_el_tempo_marcando_compases(aplicacion, monkeypatch):
     monkeypatch.setattr(modulo_puente, "componer_escena", componer)
     app.abrir(_crear_golpes(app, 240, 0))
     assert "Reproduce la canción y pulsa «Marcar el ritmo»" in pagina.texto()
-    _escribir_tempo(pagina, "97")
+    escribir_tempo(pagina, "97")
     pagina.esperar_texto("Tempo aproximado")
-    _situar(pagina, COMPAS_1)
+    situar(pagina, COMPAS_1)
     pagina.pulsar("El compás 1 empieza aquí")
 
     ultimo = COMPAS_1 + 96 * 4 * PULSO
-    _situar(pagina, ultimo)
+    situar(pagina, ultimo)
     pagina.pulsar("Aquí empieza otro compás")
     pagina.esperar_texto("todavía no se sabe cuántos compases")
     for compases in (30, 96):
-        _situar(pagina, COMPAS_1 + compases * 4 * PULSO)
+        situar(pagina, COMPAS_1 + compases * 4 * PULSO)
         antes = len(ritmos)
         pagina.pulsar("Aquí empieza otro compás")
         fin = time.monotonic() + 10
@@ -886,40 +873,11 @@ def test_marcar_el_ritmo_con_el_raton_y_con_el_teclado(aplicacion):
     valor = "document.querySelector('.tempo input').value"
     # Lo que tarda cada orden se suma al medio segundo.
     assert 80 < float(pagina.evaluar(valor).replace(",", ".")) <= 121
-    _escribir_tempo(pagina, "mucho")
+    escribir_tempo(pagina, "mucho")
     pagina.esperar_texto("Escribe un número entre 20 y 300.")
     pagina.pulsar("6/8")
     pagina.pulsar("Metrónomo sobre la canción. No sale en el vídeo.")
     pagina.pulsar("Pausar la canción")
-
-
-def _esperar_piano_roll(pagina):
-    """Hasta que está dibujado: antes, un lienzo mide 150 píxeles de alto."""
-    pagina.esperar("document.querySelector('.piano-roll canvas')?.height > 300")
-
-
-def _punto_del_piano_roll(pagina, segundos, midi):
-    """Con la vista del principio: los 10 primeros segundos y Mi5 en la fila de arriba."""
-    x, y, ancho = pagina.evaluar("""(() => {
-      const marco = document.querySelector(".piano-roll");
-      marco.scrollIntoView({ block: "center" });
-      const r = marco.getBoundingClientRect();
-      return [r.x, r.y, r.width];
-    })()""")
-    return {"x": x + 56 + segundos / 10 * (ancho - 56), "y": y + 40 + (76 - midi) * 18 + 9}
-
-
-def _arrastrar(pagina, desde, hasta, boton="left", con=0):
-    comun = {"button": boton, "clickCount": 1, "modifiers": con}
-    pagina.pedir("Input.dispatchMouseEvent", type="mousePressed", **desde, **comun)
-    if hasta != desde:
-        pagina.pedir("Input.dispatchMouseEvent", type="mouseMoved", buttons=1, **hasta, **comun)
-    pagina.pedir("Input.dispatchMouseEvent", type="mouseReleased", **hasta, **comun)
-
-
-def _pulsar_nota(pagina, segundos, midi, **opciones):
-    punto = _punto_del_piano_roll(pagina, segundos, midi)
-    _arrastrar(pagina, punto, punto, **opciones)
 
 
 def test_un_video_con_las_notas_escritas_a_mano_va_sincronizado(aplicacion):
@@ -937,16 +895,16 @@ def test_un_video_con_las_notas_escritas_a_mano_va_sincronizado(aplicacion):
         archivo.writeframes(onda.tobytes())
     app.abrir(ruta)
     assert "Marca antes el ritmo" in pagina.texto()
-    _escribir_tempo(pagina, "97")
+    escribir_tempo(pagina, "97")
     pagina.evaluar("document.querySelector('.marco').focus()")
     pagina.teclear("Home")
     pagina.teclear("ArrowRight", 50)
     pagina.pulsar("El compás 1 empieza aquí")
     pagina.esperar_texto("Todavía no hay notas")
-    _esperar_piano_roll(pagina)
+    esperar_piano_roll(pagina)
 
     for i, midi in enumerate(alturas[:8]):
-        _pulsar_nota(pagina, silencio + (i + 0.5) * pulso, midi)
+        pulsar_nota(pagina, silencio + (i + 0.5) * pulso, midi)
         pagina.esperar_texto(f"{i + 1} nota")
     pagina.teclear("Escape")
     anterior = alturas[7]
@@ -958,7 +916,7 @@ def test_un_video_con_las_notas_escritas_a_mano_va_sincronizado(aplicacion):
         pagina.esperar_texto(f"{i} notas")
         anterior = midi
     # Una nota de más, sin tubo: se avisa y no sale.
-    _pulsar_nota(pagina, silencio + 0.5 * pulso, 61)
+    pulsar_nota(pagina, silencio + 0.5 * pulso, 61)
     pagina.esperar("document.body.innerText.split('Hay 1 nota sin tubo').length === 3")
 
     if captura := os.environ.get("TUBOS_CAPTURAS"):
@@ -998,10 +956,10 @@ def test_una_melodia_en_re_mayor_se_arregla_con_un_boton(aplicacion, monkeypatch
         archivo.setparams((1, 2, FRECUENCIA, 0, "NONE", ""))
         archivo.writeframes(onda.tobytes())
     app.abrir(ruta)
-    _escribir_tempo(pagina, "60")
-    _esperar_piano_roll(pagina)
+    escribir_tempo(pagina, "60")
+    esperar_piano_roll(pagina)
     for i, midi in enumerate(alturas):
-        _pulsar_nota(pagina, i + 0.5, midi)
+        pulsar_nota(pagina, i + 0.5, midi)
         pagina.esperar_texto(f"{i + 1} nota")
     pagina.esperar_texto("Hay 3 notas sin tubo")
     assert "Con −2 semitonos caben todas." in pagina.texto()
@@ -1031,10 +989,10 @@ def test_una_melodia_en_re_mayor_se_arregla_con_un_boton(aplicacion, monkeypatch
 def test_anadir_y_quitar_tubos(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.abrir()
-    _escribir_tempo(pagina, "60")
-    _esperar_piano_roll(pagina)
+    escribir_tempo(pagina, "60")
+    esperar_piano_roll(pagina)
     for i, midi in enumerate((61, 74)):
-        _pulsar_nota(pagina, i + 0.5, midi)
+        pulsar_nota(pagina, i + 0.5, midi)
         pagina.esperar_texto(f"{i + 1} nota")
     pagina.esperar_texto("Hay 2 notas sin tubo")
     antes = _dibujo(pagina)
@@ -1108,28 +1066,28 @@ def test_editar_deshacer_y_rehacer_en_la_pantalla(aplicacion, monkeypatch):
             time.sleep(0.02)
 
     app.abrir()
-    _escribir_tempo(pagina, "60")
-    _esperar_piano_roll(pagina)
-    _pulsar_nota(pagina, 1.5, 67)
+    escribir_tempo(pagina, "60")
+    esperar_piano_roll(pagina)
+    pulsar_nota(pagina, 1.5, 67)
     esperar((480, 67, 480))
 
     def en(segundos, midi):
-        return _punto_del_piano_roll(pagina, segundos, midi)
+        return punto_del_piano_roll(pagina, segundos, midi)
 
-    _arrastrar(pagina, en(1.5, 67), en(3.5, 65))
+    arrastrar(pagina, en(1.5, 67), en(3.5, 65))
     esperar((1440, 65, 480))
-    _arrastrar(pagina, en(3.98, 65), en(5.1, 65))
+    arrastrar(pagina, en(3.98, 65), en(5.1, 65))
     esperar((1440, 65, 960))
     pagina.teclear("d", con=CONTROL)
     esperar((1440, 65, 960), (2400, 65, 960))
-    _arrastrar(pagina, en(2.5, 70), en(7.5, 60), con=MAYUSCULAS)
+    arrastrar(pagina, en(2.5, 70), en(7.5, 60), con=MAYUSCULAS)
     pagina.esperar_texto("2 notas elegidas")
     pagina.teclear("ArrowUp", con=CONTROL)
     esperar((1440, 77, 960), (2400, 77, 960))
     pagina.teclear("z", 2, con=CONTROL)
     esperar((1440, 65, 960))
     # Al subir de octava, la vista ha subido una fila.
-    _pulsar_nota(pagina, 3.5, 64, boton="right")
+    pulsar_nota(pagina, 3.5, 64, boton="right")
     esperar()
     pagina.teclear("z", 4, con=CONTROL)
     pagina.esperar("""[...document.querySelectorAll("button")]
@@ -1137,7 +1095,7 @@ def test_editar_deshacer_y_rehacer_en_la_pantalla(aplicacion, monkeypatch):
     esperar()
     pagina.pulsar("Rehacer")
     esperar((480, 67, 480))
-    _pulsar_nota(pagina, 1.5, 66)
+    pulsar_nota(pagina, 1.5, 66)
     pagina.esperar_texto("1 nota elegida")
     pagina.teclear("Delete")
     esperar()
@@ -1146,7 +1104,7 @@ def test_editar_deshacer_y_rehacer_en_la_pantalla(aplicacion, monkeypatch):
 def test_ampliada_y_en_pausa_se_puede_ver_otro_trozo(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.abrir()
-    _escribir_tempo(pagina, "60")
+    escribir_tempo(pagina, "60")
     pagina.pulsar("Acercar")
     pagina.pulsar("Acercar")
     for nombre in ("Trozo que se ve", "Trozo del piano roll que se ve"):
@@ -1171,12 +1129,12 @@ def _preparar_ensayo(app, tempo):
     pagina = app.pagina
     app.grabar()
     app.abrir(_crear_golpes(app, 12, PULSO / 2))
-    _escribir_tempo(pagina, tempo)
+    escribir_tempo(pagina, tempo)
     pagina.evaluar("document.querySelector('.marco').focus()")
     pagina.teclear("Home")
     pagina.teclear("ArrowRight", 40)
     pagina.pulsar("El compás 1 empieza aquí")
-    _esperar_piano_roll(pagina)
+    esperar_piano_roll(pagina)
     pagina.evaluar("document.querySelector('.herramientas select').focus()")
     pagina.teclear("ArrowDown", 2)
     pagina.evaluar("document.querySelector('.piano-roll').focus()")
@@ -1217,10 +1175,10 @@ def test_repetir_un_trozo_50_veces_no_acumula_desfase(aplicacion):
     pagina.teclear("Enter")
     pagina.esperar_texto("1 nota.")
     # Dos pulsos de un cuarto de segundo, arrastrando por la regla.
-    desde, hasta = (_punto_del_piano_roll(pagina, COMPAS_1 + t, 76) for t in (0.05, 0.45))
+    desde, hasta = (punto_del_piano_roll(pagina, COMPAS_1 + t, 76) for t in (0.05, 0.45))
     for punto in (desde, hasta):
         punto["y"] -= 40
-    _arrastrar(pagina, desde, hasta)
+    arrastrar(pagina, desde, hasta)
     pagina.esperar_texto("Se repite desde el compás 1, pulso 1, hasta el compás 1, pulso 3.")
     _borrar_grabado(pagina)
     pagina.pulsar("Reproducir en el piano roll")
@@ -1271,8 +1229,8 @@ def test_el_piano_suena_al_pulsarlo_y_las_notas_al_ponerlas(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.grabar()
     app.abrir(_crear_golpes(app, 12, PULSO / 2))
-    _escribir_tempo(pagina, "60")
-    _esperar_piano_roll(pagina)
+    escribir_tempo(pagina, "60")
+    esperar_piano_roll(pagina)
 
     def medir(accion):
         pagina.evaluar("window.grabado.length = 0")
@@ -1286,14 +1244,14 @@ def test_el_piano_suena_al_pulsarlo_y_las_notas_al_ponerlas(aplicacion):
         espectro = np.abs(np.fft.rfft(trozo * np.hanning(len(trozo)), 1 << 18))
         return round(69 + 12 * np.log2(np.argmax(espectro) * FRECUENCIA / (1 << 18) / 440), 1)
 
-    tecla = _punto_del_piano_roll(pagina, 0, 69)
+    tecla = punto_del_piano_roll(pagina, 0, 69)
     tecla["x"] -= 40
     # La primera despierta el sonido.
-    _arrastrar(pagina, tecla, tecla)
+    arrastrar(pagina, tecla, tecla)
     time.sleep(1.2)
-    assert medir(lambda: _arrastrar(pagina, tecla, tecla)) == 69
+    assert medir(lambda: arrastrar(pagina, tecla, tecla)) == 69
     time.sleep(0.5)
-    assert medir(lambda: _pulsar_nota(pagina, 2.5, 72)) == 72
+    assert medir(lambda: pulsar_nota(pagina, 2.5, 72)) == 72
     time.sleep(0.5)
     assert medir(lambda: pagina.teclear("ArrowUp")) == 73
     time.sleep(0.5)
@@ -1390,9 +1348,9 @@ def test_grabar_una_melodia_y_deshacerla(aplicacion, monkeypatch):
     app, pagina = aplicacion, aplicacion.pagina
     listas = _espiar_notas(monkeypatch)
     app.abrir()
-    _escribir_tempo(pagina, "120")
-    _esperar_piano_roll(pagina)
-    _pulsar_nota(pagina, 5.1, 60)
+    escribir_tempo(pagina, "120")
+    esperar_piano_roll(pagina)
+    pulsar_nota(pagina, 5.1, 60)
     pagina.esperar_texto("1 nota.")
     antes = listas[-1]
 
@@ -1444,8 +1402,8 @@ def test_grabar_una_melodia_y_deshacerla(aplicacion, monkeypatch):
 def test_medir_el_retraso_al_tocar(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.abrir()
-    _escribir_tempo(pagina, "120")
-    _esperar_piano_roll(pagina)
+    escribir_tempo(pagina, "120")
+    esperar_piano_roll(pagina)
     pagina.evaluar("document.querySelectorAll('.ayuda').forEach((e) => (e.open = true))")
     pagina.pulsar("Medir el retraso")
     empieza = time.monotonic()
@@ -1489,13 +1447,13 @@ def test_exportar_e_importar_midi_devuelve_las_mismas_notas(
     listas = _espiar_notas(monkeypatch)
     app.abrir()
     pagina.pulsar(compas)
-    _escribir_tempo(pagina, tempo)
+    escribir_tempo(pagina, tempo)
     # El compás 1, a los dos segundos: queda sitio para la anacrusa.
     pagina.evaluar("document.querySelector('.marco').focus()")
     pagina.teclear("Home")
     pagina.teclear("ArrowRight", 200)
     pagina.pulsar("El compás 1 empieza aquí")
-    _esperar_piano_roll(pagina)
+    esperar_piano_roll(pagina)
     if semitonos:
         app.transportar(semitonos)
     assert not pagina.esta("Exportar MIDI…")
@@ -1524,12 +1482,12 @@ def test_exportar_e_importar_midi_devuelve_las_mismas_notas(
     pagina.esperar_texto("Elegir canción…")
     app.abrir(app.carpeta / "Canción de prueba.wav")
     pagina.pulsar(compas)
-    _escribir_tempo(pagina, tempo)
+    escribir_tempo(pagina, tempo)
     pagina.evaluar("document.querySelector('.marco').focus()")
     pagina.teclear("Home")
     pagina.teclear("ArrowRight", 200)
     pagina.pulsar("El compás 1 empieza aquí")
-    _esperar_piano_roll(pagina)
+    esperar_piano_roll(pagina)
     if semitonos:
         app.transportar(semitonos)
     _importar_midi(app, ruta)
@@ -1572,10 +1530,10 @@ def test_importar_midi_eligiendo_la_pista(aplicacion, monkeypatch):
     app, pagina = aplicacion, aplicacion.pagina
     listas = _espiar_notas(monkeypatch)
     app.abrir()
-    _escribir_tempo(pagina, "120")
-    _esperar_piano_roll(pagina)
-    _pulsar_nota(pagina, 0.1, 60)
-    _pulsar_nota(pagina, 5.1, 72)
+    escribir_tempo(pagina, "120")
+    esperar_piano_roll(pagina)
+    pulsar_nota(pagina, 0.1, 60)
+    pulsar_nota(pagina, 5.1, 72)
     pagina.esperar_texto("2 notas.")
     antes = listas[-1]
     ruta = _crear_grupo(app.carpeta / "Grupo.mid")
@@ -1640,9 +1598,9 @@ def test_un_midi_danado_se_explica_y_no_cambia_nada(aplicacion, monkeypatch):
     app, pagina = aplicacion, aplicacion.pagina
     listas = _espiar_notas(monkeypatch)
     app.abrir()
-    _escribir_tempo(pagina, "120")
-    _esperar_piano_roll(pagina)
-    _pulsar_nota(pagina, 0.1, 60)
+    escribir_tempo(pagina, "120")
+    esperar_piano_roll(pagina)
+    pulsar_nota(pagina, 0.1, 60)
     pagina.esperar_texto("1 nota.")
     antes = listas[-1]
     ruta = _crear_grupo(app.carpeta / "Entero.mid")
@@ -1679,8 +1637,8 @@ def test_un_midi_danado_se_explica_y_no_cambia_nada(aplicacion, monkeypatch):
 def test_importar_todas_las_notas_que_se_admiten_no_bloquea(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.abrir(app.crear_cancion(segundos=30))
-    _escribir_tempo(pagina, "300")
-    _esperar_piano_roll(pagina)
+    escribir_tempo(pagina, "300")
+    esperar_piano_roll(pagina)
     muchas = [
         Message(clase, note=48 + i % 30, time=12 if clase == "note_off" else 0)
         for i in range(5000)
@@ -1719,8 +1677,8 @@ def _escribir_melodia(app):
     pagina = app.pagina
     app.abrir()
     app.transportar(2)
-    _escribir_tempo(pagina, "97,3")
-    _esperar_piano_roll(pagina)
+    escribir_tempo(pagina, "97,3")
+    esperar_piano_roll(pagina)
     pagina.evaluar("document.querySelector('.piano-roll').focus()")
     for i in range(2):
         pagina.teclear("Enter")
@@ -1738,7 +1696,7 @@ _DIBUJO = "document.querySelector('.reproductor canvas').toDataURL()"
 
 def _dibujo(pagina):
     """La vista previa con bloques cayendo, cuando ha dejado de cambiar."""
-    _situar(pagina, 0.5)
+    situar(pagina, 0.5)
     anterior = None
     fin = time.monotonic() + 30
     while (actual := pagina.evaluar(_DIBUJO)) != anterior:
@@ -1980,3 +1938,28 @@ def test_el_video_lleva_la_misma_imagen_que_la_vista_previa(aplicacion, via, fon
         # Ni más clara ni más oscura, ni de otro color; lo demás se pierde al comprimir.
         assert sesgo < 1.5
         assert diferencia.mean() < maxima
+
+
+def test_el_video_de_una_cancion_propia_de_principio_a_fin(aplicacion):
+    """Canción, ritmo, notas, tono, imagen, guardar, cerrar, volver a abrir y exportar."""
+    app, pagina = aplicacion, aplicacion.pagina
+    colas = {
+        "Elegir canción…": app.canciones,
+        "Elegir imagen…": app.imagenes,
+        "Abrir proyecto…": app.proyectos,
+    }
+
+    def elegir(boton, ruta):
+        colas.get(boton, app.destinos).append(ruta)
+        pagina.pulsar(boton)
+
+    proyecto = crear_proyecto(pagina, elegir, app.carpeta)
+    _capturar_si_se_pide(pagina, "principio-a-fin.png")
+    # Como al abrir la aplicación otro día: de la sesión anterior solo queda el archivo.
+    cargar(pagina, app.direccion)
+    video = exportar_proyecto(pagina, elegir, proyecto)
+    print(describir(video.medida))
+    assert video.medida.fallos == []
+    assert len(video.medida.desfases) == len(MELODIA) * VECES
+    assert video.variedad > FONDO_MINIMO
+    assert video.segundos == pytest.approx(video.previstos, abs=1 / 60 + 0.001)

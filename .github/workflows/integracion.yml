@@ -71,7 +71,10 @@ jobs:
         run: ./preparar.ps1
       - run: npm.cmd --prefix frontend test
         timeout-minutes: 5
-      - run: uv run pytest
+      # En dos partes: todas seguidas rozan el límite.
+      - run: uv run pytest --ignore pruebas/test_pantalla.py
+        timeout-minutes: 15
+      - run: uv run pytest pruebas/test_pantalla.py
         timeout-minutes: 15
       - name: Medir el tono, el desfase y el volumen del transporte
         timeout-minutes: 5

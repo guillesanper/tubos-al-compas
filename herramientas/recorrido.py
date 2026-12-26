@@ -5,8 +5,9 @@
 También sirve su acceso directo. Importa una canción, la transporta, la guarda y la exporta
 en vídeo con una imagen de fondo, con los diálogos de Windows y en una carpeta con espacios y
 tildes. Exporta las notas a un archivo MIDI y las vuelve a importar. Guarda el proyecto, termina
-la aplicación a la fuerza con cambios sin guardar y los recupera. Después cierra la ventana a
-mitad de un transporte. Termina con error si algo no sale bien.
+la aplicación a la fuerza con cambios sin guardar y los recupera. Antes cierra la ventana a
+mitad de un transporte. Al final crea de principio a fin el vídeo de otra canción y mide si va
+con la música. Termina con error si algo no sale bien.
 """
 
 import argparse
@@ -32,7 +33,9 @@ from escena_larga import crear_cancion
 from exportacion import analizar_video, leer_fotograma, variedad_del_fondo
 from imagenes_de_prueba import crear_imagen
 from pantalla import Pagina, conectar
+from principio_a_fin import FONDO_MINIMO, MELODIA, VECES, Elegir, crear_proyecto, exportar_proyecto
 from tubos.rutas import buscar_programa, carpeta_datos
+from verificar_sincronia import describir
 
 NOMBRE = "TubosAlCompas.exe"
 _DIRECTIVA = r"SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
@@ -292,6 +295,40 @@ def _guardados(pagina: Pagina) -> list[str]:
     return pagina.evaluar("[...document.querySelectorAll('.guardado')].map(x => x.innerText)")
 
 
+def _de_principio_a_fin(ruta: Path, carpeta: Path) -> None:
+    """El vídeo de una canción propia, en dos días: entre medias se cierra la aplicación."""
+    clase = carpeta / "Vídeos de la señorita Begoña"
+    clase.mkdir()
+
+    @contextmanager
+    def abierta() -> Iterator[tuple[Pagina, Elegir]]:
+        with aplicacion(ruta) as (proceso, pagina):
+
+            def elegir(boton: str, archivo: Path) -> None:
+                pagina.pulsar(boton)
+                ventanas.elegir_archivo(proceso.pid, str(archivo))
+
+            yield pagina, elegir
+            bien(pagina.errores == [], f"No hay errores en la página {pagina.errores or ''}")
+            cerrar(proceso)
+
+    with abierta() as (pagina, elegir):
+        inicio = time.monotonic()
+        proyecto = crear_proyecto(pagina, elegir, clase)
+        bien(True, f"Crea un proyecto entero en {time.monotonic() - inicio:.0f} s")
+    with abierta() as (pagina, elegir):
+        inicio = time.monotonic()
+        video = exportar_proyecto(pagina, elegir, proyecto)
+        bien(True, f"Otro día lo abre y lo exporta a 1080p60 en {time.monotonic() - inicio:.0f} s")
+    print(describir(video.medida))
+    bien(not video.medida.fallos, "El vídeo va con la música")
+    bien(len(video.medida.desfases) == len(MELODIA) * VECES, "Están todas las notas")
+    bien(abs(video.segundos - video.previstos) < 0.02, f"Dura {video.segundos:.2f} s")
+    bien(video.variedad > FONDO_MINIMO, f"Lleva la foto: varía {video.variedad:.0f} niveles")
+    esperados = {proyecto, proyecto.with_suffix(".mp4")}
+    bien(set(clase.iterdir()) == esperados, "Solo quedan el proyecto y el vídeo")
+
+
 def recorrer(ruta: Path, carpeta: Path) -> None:
     musica = carpeta / "Música de 3.º año, José"
     musica.mkdir()
@@ -404,6 +441,7 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
         bien(not nuevo.strip(), f"No anota fallos en el registro\n{nuevo}")
     foto.unlink()
     _recuperar(ruta, proyecto, foto, dibujo)
+    _de_principio_a_fin(ruta, carpeta)
 
 
 def principal() -> int:

@@ -1,7 +1,8 @@
-# Pruebas manuales de la fase 0
+# Pruebas manuales
 
 Pasos para comprobar en un Windows 11 de verdad lo que no se puede comprobar solo. No hace
-falta conocer el código. Todo junto lleva alrededor de una hora.
+falta conocer el código. Todo junto lleva alrededor de dos horas. Si solo vas a hacer una, que sea la 4.17: es la que
+cierra la fase 1. Cómo se usa la aplicación está en la [guía](GUIA.md).
 
 Hace falta:
 
@@ -43,7 +44,7 @@ No lo desactives solo para esto, porque puede que no se pueda volver a activar.
 1. Abre el menú Inicio, escribe «Tubos» y abre **Tubos al compás**.
 
 **Resultado esperado:** en unos segundos se abre la ventana, con la versión arriba a la derecha y sin
-ninguna ventana negra detrás. Hay dos apartados: «Canción» y «Programas de audio y vídeo». La ventana cabe entera en la pantalla y las letras se ven nítidas. Si
+ninguna ventana negra detrás. Están los botones del proyecto y dos apartados: «Canción» y «Programas de audio y vídeo». La ventana cabe entera en la pantalla y las letras se ven nítidas. Si
 Windows está al 125 % o al 150 % (**Configuración**, **Pantalla**, **Escala**), apunta si se sale por
 abajo.
 
@@ -307,6 +308,19 @@ van a tu tempo. Si algo se queda fuera, dice cuántas notas son y por qué. La f
 tocar nada, o subiendo un poco el control. El vídeo lleva la imagen que había al empezar, igual que en la vista previa.
 El proyecto se abre con la misma imagen y el mismo ajuste, aunque la foto ya no esté. La otra canción sale sin imagen.
 La canción disfrazada de foto da un mensaje y no cambia nada.
+
+### 4.17. Un vídeo tuyo, de principio a fin
+
+**Esta prueba decide si se aprueba la fase 1.** Con la aplicación instalada desde el MSI y una canción que quieras usar en
+clase:
+
+1. Sigue la [guía](GUIA.md) del paso 1 al 6: canción, ritmo, notas, tono, imagen y guardar. Mide cuánto tardas.
+2. Cierra la aplicación. Otro día, o después de un rato, ábrela y abre el proyecto.
+3. Exporta el vídeo a 1080p y míralo entero, en la pantalla o el proyector de clase si puedes.
+4. Apunta dónde has tenido que pararte a pensar, y lo que la guía no explica.
+
+**Resultado esperado:** los bloques caen con la música desde el principio hasta el final, salen todas las notas, se lee todo
+desde el fondo de la clase y el vídeo sirve para tocar con él sin retocarlo en otro programa.
 
 ## 5. Cerrar, actualizar y desinstalar
 

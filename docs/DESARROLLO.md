@@ -38,6 +38,10 @@ En Actions hay dos flujos más, que se inician a mano: «Medida de 5 minutos» y
 último recorre la aplicación empaquetada, prueba el instalador con dos versiones y un usuario sin
 permisos, y transporta canciones largas. Se puede elegir solo una parte.
 
+`herramientas/principio_a_fin.py` hace el vídeo de una canción propia usando solo la interfaz. Lo ejecutan
+`pruebas/test_pantalla.py`, con los diálogos simulados, y `herramientas/recorrido.py`, con los de Windows. Si cambia
+el texto de un botón, hay que cambiarlo también ahí y en la [guía](GUIA.md).
+
 ## Cómo está organizado
 
 - `backend/tubos/servidor`: servidor en 127.0.0.1 con puerto y clave nuevos en
