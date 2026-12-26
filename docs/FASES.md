@@ -1039,10 +1039,22 @@ cabe en los tubos, ajusta el tempo con dos marcas, escribe la melodía, cambia a
 Después borra la canción y la foto, cierra la aplicación, abre el proyecto, exporta a 1080p60 y mide el vídeo.
 
 **En Linux**, con los diálogos simulados: están las 32 notas y el desfase máximo es de 14,7 ms (el límite es 16,7), con la
-canción transportada. **En Windows** está por comprobar.
+canción transportada.
+
+**En Windows** sale la misma medida, con la [aplicación
+empaquetada](https://github.com/guillesanper/tubos-al-compas/actions/runs/51929809996) y con la [instalada desde el
+MSI](https://github.com/guillesanper/tubos-al-compas/actions/runs/51929811696) por un usuario sin permisos, con los diálogos
+de Windows. Al desinstalar no queda ningún rastro.
+
+Se corrigió un fallo: WebView2 dejaba su perfil y descargas a medias en la carpeta temporal de Windows si la aplicación
+terminaba a la fuerza, y allí seguían después de desinstalar. Ahora van en la carpeta de la sesión, que se limpia sola.
+No se había visto porque la prueba del instalador no se repetía desde la 5B.
+
+Sin probar: una canción real y un Windows 11 de verdad. Es lo que falta para darla por terminada, con la prueba 4.17.
 
 Para las fases siguientes:
 
 - El piano roll enseña lo que hay alrededor del cursor. Después de marcar el final de la canción hay que volver al
   principio para escribir allí.
+- Al cerrar una fase hay que lanzar «Pruebas a fondo» también con parte=instalador, no solo con parte=paquete.
 - En Actions, las pruebas de la pantalla van en un paso aparte en Windows: todas juntas tardaban 13 minutos y medio de 15.
