@@ -531,7 +531,11 @@ def test_se_guarda_lo_pedido_aunque_se_abra_otra_cancion(aplicacion, monkeypatch
     pagina.pulsar("Elegir otra canción…")
     app.no_guardar()
     pagina.esperar_texto("Otra (0:08)")
-    app.transportar(3)
+    pagina.fijar_tono(3)
+    pagina.pulsar("Transportar")
+    pagina.esperar_texto("Transportada (+3", 60)
+    # El guardado sigue en marcha y se ve: no vale esperar a que no haya ninguna barra.
+    pagina.esperar("!!document.querySelector('progress')")
     seguir.set()
     pagina.esperar(f"({_ACTIVO})('Guardar el audio transportado…')")
     assert (app.carpeta / "de la primera.wav").read_bytes() == esperado

@@ -1094,6 +1094,12 @@ Cómo lo hace, sin dependencias nuevas ni conexión:
 | 63 que aceleran un 6 % y 63 que respiran un 3 %, 45 s | Avisa en 124 de 126 |
 | Una de 10 minutos | 6,7 s y 140 MB. El último pulso, a 1 ms |
 
+**En Windows** pasan las mismas pruebas del detector. Con la [aplicación
+empaquetada](https://github.com/guillesanper/tubos-al-compas/actions/runs/51972088500) y con la [instalada desde el
+MSI](https://github.com/guillesanper/tubos-al-compas/actions/runs/51972090877), una canción a 96 se detecta sola y con ese
+ritmo se hace el vídeo: 14,7 ms de desfase máximo (el límite es 16,7). Con una que pasa de 97 a 113 a la mitad, avisa. No se
+han medido allí el tiempo ni la memoria.
+
 El doble sale con canciones lentas, y la mitad, con las rápidas: es ambiguo también para quien escucha. Las 4 equivocadas son
 de música electrónica a más de 150.
 
@@ -1108,3 +1114,5 @@ Para las fases siguientes:
 
 - `Proyecto.deteccion` dice cómo ha ido. Es nulo en la demostración y al abrir un proyecto, que ya lleva su ritmo.
 - `herramientas/canciones_con_ritmo.py` inventa canciones de tempo conocido, con músicos que se equivocan unos milisegundos.
+- En las pruebas de la pantalla, `transportar` espera a que no haya ninguna barra de progreso. No vale si hay otra tarea en
+  marcha: hay que esperar el texto del resultado. Por eso una prueba del guardado fallaba a veces en Windows.
