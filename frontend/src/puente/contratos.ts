@@ -72,6 +72,8 @@ export interface Destino {
   ruta: string;
 }
 
+export type Deteccion = "encontrado" | "variable" | "sin_pulso";
+
 export interface EleccionDestino {
   destino: Destino | null;
 }
@@ -189,6 +191,7 @@ export interface Proyecto {
   onda: Onda;
   partitura: Partitura;
   escena: Escena;
+  deteccion: Deteccion | null;
 }
 
 export interface ProyectoAbierto {

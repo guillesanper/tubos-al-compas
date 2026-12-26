@@ -25,7 +25,7 @@ Siguen valiendo el contexto, las decisiones cerradas, el modelo de tiempo y las 
 
 ### Fuera de esta fase
 
-Sacar las notas automáticamente del audio, detectar el tempo o los acordes, varios tempos en una canción,
+Sacar las notas automáticamente del audio, detectar los acordes, varios tempos en una canción,
 teclados MIDI, generar acompañamientos y el modo aula. El modo aula espera al resto del documento de
 requisitos, que está incompleto desde su sección 12.
 
@@ -69,6 +69,9 @@ pulsos y los compases que queden fuera del audio no entran en la escena. La demo
 `desplazo = 0` y no debe cambiar.
 
 ### El tempo tiene que ser exacto
+
+*Añadido en la fase 11, a petición del autor: la aplicación propone el tempo y el compás 1 al abrir la canción. Lo que sigue
+es cómo se marca a mano cuando la propuesta no vale.*
 
 Con 0,1 negras por minuto de error a 120, al cabo de 4 minutos el desfase es de 0,2 segundos. Marcar el
 ritmo a mano no llega a esa precisión, así que se hace en dos pasos:

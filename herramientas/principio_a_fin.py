@@ -52,6 +52,14 @@ def _crear_cancion(ruta: Path) -> None:
     escribir_wav(ruta, np.concatenate([antes, musica, despues]).astype("<i2"))
 
 
+def _comprobar_el_ritmo(pagina: Pagina) -> None:
+    """Lo que se ha encontrado al abrir la canción tiene que valer sin tocar nada."""
+    pagina.esperar_texto("Ritmo detectado")
+    tempo = float(pagina.evaluar("document.querySelector('.tempo input').value").replace(",", "."))
+    if abs(tempo - TEMPO) > 0.05:
+        raise AssertionError(f"La canción va a {TEMPO} y se ha detectado {tempo}")
+
+
 def _marcar_el_ritmo(pagina: Pagina) -> None:
     """Con un tempo aproximado y dos marcas, el principio del compás 1 y el final."""
     escribir_tempo(pagina, TEMPO_A_OIDO)
@@ -65,6 +73,11 @@ def _marcar_el_ritmo(pagina: Pagina) -> None:
     pagina.teclear("ArrowLeft", SILENCIO * 100)
     pagina.pulsar("Aquí empieza otro compás")
     pagina.esperar_texto("Tempo ajustado")
+
+
+def _volver_al_detectado(pagina: Pagina) -> None:
+    pagina.pulsar("Volver al ritmo detectado")
+    pagina.esperar_texto("Ritmo detectado")
     # El piano roll enseña lo que hay alrededor del cursor.
     pagina.evaluar("document.querySelector('.marco').focus()")
     pagina.teclear("Home")
@@ -90,9 +103,11 @@ def crear_proyecto(pagina: Pagina, elegir: Elegir, carpeta: Path) -> Path:
     cancion = carpeta / "Mi canción en Re.wav"
     _crear_cancion(cancion)
     elegir("Elegir canción…", cancion)
-    pagina.esperar_texto("Marca antes el ritmo")
+    _comprobar_el_ritmo(pagina)
     pagina.escribir("Título del vídeo", "Canción de la clase de 3.º")
+    # A mano también se puede, pero el vídeo se hace con el que ha encontrado la aplicación.
     _marcar_el_ritmo(pagina)
+    _volver_al_detectado(pagina)
     _escribir_las_notas(pagina)
     # El Fa♯ y el Do♯ no tienen tubo, y el Re agudo se sale.
     pagina.esperar_texto("sin tubo")

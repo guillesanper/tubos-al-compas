@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from canciones_con_ritmo import crear
 from exportacion import analizar_video, decodificar, leer_fotograma, medir_retraso
 from gestos import (
     arrastrar,
@@ -41,7 +42,9 @@ from principio_a_fin import FONDO_MINIMO, MELODIA, VECES, crear_proyecto, export
 from tubos.api import puente as modulo_puente
 from tubos.api.puente import Puente
 from tubos.audio import transporte
+from tubos.audio.deteccion import detectar_ritmo
 from tubos.audio.sintesis import TUBO, Sonido, sintetizar
+from tubos.contratos import Deteccion
 from tubos.errores import ErrorTubos
 from tubos.imagen import almacen
 from tubos.musica.tempo import TICKS_POR_NEGRA, CambioTempo, MapaTempo
@@ -198,7 +201,9 @@ def puerto():
 
 
 @pytest.fixture
-def aplicacion(puerto, tmp_path):
+def aplicacion(puerto, tmp_path, monkeypatch):
+    # Casi todas las pruebas marcan el ritmo. Las que lo buscan de verdad lo dicen.
+    monkeypatch.setattr(modulo_puente, "detectar_ritmo", lambda *_: (None, Deteccion.SIN_PULSO))
     carpeta = tmp_path / "Mi música"
     carpeta.mkdir()
     with conectar(puerto) as pagina:
@@ -858,6 +863,44 @@ def test_se_ajusta_el_tempo_marcando_compases(aplicacion, monkeypatch):
             pagina.pulsar("Acercar")
         imagen = pagina.pedir("Page.captureScreenshot", captureBeyondViewport=True)["data"]
         Path(captura, "ritmo.png").write_bytes(base64.b64decode(imagen))
+
+
+@pytest.fixture
+def buscar_el_ritmo(aplicacion, monkeypatch):
+    monkeypatch.setattr(modulo_puente, "detectar_ritmo", detectar_ritmo)
+
+
+def test_al_abrir_una_cancion_ya_esta_su_ritmo(aplicacion, buscar_el_ritmo):
+    app, pagina = aplicacion, aplicacion.pagina
+    cancion = crear("pop", 97.3, 40, semilla=7)
+    app.abrir(cancion.guardar(app.carpeta / "Pop.wav"))
+    pagina.esperar_texto("Ritmo detectado")
+    tempo = "document.querySelector('.tempo input').value"
+    assert float(pagina.evaluar(tempo).replace(",", ".")) == pytest.approx(97.3, abs=0.03)
+    # Se pueden escribir notas sin marcar nada.
+    esperar_piano_roll(pagina)
+    if captura := os.environ.get("TUBOS_CAPTURAS"):
+        pagina.evaluar("document.querySelector('.marco').scrollIntoView()")
+        _capturar(pagina, Path(captura) / "ritmo-detectado.png")
+    antes = pagina.evaluar(tempo)
+    assert not pagina.esta("Volver al ritmo detectado")
+    pagina.pulsar("Doble de tempo")
+    pagina.esperar(f"{tempo}.startsWith('194,')")
+    pagina.pulsar("Compás 1 un pulso después")
+    pagina.esperar_texto("Tempo ajustado")
+    pagina.pulsar("Volver al ritmo detectado")
+    pagina.esperar(f"{tempo} === '{antes}'")
+    pagina.esperar_texto("Ritmo detectado")
+
+
+def test_si_el_tempo_cambia_se_explica(aplicacion, buscar_el_ritmo):
+    app, pagina = aplicacion, aplicacion.pagina
+    cancion = crear("pop", 108, 40, 7, lambda parte: 1 + 0.08 * parte)
+    app.abrir(cancion.guardar(app.carpeta / "Acelera.wav"))
+    pagina.esperar_texto("El tempo de esta canción parece cambiar")
+    assert "Marca antes el ritmo" in pagina.texto()
+    escribir_tempo(pagina, "110")
+    pagina.esperar_texto("Tempo aproximado")
 
 
 def test_marcar_el_ritmo_con_el_raton_y_con_el_teclado(aplicacion):
@@ -1940,7 +1983,7 @@ def test_el_video_lleva_la_misma_imagen_que_la_vista_previa(aplicacion, via, fon
         assert diferencia.mean() < maxima
 
 
-def test_el_video_de_una_cancion_propia_de_principio_a_fin(aplicacion):
+def test_el_video_de_una_cancion_propia_de_principio_a_fin(aplicacion, buscar_el_ritmo):
     """Canción, ritmo, notas, tono, imagen, guardar, cerrar, volver a abrir y exportar."""
     app, pagina = aplicacion, aplicacion.pagina
     colas = {

@@ -10,6 +10,7 @@ const escena = { titulo: "Mía", duracion: 60, tubos: [], golpes: [], pulsos: []
 const proyecto: Proyecto = {
   cancion: { nombre: "Mía", audio: "http://x/medios/1", duracion: 60, sha256: "ab" },
   onda: { direccion: "http://x/medios/onda", tramos_por_segundo: 200 },
+  deteccion: null,
   partitura: {
     ritmo: { negras_por_minuto: 60, numerador: 4, denominador: 4, compas_1: 1, margen: 0.001 },
     // La última cae después del final.

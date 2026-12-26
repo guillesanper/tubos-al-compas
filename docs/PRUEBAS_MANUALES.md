@@ -189,7 +189,8 @@ canción se calla y la sustituye.
 
 ### 4.9. El ritmo de tu canción
 
-Con una canción de tempo fijo, mejor grabada con metrónomo o hecha por ordenador:
+Marcándolo a mano, sin contar con el que se detecta (4.18). Con una canción de tempo fijo, mejor grabada con metrónomo o
+hecha por ordenador:
 
 1. En «Ritmo», elige el compás, pulsa **Reproducir** y ve pulsando **Marcar el ritmo** con cada pulso,
    unas 16 veces.
@@ -321,6 +322,21 @@ clase:
 
 **Resultado esperado:** los bloques caen con la música desde el principio hasta el final, salen todas las notas, se lee todo
 desde el fondo de la clase y el vídeo sirve para tocar con él sin retocarlo en otro programa.
+
+### 4.18. El ritmo que se detecta
+
+Con cinco o seis canciones tuyas de estilos distintos. Que haya alguna grabada en directo y alguna a 3/4:
+
+1. Abre cada una y lee lo que pone en «Ritmo». Apunta el tempo.
+2. Activa el metrónomo y escucha el principio, la mitad y el final.
+3. Si no encaja, prueba **Mitad de tempo**, **Doble de tempo** y **Compás 1 un pulso antes** o **después**.
+4. Pulsa **Volver al ritmo detectado**.
+
+**Resultado esperado:** con las canciones de tempo fijo, el metrónomo coincide de principio a fin, como mucho tras pulsar
+esos botones. Con las que no lo tienen, pone que el tempo parece cambiar y no da ninguno.
+
+**Apunta las que fallen**, con el tempo que ha salido y el que es: las pruebas automáticas usan canciones inventadas, y esto
+solo se puede saber con música de verdad.
 
 ## 5. Cerrar, actualizar y desinstalar
 

@@ -12,9 +12,20 @@ Escribe el **Título del vídeo**, que sale arriba en la imagen.
 
 Para ver antes cómo queda un vídeo terminado, pulsa **Abrir la demostración**.
 
-## 2. Marca el ritmo
+## 2. Comprueba el ritmo
 
 De este paso depende que los bloques caigan a tiempo. Merece la pena hacerlo con calma.
+
+Al abrir la canción, la aplicación busca el tempo y dónde empieza el compás 1. Si pone «Ritmo detectado»:
+
+1. Elige el **Compás**. Siempre propone 4/4.
+2. Activa el **Metrónomo** y pulsa **Reproducir**. El primer tiempo de cada compás suena más agudo.
+3. Si va demasiado deprisa o despacio, pulsa **Mitad de tempo** o **Doble de tempo**.
+4. Si va bien pero el golpe agudo cae en otro tiempo, pulsa **Compás 1 un pulso antes** o **un pulso después** las
+   veces que haga falta.
+5. Escucha también el final. Si encaja, pasa a las notas.
+
+### Si no encaja, márcalo tú
 
 1. Elige el **Compás**.
 2. Pulsa **Reproducir** y ve pulsando **Marcar el ritmo** con cada pulso, unas 16 veces. Si sabes el tempo,
@@ -26,7 +37,7 @@ De este paso depende que los bloques caigan a tiempo. Merece la pena hacerlo con
 5. Activa el **Metrónomo** y escucha el principio y el final.
 
 Si el metrónomo se separa poco a poco, la canción no tiene un tempo fijo, y la aplicación no puede seguirla.
-Suele pasar con grabaciones en directo.
+Suele pasar con grabaciones en directo. Al abrirlas avisa de que el tempo parece cambiar.
 
 ## 3. Escribe las notas
 

@@ -3,6 +3,7 @@ import { ContextoSimulado } from "../audio/contexto.prueba";
 import { Reproductor } from "../audio/reproductor";
 import type { ApiPuente, Escena, Partitura, Proyecto, Ritmo } from "../puente/contratos";
 import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { mismoRitmo, moverCompas1, multiplicarTempo } from "../ritmo/cuentas";
 import { usarProyecto } from "./proyecto";
 import { usarRitmo } from "./ritmo";
 
@@ -13,6 +14,7 @@ const proyecto: Proyecto = {
   cancion: { nombre: "Mía", audio: "http://x/medios/1", duracion: 60, sha256: "ab" },
   onda: { direccion: "http://x/medios/onda", tramos_por_segundo: 200 },
   partitura: { ritmo: null, notas: [] },
+  deteccion: null,
   escena,
 };
 const estado = () => usarRitmo.getState();
@@ -120,4 +122,40 @@ test("el metrónomo sigue a los pulsos, se calla al quitarlo y vale para otra ca
   await abrir({}, { ...proyecto, partitura, escena: { ...escena, pulsos } });
   expect(poner).toHaveBeenLastCalledWith(pulsos);
   expect(estado().preparado).toEqual({ numerador: 3, denominador: 4, compas_1: 1 });
+});
+
+const detectado: Ritmo = {
+  negras_por_minuto: 94, numerador: 4, denominador: 4, compas_1: 0.5, margen: 0.0001,
+};
+const conDeteccion: Proyecto = {
+  ...proyecto, partitura: { ritmo: detectado, notas: [] }, deteccion: "encontrado",
+};
+
+test("el ritmo detectado se puede corregir y volver a él", async () => {
+  await abrir({}, conDeteccion);
+  expect(estado().detectado).toEqual(detectado);
+  estado().corregir(multiplicarTempo(ritmo()!, 2)!);
+  estado().corregir(moverCompas1(ritmo()!, 1, 60)!);
+  expect(ritmo()!.negras_por_minuto).toBe(188);
+  expect(ritmo()!.compas_1).toBeCloseTo(0.5 + 60 / 188);
+  expect(mismoRitmo(ritmo()!, detectado)).toBe(false);
+  estado().corregir(estado().detectado!);
+  expect(ritmo()).toEqual(detectado);
+});
+
+test("al abrir otra cosa se olvida el ritmo detectado", async () => {
+  await abrir({}, conDeteccion);
+  await abrir();
+  expect(estado().detectado).toBeNull();
+  expect(estado().preparado.compas_1).toBe(0);
+});
+
+test("las correcciones no se salen de lo que se admite", () => {
+  expect(multiplicarTempo({ ...detectado, negras_por_minuto: 160 }, 2)).toBeNull();
+  expect(multiplicarTempo({ ...detectado, negras_por_minuto: 39 }, 0.5)).toBeNull();
+  expect(moverCompas1(detectado, -1, 60)).toBeNull();
+  expect(moverCompas1({ ...detectado, compas_1: 59.9 }, 1, 60)).toBeNull();
+  // En 6/8 el pulso es la negra con puntillo.
+  const compuesto = { ...detectado, negras_por_minuto: 90, numerador: 6, denominador: 8 };
+  expect(moverCompas1(compuesto, 1, 60)!.compas_1).toBeCloseTo(1.5);
 });

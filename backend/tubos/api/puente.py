@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from tubos import __version__
 from tubos.audio.almacen import AlmacenAudio
 from tubos.audio.demostracion import preparar_demostracion
+from tubos.audio.deteccion import detectar_ritmo
 from tubos.audio.importacion import copiar_original, importar_audio
 from tubos.audio.onda import crear_onda
 from tubos.audio.origenes import Origenes
@@ -150,7 +151,8 @@ class Puente:
     def importar_cancion(self) -> ImportacionIniciada:
         """Pregunta qué canción abrir. No responde hasta que se cierra el diálogo.
 
-        El resultado del trabajo es un `Proyecto`, todavía sin notas ni ritmo.
+        El resultado del trabajo es un `Proyecto`, todavía sin notas. Lleva el ritmo si se
+        ha podido encontrar.
         """
         origen = self._origenes.elegir()
         if origen is None:
@@ -160,10 +162,14 @@ class Puente:
             cancion = importar_audio(contexto, self._medios, origen)
             original = copiar_original(contexto, origen, cancion.sha256)
             self._almacen.guardar_cancion(cancion, original)
-            onda = crear_onda(contexto, self._medios, self._medios.buscar(cancion.audio))
-            vacia = Partitura(ritmo=None, notas=[])
+            canonico = self._medios.buscar(cancion.audio)
+            onda = crear_onda(contexto, self._medios, canonico)
+            ritmo, deteccion = detectar_ritmo(contexto, canonico)
+            vacia = Partitura(ritmo=ritmo, notas=[])
             escena = componer_escena(cancion.nombre, tubos_diatonicos(), vacia, cancion.duracion)
-            return Proyecto(cancion=cancion, onda=onda, partitura=vacia, escena=escena)
+            return Proyecto(
+                cancion=cancion, onda=onda, partitura=vacia, escena=escena, deteccion=deteccion
+            )
 
         return ImportacionIniciada(job_id=self._trabajos.iniciar("importacion", importar))
 

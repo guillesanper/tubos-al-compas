@@ -19,6 +19,7 @@
 | Exportar 5 minutos y medir sincronía, tiempo y memoria | `uv run python herramientas/medida_larga.py`, y otra vez con `--ffmpeg`. Admite `--navegador`, `--alto`, `--fps` y `--segundos`. Con `--imagen clara` pone una imagen de fondo, y con `--ffmpeg --desglose` dice en qué se va el tiempo |
 | Importar una canción y medir el tiempo y la memoria | `uv run python herramientas/importacion.py "canción.mp3"`. Sin archivo, crea una de 10 minutos en los cuatro formatos; `--segundos` cambia la duración |
 | Transportar una canción y medir el tiempo, la memoria y el desfase | `uv run python herramientas/transporte.py "canción.mp3"`. Sin archivo, crea una de 10 minutos; `--segundos` y `--semitonos` lo cambian |
+| Medir cuánto acierta la detección del ritmo | `uv run python herramientas/medir_deteccion.py`. Sin archivos, usa canciones inventadas de siete estilos; `--semillas`, `--segundos` y `--cambios` dicen cuántas y cómo. Con archivos, dice qué encuentra en ellos |
 | Crear el paquete de Windows | `powershell -ExecutionPolicy Bypass -File instalador\compilar.ps1`, después de `preparar.ps1` (lo deja en `build\paquete`) |
 | Crear el MSI | `powershell -ExecutionPolicy Bypass -File instalador\compilar-msi.ps1`, después de crear el paquete. Necesita .NET (`winget install Microsoft.DotNet.SDK.8`) y descarga WiX. Lo deja en `build\TubosAlCompas.msi` |
 | Usar la aplicación empaquetada como un usuario | `uv run python herramientas/recorrido.py ruta\al\TubosAlCompas.exe`, solo en Windows |
@@ -41,6 +42,8 @@ permisos, y transporta canciones largas. Se puede elegir solo una parte.
 `herramientas/principio_a_fin.py` hace el vídeo de una canción propia usando solo la interfaz. Lo ejecutan
 `pruebas/test_pantalla.py`, con los diálogos simulados, y `herramientas/recorrido.py`, con los de Windows. Si cambia
 el texto de un botón, hay que cambiarlo también ahí y en la [guía](GUIA.md).
+
+En las pruebas de la pantalla no se busca el ritmo al abrir una canción, salvo en las que piden `buscar_el_ritmo`.
 
 ## Cómo está organizado
 

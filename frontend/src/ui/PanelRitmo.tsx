@@ -2,10 +2,13 @@ import { type KeyboardEvent, useState } from "react";
 import { usarProyecto } from "../estado/proyecto";
 import { leerPosicion } from "../estado/reproduccion";
 import { usarRitmo } from "../estado/ritmo";
-import type { Ritmo } from "../puente/contratos";
+import type { Deteccion, Ritmo } from "../puente/contratos";
 import {
   alcance,
   COMPASES,
+  mismoRitmo,
+  moverCompas1,
+  multiplicarTempo,
   PULSACIONES_MINIMAS,
   pulsosPorMinuto,
   TEMPO_MAXIMO,
@@ -25,7 +28,7 @@ export function PanelRitmo() {
   const proyecto = usarProyecto((estado) => estado.proyecto);
   const onda = usarProyecto((estado) => estado.onda);
   const escena = usarProyecto((estado) => estado.escena);
-  const { preparado, metronomo, error } = usarRitmo();
+  const { preparado, metronomo, detectado, error } = usarRitmo();
   const { elegirCompas, marcarPrimero, marcarOtro, ponerMetronomo } = usarRitmo.getState();
   if (!proyecto || !onda || !escena) return null;
   const { ritmo } = proyecto.partitura;
@@ -67,7 +70,8 @@ export function PanelRitmo() {
           Aquí empieza otro compás
         </button>
       </div>
-      <p role="status">{explicar(ritmo, escena.duracion)}</p>
+      <p role="status">{explicar(ritmo, escena.duracion, proyecto.deteccion, detectado)}</p>
+      {ritmo && <Correcciones ritmo={ritmo} duracion={escena.duracion} detectado={detectado} />}
       {error && <AvisoError error={error} />}
       <label className="casilla">
         <input
@@ -82,8 +86,57 @@ export function PanelRitmo() {
   );
 }
 
+interface DatosCorrecciones {
+  ritmo: Ritmo;
+  duracion: number;
+  detectado: Ritmo | null;
+}
+
+/** Lo que más se equivoca la detección, para arreglarlo sin marcar el ritmo a mano. */
+function Correcciones({ ritmo, duracion, detectado }: DatosCorrecciones) {
+  const { corregir } = usarRitmo.getState();
+  const botones: [string, Ritmo | null][] = [
+    ["Mitad de tempo", multiplicarTempo(ritmo, 0.5)],
+    ["Doble de tempo", multiplicarTempo(ritmo, 2)],
+    ["Compás 1 un pulso antes", moverCompas1(ritmo, -1, duracion)],
+    ["Compás 1 un pulso después", moverCompas1(ritmo, 1, duracion)],
+  ];
+  if (detectado && !mismoRitmo(ritmo, detectado)) {
+    botones.push(["Volver al ritmo detectado", detectado]);
+  }
+  return (
+    <div className="botones">
+      {botones.map(([nombre, corregido]) => (
+        <button
+          key={nombre}
+          type="button"
+          className="secundario"
+          disabled={!corregido}
+          onClick={() => corregido && corregir(corregido)}
+        >
+          {nombre}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Qué falta por hacer. */
-function explicar(ritmo: Ritmo | null, duracion: number): string {
+function explicar(
+  ritmo: Ritmo | null,
+  duracion: number,
+  deteccion: Deteccion | null,
+  detectado: Ritmo | null,
+): string {
+  if (ritmo && detectado && mismoRitmo(ritmo, detectado)) {
+    return "Ritmo detectado. Pon el metrónomo y escucha si encaja, también al final. Si va el doble de rápido o de lento, o el compás empieza en otro pulso, corrígelo con los botones.";
+  }
+  if (!ritmo && deteccion === "variable") {
+    return "El tempo de esta canción parece cambiar, y hace falta uno fijo. Puedes marcarlo con «Marcar el ritmo», pero comprueba con el metrónomo que no se separa.";
+  }
+  if (!ritmo && deteccion === "sin_pulso") {
+    return "No se ha encontrado un ritmo claro. Reproduce la canción y pulsa «Marcar el ritmo» con cada pulso, o escribe el tempo si lo sabes.";
+  }
   if (!ritmo) {
     return "Reproduce la canción y pulsa «Marcar el ritmo» con cada pulso, o escribe el tempo si lo sabes.";
   }

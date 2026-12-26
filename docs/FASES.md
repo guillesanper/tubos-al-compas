@@ -38,6 +38,7 @@ se entrega al autor el texto de relevo.
 | 8B | Importar y exportar MIDI | Hecha y aprobada |
 | 9 | Imagen de fondo | Hecha y aprobada |
 | 10 | Pruebas en Windows, guía y MSI | Construida. Falta que el autor haga un vídeo suyo |
+| 11 | Detectar el tempo al abrir la canción | Hecha, pendiente de que el autor la apruebe |
 
 Las fases de la 6A a la 10 están en el [plan de la fase 1](PLAN_FASE_1.md), con lo que incluye cada una y
 cuándo está terminada.
@@ -1058,3 +1059,52 @@ Para las fases siguientes:
   principio para escribir allí.
 - Al cerrar una fase hay que lanzar «Pruebas a fondo» también con parte=instalador, no solo con parte=paquete.
 - En Actions, las pruebas de la pantalla van en un paso aparte en Windows: todas juntas tardaban 13 minutos y medio de 15.
+
+### 11. Detectar el tempo al abrir la canción
+
+La pidió el autor después de la fase 10. En el [plan](PLAN_FASE_1.md) estaba fuera.
+
+Trabajo en: `audio/ataques.py`, `audio/deteccion.py`, `contratos/escena.py`, `ui/PanelRitmo.tsx` y `estado/ritmo.ts`.
+
+- Al abrir una canción aparecen puestos el tempo y el compás 1. Se busca dentro del mismo trabajo que la importa, con su
+  progreso y su botón de cancelar.
+- Botones para corregir lo que más falla: mitad, doble, compás 1 un pulso antes o después, y volver a lo detectado.
+- Si el tempo cambia o no hay un pulso claro, se dice y no se propone ninguno.
+- Marcar el ritmo a mano sigue igual.
+
+**Terminada si:** con una canción de tempo fijo, el metrónomo coincide de principio a fin sin marcar nada, como mucho tras
+pulsar esos botones, y con una de tempo variable no se da un número falso.
+
+Cómo lo hace, sin dependencias nuevas ni conexión:
+
+1. `ataques` mide 200 veces por segundo cuánto sube el volumen en 24 bandas, de graves a agudas.
+2. El pulso aproximado sale de comparar la canción consigo misma, y el exacto, de la canción entera.
+3. La canción se mira por trozos. Si el pulso no está en su sitio en todos, el tempo no es fijo.
+4. El golpe más fuerte puede ser un contratiempo, como el platillo en la música de baile. En la duda decide la armonía,
+   porque los acordes cambian en el pulso. Con lo mismo se elige el primer pulso del compás.
+
+**Medido en Linux** con canciones inventadas de siete estilos y nueve tempos, de 62 a 172
+(`herramientas/medir_deteccion.py`):
+
+| Canciones | Resultado |
+|---|---|
+| 189 de tempo fijo, 40 s | Tempo exacto en 138 (73 %), doble o mitad en 47 (25 %) y equivocado en 4 (2 %) |
+| De las 138, el pulso que más se separa | 10 ms |
+| De las 138, compás 1 en su sitio | 129. Las 9 que fallan son valses |
+| 63 que aceleran un 6 % y 63 que respiran un 3 %, 45 s | Avisa en 124 de 126 |
+| Una de 10 minutos | 6,7 s y 140 MB. El último pulso, a 1 ms |
+
+El doble sale con canciones lentas, y la mitad, con las rápidas: es ambiguo también para quien escucha. Las 4 equivocadas son
+de música electrónica a más de 150.
+
+**Límites:**
+
+- **El acierto con música de verdad no está medido.** Solo se han probado dos canciones con licencia libre, sin saber su
+  tempo: han salido 93,000 y 94,001, números redondos como los que se ponen al componer con ordenador. Falta la prueba 4.18.
+- Propone siempre 4/4. En una canción a tres hay que elegir 3/4, y a veces mover el compás 1.
+- Lo que cambia de tempo muy poco puede pasar por fijo. Por eso el mensaje pide escuchar también el final.
+
+Para las fases siguientes:
+
+- `Proyecto.deteccion` dice cómo ha ido. Es nulo en la demostración y al abrir un proyecto, que ya lleva su ritmo.
+- `herramientas/canciones_con_ritmo.py` inventa canciones de tempo conocido, con músicos que se equivocan unos milisegundos.

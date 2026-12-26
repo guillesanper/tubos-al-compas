@@ -33,6 +33,29 @@ export function negrasPorMinuto(pulsos: number, tipo: TipoCompas): number {
   return pulsos * negrasPorPulso(tipo);
 }
 
+/** Si suenan igual. El margen no cuenta. */
+export function mismoRitmo(uno: Ritmo, otro: Ritmo): boolean {
+  return (
+    Math.abs(uno.negras_por_minuto - otro.negras_por_minuto) < 1e-6 &&
+    Math.abs(uno.compas_1 - otro.compas_1) < 1e-6 &&
+    uno.numerador === otro.numerador &&
+    uno.denominador === otro.denominador
+  );
+}
+
+/** El ritmo con el tempo multiplicado, o nulo si se sale de lo que se admite. */
+export function multiplicarTempo(ritmo: Ritmo, veces: number): Ritmo | null {
+  const pulsos = pulsosPorMinuto(ritmo) * veces;
+  if (pulsos < TEMPO_MINIMO || pulsos > TEMPO_MAXIMO) return null;
+  return { ...ritmo, negras_por_minuto: ritmo.negras_por_minuto * veces };
+}
+
+/** El ritmo con el compás 1 unos pulsos más allá, o nulo si se sale de la canción. */
+export function moverCompas1(ritmo: Ritmo, pulsos: number, duracion: number): Ritmo | null {
+  const compas_1 = ritmo.compas_1 + (pulsos * 60) / pulsosPorMinuto(ritmo);
+  return compas_1 >= 0 && compas_1 < duracion ? { ...ritmo, compas_1 } : null;
+}
+
 function segundosPorCompas(ritmo: Ritmo): number {
   return ((ritmo.numerador * 4) / ritmo.denominador) * (60 / ritmo.negras_por_minuto);
 }

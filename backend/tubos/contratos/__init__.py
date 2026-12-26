@@ -2,6 +2,7 @@
 
 from tubos.contratos.escena import (
     Compas,
+    Deteccion,
     Escena,
     Golpe,
     Instrumento,
@@ -62,6 +63,7 @@ __all__ = [
     "ContenidoProyecto",
     "CopiaEncontrada",
     "Destino",
+    "Deteccion",
     "EleccionDestino",
     "ErrorApi",
     "Escena",

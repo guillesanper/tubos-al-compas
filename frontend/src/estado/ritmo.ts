@@ -21,6 +21,8 @@ interface Estado {
   /** Instantes de las pulsaciones, en milisegundos. */
   pulsaciones: readonly number[];
   metronomo: boolean;
+  /** El que se encontró al abrir la canción, para poder volver a él. */
+  detectado: Ritmo | null;
   error: ErrorApi | null;
   elegirCompas: (tipo: TipoCompas) => void;
   /** Devuelve si lo escrito es un tempo. */
@@ -28,12 +30,15 @@ interface Estado {
   pulsar: (instante: number) => void;
   marcarPrimero: (t: number) => void;
   marcarOtro: (t: number) => Promise<void>;
+  /** Cambia el ritmo entero: el doble, la mitad, otro pulso o el detectado. */
+  corregir: (ritmo: Ritmo) => void;
   ponerMetronomo: (metronomo: boolean) => void;
 }
 
 const INICIAL = {
   preparado: { numerador: 4, denominador: 4, compas_1: 0 },
   pulsaciones: [],
+  detectado: null,
   error: null,
 } as const;
 
@@ -91,6 +96,11 @@ export const usarRitmo = create<Estado>()((poner, leer) => {
       }
     },
 
+    corregir: (ritmo) => {
+      poner({ pulsaciones: [] });
+      cambiar(ritmo);
+    },
+
     ponerMetronomo: (metronomo) => poner({ metronomo }),
   };
 });
@@ -108,7 +118,11 @@ usarProyecto.subscribe((ahora, antes) => {
   if (ahora.reproductor !== antes.reproductor) {
     const ritmo = leerRitmo();
     const { numerador, denominador, compas_1 } = ritmo ?? INICIAL.preparado;
-    usarRitmo.setState({ ...INICIAL, preparado: { numerador, denominador, compas_1 } });
+    usarRitmo.setState({
+      ...INICIAL,
+      preparado: { numerador, denominador, compas_1 },
+      detectado: ahora.proyecto?.deteccion === "encontrado" ? ritmo : null,
+    });
   }
   if (ahora.reproductor !== antes.reproductor || ahora.escena?.pulsos !== antes.escena?.pulsos) {
     ponerPulsos();

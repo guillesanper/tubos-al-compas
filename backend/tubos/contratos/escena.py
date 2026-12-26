@@ -3,6 +3,7 @@
 Los tiempos van en segundos desde el inicio del audio. Los ticks no salen del backend.
 """
 
+from enum import StrEnum
 from itertools import pairwise
 from typing import Annotated, Self
 
@@ -91,6 +92,15 @@ class Ritmo(Contrato):
     margen: float = Field(gt=0, lt=1)
 
 
+class Deteccion(StrEnum):
+    """Qué ha pasado al buscar el ritmo de una canción."""
+
+    ENCONTRADO = "encontrado"
+    # Se adelanta o se atrasa: no hay un tempo que valga para toda.
+    VARIABLE = "variable"
+    SIN_PULSO = "sin_pulso"
+
+
 class Nota(Contrato):
     # Desde el compás 1. Es negativo en la anacrusa.
     tick: int
@@ -120,3 +130,5 @@ class Proyecto(Contrato):
     partitura: Partitura
     # Dura lo mismo que la canción. Su título se puede cambiar; el nombre de la canción, no.
     escena: Escena
+    # Nulo si no se ha buscado: en la demostración y en los proyectos guardados ya se sabe.
+    deteccion: Deteccion | None = None

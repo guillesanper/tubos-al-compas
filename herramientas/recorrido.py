@@ -356,6 +356,8 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
         pagina.esperar_texto(cancion.stem)
         pagina.esperar_texto("Reproducir")
         bien(True, "Importa un MP3 elegido en el diálogo de Windows")
+        # Pasa de 97 a 113 a la mitad.
+        bien(pagina.esta("parece cambiar"), "Avisa de que la canción no tiene un tempo fijo")
 
         for calidad in ("Rápida", "Fina, conservando el timbre", "Fina"):
             pagina.fijar_tono(2)
