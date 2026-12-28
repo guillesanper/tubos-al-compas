@@ -22,9 +22,11 @@ from canciones_con_ritmo import ESTILOS, Cancion, crear
 from tubos.audio.deteccion import detectar_ritmo
 from tubos.audio.importacion import _decodificar, _leer_cabecera
 from tubos.contratos import Deteccion, Ritmo
+from tubos.musica.compases import TipoCompas
 from tubos.trabajos.contexto import ContextoTrabajo
 
 TEMPOS = (62, 71.5, 84, 97.3, 108, 120, 133.7, 150, 172)
+CUATRO = TipoCompas(4, 4)
 CAMBIOS = {
     "fijo": lambda parte: 1,
     "acelera": lambda parte: 1 + 0.06 * parte,
@@ -45,8 +47,8 @@ def _contexto(carpeta: Path) -> ContextoTrabajo:
     return ContextoTrabajo(carpeta, threading.Event(), lambda *_: None)
 
 
-def detectar(ruta: Path) -> tuple[Ritmo | None, Deteccion]:
-    return detectar_ritmo(_contexto(ruta.parent), ruta)
+def detectar(ruta: Path, compas: TipoCompas = CUATRO) -> tuple[Ritmo | None, Deteccion]:
+    return detectar_ritmo(_contexto(ruta.parent), ruta, compas)
 
 
 def comparar(cancion: Cancion, ritmo: Ritmo | None, deteccion: Deteccion) -> Acierto:
@@ -69,7 +71,8 @@ def comparar(cancion: Cancion, ritmo: Ritmo | None, deteccion: Deteccion) -> Aci
 def _probar(cambio: str, segundos: float, caso: tuple[str, float, int]) -> Acierto:
     cancion = crear(*caso[:2], segundos, caso[2], CAMBIOS[cambio])
     with tempfile.TemporaryDirectory() as carpeta:
-        return comparar(cancion, *detectar(cancion.guardar(Path(carpeta) / "cancion.wav")))
+        ruta = cancion.guardar(Path(carpeta) / "cancion.wav")
+        return comparar(cancion, *detectar(ruta, TipoCompas(cancion.por_compas, 4)))
 
 
 def _inventadas(segundos: float, semillas: int, cambios: list[str]) -> None:

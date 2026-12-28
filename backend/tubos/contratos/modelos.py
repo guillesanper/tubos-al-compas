@@ -100,6 +100,18 @@ class AudioGuardado(Contrato):
     tamano: int
 
 
+class CancionElegida(Contrato):
+    id: str
+    # Los dos son solo para mostrarlos. El nombre va sin extensión.
+    nombre: str
+    archivo: str
+
+
+class EleccionCancion(Contrato):
+    # Nulo si el usuario cierra el diálogo sin elegir.
+    cancion: CancionElegida | None
+
+
 class ImportacionIniciada(Contrato):
     # Nulo si el usuario cierra el diálogo sin elegir.
     job_id: str | None

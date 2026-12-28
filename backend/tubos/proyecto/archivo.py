@@ -195,7 +195,7 @@ def leer_proyecto(contexto: ContextoTrabajo, origen: Path) -> ProyectoLeido:
         raise ErrorTubos(
             "no_es_un_proyecto",
             f"«{origen.name}» no es un proyecto de Tubos al compás.",
-            "Elige un archivo .tubos. Para abrir una canción, usa «Elegir canción».",
+            "Elige un archivo .tubos. Para abrir una canción, usa «Nuevo proyecto».",
         ) from fallo
     except ProyectoDanado as fallo:
         raise proyecto_danado(origen.name, str(fallo)) from fallo

@@ -20,14 +20,16 @@ from tubos.audio.demostracion import preparar_demostracion
 from tubos.audio.deteccion import detectar_ritmo
 from tubos.audio.importacion import copiar_original, importar_audio
 from tubos.audio.onda import crear_onda
-from tubos.audio.origenes import Origenes
+from tubos.audio.origenes import CancionesElegidas, Origenes
 from tubos.audio.transporte import comprobar_peticion, comprobar_velocidad, transportar_audio
 from tubos.contratos import (
     AudioGuardado,
     AudioTransportado,
     BusquedaCopia,
     CodificacionIniciada,
+    CompasElegido,
     ContenidoProyecto,
+    EleccionCancion,
     EleccionDestino,
     ErrorApi,
     Escena,
@@ -58,6 +60,7 @@ from tubos.exportacion.union import unir_video
 from tubos.imagen import AlmacenImagenes
 from tubos.instrumentos.tubos import crear_tubos, tubos_diatonicos
 from tubos.midi import LecturasMidi, guardar_midi
+from tubos.musica.compases import TipoCompas
 from tubos.musica.partitura import componer_escena
 from tubos.musica.ritmo import ajustar_tempo
 from tubos.proyecto import Cierre, Copias, Proyectos
@@ -117,7 +120,7 @@ class Puente:
         self._medios = medios
         self._almacen = AlmacenAudio(medios)
         self._destinos = destinos
-        self._origenes = origenes
+        self._canciones = CancionesElegidas(origenes)
         self._origenes_midi = origenes_midi
         self._origenes_imagen = origenes_imagen
         self._midis = LecturasMidi()
@@ -148,30 +151,36 @@ class Puente:
         return TrabajoIniciado(job_id=self._trabajos.iniciar("demostracion", preparar))
 
     @_expuesto
-    def importar_cancion(self) -> ImportacionIniciada:
-        """Pregunta qué canción abrir. No responde hasta que se cierra el diálogo.
+    def elegir_cancion(self) -> EleccionCancion:
+        """Pregunta qué canción usar. No responde hasta que se cierra el diálogo."""
+        return EleccionCancion(cancion=self._canciones.elegir())
+
+    @_expuesto
+    def importar_cancion(self, cancion: str, compas: CompasElegido) -> TrabajoIniciado:
+        """Abre la canción que se eligió, con el identificador que dio `elegir_cancion`.
 
         El resultado del trabajo es un `Proyecto`, todavía sin notas. Lleva el ritmo si se
         ha podido encontrar.
         """
-        origen = self._origenes.elegir()
-        if origen is None:
-            return ImportacionIniciada(job_id=None)
+        origen = self._canciones.buscar(cancion)
+        tipo = TipoCompas(compas.numerador, compas.denominador)
 
         def importar(contexto: ContextoTrabajo) -> Proyecto:
-            cancion = importar_audio(contexto, self._medios, origen)
-            original = copiar_original(contexto, origen, cancion.sha256)
-            self._almacen.guardar_cancion(cancion, original)
-            canonico = self._medios.buscar(cancion.audio)
+            importada = importar_audio(contexto, self._medios, origen)
+            original = copiar_original(contexto, origen, importada.sha256)
+            self._almacen.guardar_cancion(importada, original)
+            canonico = self._medios.buscar(importada.audio)
             onda = crear_onda(contexto, self._medios, canonico)
-            ritmo, deteccion = detectar_ritmo(contexto, canonico)
+            ritmo, deteccion = detectar_ritmo(contexto, canonico, tipo)
             vacia = Partitura(ritmo=ritmo, notas=[])
-            escena = componer_escena(cancion.nombre, tubos_diatonicos(), vacia, cancion.duracion)
+            escena = componer_escena(
+                importada.nombre, tubos_diatonicos(), vacia, importada.duracion
+            )
             return Proyecto(
-                cancion=cancion, onda=onda, partitura=vacia, escena=escena, deteccion=deteccion
+                cancion=importada, onda=onda, partitura=vacia, escena=escena, deteccion=deteccion
             )
 
-        return ImportacionIniciada(job_id=self._trabajos.iniciar("importacion", importar))
+        return TrabajoIniciado(job_id=self._trabajos.iniciar("importacion", importar))
 
     @_expuesto
     def abrir_proyecto(self) -> ImportacionIniciada:

@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import type { Escena, Proyecto } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { usarProyecto } from "./proyecto";
 
 const tubo = { midi: 60, nombre: "Do", color: "#e53935", longitud: 1 };
@@ -22,7 +22,7 @@ const elegir = (proyecto: Proyecto) => {
     importar_cancion,
     consultar_trabajo: () => bien(trabajo({ estado: "completado", resultado: proyecto })),
   });
-  return estado().elegirCancion();
+  return estado().crear(...NUEVO);
 };
 
 beforeEach(() => {
@@ -56,6 +56,9 @@ test("el título cambia en el vídeo, no en la canción, y no pasa a la siguient
   expect(estado().proyecto!.cancion.nombre).toBe("Primera");
   await elegir(crear("Segunda"));
   expect(escena().titulo).toBe("Segunda");
+  // El que se escribe al crear el proyecto manda sobre el de la canción.
+  await estado().crear("c", " Para 3.º ", { numerador: 3, denominador: 4 });
+  expect(estado().titulo).toBe("Para 3.º");
 });
 
 test("los tubos elegidos se conservan al abrir otra canción", async () => {
@@ -75,8 +78,8 @@ test("los tubos elegidos se conservan al abrir otra canción", async () => {
 test("cerrar el diálogo no cambia nada", async () => {
   await elegir(crear("Primera"));
   const { proyecto, reproductor } = estado();
-  publicar({ importar_cancion: () => bien({ job_id: null }) });
-  await estado().elegirCancion();
+  publicar({ abrir_proyecto: () => bien({ job_id: null }) });
+  await estado().abrirProyecto();
   expect(estado()).toMatchObject({ proyecto, abriendo: false, trabajo: null, error: null });
   expect(estado().reproductor).toBe(reproductor);
 });
@@ -89,7 +92,7 @@ test("si falla el archivo o su audio, sigue abierta la canción anterior", async
     importar_cancion,
     consultar_trabajo: () => bien(trabajo({ estado: "error", error })),
   });
-  await estado().elegirCancion();
+  await estado().crear(...NUEVO);
   expect(estado()).toMatchObject({ proyecto, error, abriendo: false });
 
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -110,7 +113,7 @@ test("se puede cancelar", async () => {
       return bien(trabajo({}));
     },
   });
-  const apertura = estado().elegirCancion();
+  const apertura = estado().crear(...NUEVO);
   await expect.poll(() => estado().trabajo).not.toBeNull();
   await estado().cancelar();
   await apertura;

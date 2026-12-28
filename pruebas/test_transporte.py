@@ -445,7 +445,7 @@ def test_una_peticion_imposible_se_rechaza(puente, semitonos, variante, codigo):
     assert puente.transportar_cancion("x", semitonos, variante)["error"]["codigo"] == codigo
 
 
-def test_se_transporta_por_el_puente(tmp_path, puente, elegidas):
+def test_se_transporta_por_el_puente(tmp_path, puente, elegidas, importar_por_puente):
     _escribir(tmp_path / "canción.wav", _tonos())
     elegidas.append(tmp_path / "canción.wav")
 
@@ -458,7 +458,7 @@ def test_se_transporta_por_el_puente(tmp_path, puente, elegidas):
             time.sleep(0.02)
         raise AssertionError("No ha terminado")
 
-    cancion = terminar(puente.importar_cancion())["cancion"]
+    cancion = terminar(importar_por_puente())["cancion"]
     resultado = terminar(puente.transportar_cancion(cancion["audio"], -2, "r3_formantes"))
     assert resultado["semitonos"] == -2
     assert puente._medios.buscar(resultado["audio"]).is_file()

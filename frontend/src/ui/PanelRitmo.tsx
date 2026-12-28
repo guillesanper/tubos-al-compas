@@ -5,7 +5,6 @@ import { usarRitmo } from "../estado/ritmo";
 import type { Deteccion, Ritmo } from "../puente/contratos";
 import {
   alcance,
-  COMPASES,
   mismoRitmo,
   moverCompas1,
   multiplicarTempo,
@@ -15,6 +14,7 @@ import {
   TEMPO_MINIMO,
 } from "../ritmo/cuentas";
 import { AvisoError } from "./AvisoError";
+import { ElegirCompas } from "./ElegirCompas";
 import { FormaDeOnda } from "./FormaDeOnda";
 import { formatearTiempo } from "./tiempo";
 
@@ -38,23 +38,7 @@ export function PanelRitmo() {
       <h2 id="titulo-ritmo">Ritmo</h2>
       <FormaDeOnda key={proyecto.cancion.audio} onda={onda} escena={escena} />
       <div className="formato">
-        <fieldset>
-          <legend>Compás</legend>
-          {COMPASES.map((tipo) => (
-            <label key={`${tipo.numerador}/${tipo.denominador}`}>
-              <input
-                type="radio"
-                name="compas"
-                checked={
-                  tipo.numerador === preparado.numerador &&
-                  tipo.denominador === preparado.denominador
-                }
-                onChange={() => elegirCompas(tipo)}
-              />
-              {tipo.numerador}/{tipo.denominador}
-            </label>
-          ))}
-        </fieldset>
+        <ElegirCompas nombre="compas" elegido={preparado} alElegir={elegirCompas} />
         <Tempo ritmo={ritmo} />
       </div>
       <div className="botones">

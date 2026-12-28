@@ -117,8 +117,8 @@ abierto, o lo sustituye o un mensaje dice que lo cierres. Nunca queda un vídeo 
 
 ### 4.1. Importar
 
-1. En «Canción», pulsa **Elegir canción…** y elige una en MP3. Mejor si su nombre o su carpeta
-   llevan tildes, eñes o espacios.
+1. Pulsa **Nuevo proyecto…**, escribe un nombre y elige una canción en MP3. Mejor si su nombre o su carpeta
+   llevan tildes, eñes o espacios. Pulsa **Crear proyecto**.
 2. Repite con otros formatos que tengas: WAV, FLAC u OGG.
 
 **Resultado esperado:** tarda pocos segundos, se ve su nombre y su duración, y al pulsar **Reproducir**
@@ -126,9 +126,9 @@ suena entera y bien. El archivo original no cambia.
 
 ### 4.2. Un archivo que no vale
 
-1. Copia una foto, cambia el nombre de la copia para que termine en `.mp3` y elígela.
+1. Copia una foto, cambia el nombre de la copia para que termine en `.mp3` y crea un proyecto con ella.
 
-**Resultado esperado:** un mensaje dice que no es una canción y qué hacer. La canción que hubiera antes
+**Resultado esperado:** un mensaje dice que no es una canción y qué hacer, y el formulario sigue abierto para elegir otra. La canción que hubiera antes
 sigue abierta.
 
 ### 4.3. Transportar
@@ -236,7 +236,7 @@ velocidad ya usada, no tarda. El vídeo sale entero, a la velocidad normal y sin
 ### 4.12. Guardar y recuperar
 
 1. Escribe unas notas, cambia el tono y pulsa **Guardar…**. Elige una carpeta.
-2. Pulsa **Nuevo** y después **Abrir proyecto…**, y elige el archivo.
+2. Pulsa **Abrir la demostración** y después **Abrir proyecto…**, y elige el archivo.
 3. Cambia algo y cierra la ventana con la X. Pulsa **Cancelar**.
 4. Espera 30 segundos. En el Administrador de tareas, elige «Tubos al compás» y **Finalizar tarea**.
 5. Abre la aplicación y pulsa **Recuperar**.

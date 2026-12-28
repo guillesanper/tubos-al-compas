@@ -349,10 +349,13 @@ def recorrer(ruta: Path, carpeta: Path) -> None:
         pagina.esperar_texto("versión 9.1")
         pagina.esperar_texto("versión 4.0.0")
 
+        pagina.pulsar("Nuevo proyecto…")
         pagina.pulsar("Elegir canción…")
         ventanas.elegir_archivo(proceso.pid, None)
         pagina.pulsar("Elegir canción…")
         ventanas.elegir_archivo(proceso.pid, str(cancion))
+        pagina.pulsar("Crear proyecto")
+        pagina.esperar("!document.querySelector('dialog[open]')", 60)
         pagina.esperar_texto(cancion.stem)
         pagina.esperar_texto("Reproducir")
         bien(True, "Importa un MP3 elegido en el diálogo de Windows")

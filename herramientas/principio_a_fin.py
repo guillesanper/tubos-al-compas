@@ -102,9 +102,12 @@ def crear_proyecto(pagina: Pagina, elegir: Elegir, carpeta: Path) -> Path:
     """De la canción al proyecto guardado, con sus notas, otro tono y una foto."""
     cancion = carpeta / "Mi canción en Re.wav"
     _crear_cancion(cancion)
+    pagina.pulsar("Nuevo proyecto…")
+    pagina.escribir("Nombre", "Canción de la clase de 3.º")
     elegir("Elegir canción…", cancion)
+    pagina.pulsar("Crear proyecto")
+    pagina.esperar("!document.querySelector('dialog[open]')", 60)
     _comprobar_el_ritmo(pagina)
-    pagina.escribir("Título del vídeo", "Canción de la clase de 3.º")
     # A mano también se puede, pero el vídeo se hace con el que ha encontrado la aplicación.
     _marcar_el_ritmo(pagina)
     _volver_al_detectado(pagina)

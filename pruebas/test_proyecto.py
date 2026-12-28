@@ -88,7 +88,8 @@ class Aplicacion:
 
     def importar(self, ruta):
         self.elegidas.append(ruta)
-        return self.pedir("importar_cancion")
+        elegida = self.pedir("elegir_cancion")["cancion"]
+        return self.pedir("importar_cancion", elegida["id"], {"numerador": 4, "denominador": 4})
 
     def abrir(self, ruta):
         self.elegidas.append(ruta)

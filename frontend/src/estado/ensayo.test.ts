@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import { Reproductor } from "../audio/reproductor";
 import type { ApiPuente, Proyecto } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { usarEnsayo } from "./ensayo";
 import { usarNotas } from "./notas";
 import { usarProyecto } from "./proyecto";
@@ -46,7 +46,7 @@ beforeEach(async () => {
   vi.stubGlobal("AudioContext", ContextoSimulado);
   vi.stubGlobal("fetch", async () => new Response(new ArrayBuffer(8)));
   preparar();
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   lento.mockClear();
   tramo.mockClear();
 });
@@ -114,6 +114,6 @@ test("repite el compás del recuadro o las notas elegidas, y sigue al ritmo si s
 test("otra canción empieza sin repetir y a su velocidad", async () => {
   estado().alternarTrozo();
   estado().elegirVelocidad(50);
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   expect(estado()).toMatchObject({ trozo: null, velocidad: 100, preparando: false });
 });

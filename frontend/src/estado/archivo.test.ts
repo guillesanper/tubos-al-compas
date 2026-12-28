@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import type { ApiPuente, ProyectoAbierto } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { atenderCierre, ESPERA_COPIA, leerContenido, usarArchivo } from "./archivo";
 import { usarProyecto } from "./proyecto";
 import { usarReproduccion } from "./reproduccion";
@@ -67,8 +67,7 @@ beforeEach(async () => {
   vi.stubGlobal("createImageBitmap", async () => ({ width: 4, height: 3 }));
   preparar();
   usarProyecto.setState({ aspecto: {} });
-  usarProyecto.getState().vaciar();
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   await asentar();
   vi.clearAllMocks();
 });
@@ -132,8 +131,7 @@ test("sabe si hay algo sin guardar, también al volver atrás", async () => {
         .cambiarPartitura({ notas: otro ? [{ tick: 0, duracion: 1, midi: 60 }] : [] }),
   ]) {
     usarReproduccion.getState().ajustar({ fondo: "oscuro" });
-    usarProyecto.getState().vaciar();
-    await usarProyecto.getState().elegirCancion();
+    await usarProyecto.getState().crear(...NUEVO);
     await asentar();
     cambiar(true);
     await asentar();

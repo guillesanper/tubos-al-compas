@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { atenderCierre, usarArchivo } from "../estado/archivo";
+import { usarNuevo } from "../estado/nuevo";
 import { usarProyecto } from "../estado/proyecto";
 import { usarTransporte } from "../estado/transporte";
 import type { CopiaEncontrada } from "../puente/contratos";
 import { Avance } from "./Avance";
 import { AvisoError } from "./AvisoError";
+import { NuevoProyecto } from "./NuevoProyecto";
 import { PreguntaGuardar } from "./PreguntaGuardar";
 
 const enFecha = new Intl.DateTimeFormat("es", { dateStyle: "long", timeStyle: "short" });
@@ -20,7 +22,7 @@ export function BarraProyecto() {
   const abriendo = usarProyecto((estado) => estado.abriendo);
   const aviso = usarProyecto((estado) => estado.aviso);
   const transportando = usarTransporte((estado) => estado.transportando);
-  const { vaciar, abrirProyecto } = usarProyecto.getState();
+  const { abrirProyecto } = usarProyecto.getState();
   const ocupado = guardando || abriendo;
 
   useEffect(() => {
@@ -37,11 +39,11 @@ export function BarraProyecto() {
       <div className="botones">
         <button
           type="button"
-          className="secundario"
-          disabled={!hayProyecto || ocupado || transportando}
-          onClick={() => conPermiso(vaciar)}
+          className={hayProyecto ? "secundario" : undefined}
+          disabled={ocupado || transportando}
+          onClick={() => conPermiso(usarNuevo.getState().abrir)}
         >
-          Nuevo
+          Nuevo proyecto…
         </button>
         <button
           type="button"
@@ -53,6 +55,7 @@ export function BarraProyecto() {
         </button>
         <button
           type="button"
+          className={hayProyecto ? undefined : "secundario"}
           disabled={!hayProyecto || ocupado || (archivo !== null && !sinGuardar)}
           onClick={() => void guardar()}
         >
@@ -84,6 +87,7 @@ export function BarraProyecto() {
       {aviso && <AvisoError error={aviso} />}
       {errorCopia && <AvisoError error={errorCopia} />}
       {copia && <Recuperacion copia={copia} ocupado={ocupado || transportando} />}
+      <NuevoProyecto />
       <PreguntaGuardar />
     </section>
   );

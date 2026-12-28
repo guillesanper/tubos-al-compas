@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import { MARGEN } from "../audio/reproductor";
 import type { Proyecto } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { usarArchivo } from "./archivo";
 import { usarEnsayo } from "./ensayo";
 import { usarGrabacion } from "./grabacion";
@@ -58,7 +58,7 @@ beforeEach(async () => {
     componer_escena: () => bien(escena),
     anunciar_cambios: () => bien({ hecho: true }),
   });
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   usarNotas.getState().ponerRejilla(1);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -163,7 +163,7 @@ test("sin terminar cuenta como cambio sin guardar, y al abrir otra canción no p
   grabacion().grabar();
   tocar("KeyA", MARGEN + COMPAS);
   await vi.waitFor(() => expect(usarArchivo.getState().sinGuardar).toBe(true));
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   expect(grabacion()).toMatchObject({ grabando: false, toma: [] });
   expect(leerNotas()).toEqual([]);
   await vi.waitFor(() => expect(usarArchivo.getState().sinGuardar).toBe(false));

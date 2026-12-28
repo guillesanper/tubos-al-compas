@@ -5,10 +5,15 @@ muy marcado. Para instalar la aplicación, mira el apartado 1 de las [pruebas ma
 
 La pantalla se recorre de arriba abajo, en el mismo orden que estos pasos. No hace falta terminar en un día.
 
-## 1. Abre la canción
+## 1. Crea el proyecto
 
-Pulsa **Elegir canción…** y escoge un archivo MP3, WAV, FLAC u OGG. El archivo original no se modifica nunca.
-Escribe el **Título del vídeo**, que sale arriba en la imagen.
+Pulsa **Nuevo proyecto…** y rellena el formulario:
+
+- **Nombre:** sale como título en el vídeo. Si lo dejas vacío, se usa el de la canción.
+- **Canción:** un archivo MP3, WAV, FLAC u OGG. El original no se modifica nunca.
+- **Compás:** si no lo sabes, deja 4/4.
+
+Pulsa **Crear proyecto**. El nombre se cambia después en **Título del vídeo**.
 
 Para ver antes cómo queda un vídeo terminado, pulsa **Abrir la demostración**.
 
@@ -18,7 +23,7 @@ De este paso depende que los bloques caigan a tiempo. Merece la pena hacerlo con
 
 Al abrir la canción, la aplicación busca el tempo y dónde empieza el compás 1. Si pone «Ritmo detectado»:
 
-1. Elige el **Compás**. Siempre propone 4/4.
+1. Si te equivocaste de **Compás** al crear el proyecto, cámbialo.
 2. Activa el **Metrónomo** y pulsa **Reproducir**. El primer tiempo de cada compás suena más agudo.
 3. Si va demasiado deprisa o despacio, pulsa **Mitad de tempo** o **Doble de tempo**.
 4. Si va bien pero el golpe agudo cae en otro tiempo, pulsa **Compás 1 un pulso antes** o **un pulso después** las

@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import type { Nota, Proyecto } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { leerNotas, usarNotas } from "./notas";
 import { escenaAlDia, usarProyecto } from "./proyecto";
 import { contarLasQueCaben } from "./tonos";
@@ -25,7 +25,7 @@ const estado = () => usarNotas.getState();
 const componer = vi.fn(() => bien(escena));
 
 const abrir = async () => {
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
 };
 
 beforeEach(async () => {

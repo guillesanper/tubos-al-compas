@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import { VELO_INICIAL } from "../motor-animacion/imagen";
 import type { ImagenFondo, Proyecto, Trabajo } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { usarImagen } from "./imagen";
 import { usarProyecto } from "./proyecto";
 
@@ -44,7 +44,7 @@ beforeEach(async () => {
     consultar_trabajo: (id) =>
       bien(trabajo(id === "imagen" ? final : { estado: "completado", resultado: proyecto })),
   });
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
 });
 
 test("se pone con un velo que deja leer, y al cambiarla se conserva el elegido", async () => {
@@ -98,14 +98,14 @@ test("se puede cancelar mientras se prepara, y no se elige dos veces a la vez", 
 test("al abrir otra canción no se queda la imagen, ni llega la que se preparaba", async () => {
   await estado().elegir();
   usarImagen.setState({ error });
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   expect(puesta()).toBeNull();
   expect(estado().error).toBeNull();
 
   final = { estado: "en_curso" };
   const eligiendo = estado().elegir();
   await vi.waitFor(() => expect(estado().trabajo).not.toBeNull());
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   final = { estado: "completado", resultado: foto("b") };
   await eligiendo;
   expect(puesta()).toBeNull();

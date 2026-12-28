@@ -5,12 +5,13 @@ import threading
 import numpy as np
 import pytest
 from canciones_con_ritmo import crear
-from medir_deteccion import CAMBIOS, comparar
+from medir_deteccion import CAMBIOS, CUATRO, comparar
 from tubos.audio import ataques
 from tubos.audio.ataques import SEGUNDOS_MAXIMOS
 from tubos.audio.deteccion import SEGUNDOS_MINIMOS, detectar_ritmo
 from tubos.audio.sintesis import MUESTRAS_POR_SEGUNDO, escribir_wav
 from tubos.contratos import Deteccion
+from tubos.musica.compases import TipoCompas
 from tubos.trabajos.contexto import ContextoTrabajo, TrabajoCancelado
 
 
@@ -18,10 +19,10 @@ from tubos.trabajos.contexto import ContextoTrabajo, TrabajoCancelado
 def detectar(tmp_path):
     contexto = ContextoTrabajo(tmp_path, threading.Event(), lambda *_: None)
 
-    def detectar(onda):
+    def detectar(onda, compas=CUATRO):
         ruta = tmp_path / "cancion.wav"
         escribir_wav(ruta, onda)
-        return detectar_ritmo(contexto, ruta)
+        return detectar_ritmo(contexto, ruta, compas)
 
     return detectar
 
@@ -41,7 +42,7 @@ def detectar(tmp_path):
 )
 def test_encuentra_el_tempo_y_el_compas_1(detectar, estilo, tempo):
     cancion = crear(estilo, tempo, 60, semilla=7)
-    acierto = comparar(cancion, *detectar(cancion.onda))
+    acierto = comparar(cancion, *detectar(cancion.onda, TipoCompas(cancion.por_compas, 4)))
     print(f"{estilo} a {tempo}: {acierto}")
     assert acierto.tempo == "exacto"
     assert acierto.compas_1
@@ -78,6 +79,17 @@ def test_sin_un_pulso_claro_no_inventa_nada(detectar, onda):
     assert detectar(onda) == (None, Deteccion.SIN_PULSO)
 
 
+def test_en_seis_por_ocho_el_pulso_es_la_negra_con_puntillo(detectar):
+    cancion = crear("infantil", 100, 40, semilla=3)
+    ritmo, _ = detectar(cancion.onda, TipoCompas(6, 8))
+    assert (ritmo.numerador, ritmo.denominador) == (6, 8)
+    assert ritmo.negras_por_minuto == pytest.approx(150, abs=0.05)
+    pulso = np.argmin(np.abs(cancion.pulsos - ritmo.compas_1))
+    assert cancion.pulsos[pulso] == pytest.approx(ritmo.compas_1, abs=0.02)
+    # Dos pulsos por compás: puede empezar en el primero o en el tercero de los suyos.
+    assert pulso % 2 == 0
+
+
 def test_una_cancion_muy_baja_tambien_vale(detectar):
     cancion = crear("infantil", 100, 40, semilla=3)
     ritmo, _ = detectar(cancion.onda * 0.01)
@@ -106,4 +118,4 @@ def test_se_puede_cancelar(tmp_path):
     contexto = ContextoTrabajo(tmp_path, cancelado, lambda *_: None)
     ruta = crear("pop", 120, 10).guardar(tmp_path / "cancion.wav")
     with pytest.raises(TrabajoCancelado):
-        detectar_ritmo(contexto, ruta)
+        detectar_ritmo(contexto, ruta, CUATRO)

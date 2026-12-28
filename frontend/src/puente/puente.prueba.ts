@@ -23,3 +23,6 @@ export function publicar(api: Partial<ApiPuente>) {
   });
   vi.stubGlobal("window", ventana);
 }
+
+/** Con lo que se crea un proyecto cuando da igual cuál sea. */
+export const NUEVO = ["cancion", "", { numerador: 4, denominador: 4 }] as const;

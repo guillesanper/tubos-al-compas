@@ -14,6 +14,17 @@ def elegidas():
 
 
 @pytest.fixture
+def importar_por_puente(puente):
+    """Elige una canción y empieza a importarla, como el formulario."""
+
+    def importar():
+        elegida = puente.elegir_cancion()["datos"]["cancion"]
+        return puente.importar_cancion(elegida["id"], {"numerador": 4, "denominador": 4})
+
+    return importar
+
+
+@pytest.fixture
 def puente(tmp_path, elegidas):
     archivos = RegistroArchivos()
     servidor = ServidorLocal(archivos)

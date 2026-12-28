@@ -4,6 +4,7 @@ import type { Reproductor } from "../audio/reproductor";
 import type { ImagenDeFondo } from "../motor-animacion/imagen";
 import type {
   ApiPuente,
+  CompasElegido,
   ErrorApi,
   Escena,
   ImagenFondo,
@@ -58,13 +59,12 @@ interface Estado {
   error: ErrorApi | null;
   /** Algo del proyecto que no se ha podido abrir, aunque lo demás esté bien. */
   aviso: ErrorApi | null;
-  elegirCancion: () => Promise<boolean>;
+  /** Empieza un proyecto con la canción que tiene ese identificador. Sin nombre, usa el de ella. */
+  crear: (cancion: string, nombre: string, compas: CompasElegido) => Promise<boolean>;
   abrirDemostracion: () => Promise<boolean>;
   /** Todas devuelven si se ha llegado a abrir. */
   abrirProyecto: () => Promise<boolean>;
   recuperarCopia: () => Promise<boolean>;
-  /** Cierra lo que haya abierto y empieza de cero. */
-  vaciar: () => void;
   cancelar: () => Promise<void>;
   cambiarTitulo: (titulo: string) => void;
   ponerImagen: (imagen: ImagenElegida | null) => void;
@@ -108,7 +108,7 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
     anterior?.cerrar().catch(console.error);
   };
 
-  const abrir = async (pedir: Pedir, recuperado = false): Promise<boolean> => {
+  const abrir = async (pedir: Pedir, { recuperado = false, nombre = "" } = {}): Promise<boolean> => {
     if (leer().abriendo) return false;
     poner({ abriendo: true, trabajo: null, error: null });
     try {
@@ -129,7 +129,7 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
       // Con lo guardado vuelven sus tubos. Una canción nueva usa los que haya.
       const aspecto = guardado ? leerAspecto(guardado.contenido.tubos) : leer().aspecto;
       const tubos = guardado ? guardado.contenido.instrumento.tubos : leer().tubos;
-      const { titulo } = proyecto.escena;
+      const titulo = nombre.trim() || proyecto.escena.titulo;
       const tono = guardado?.contenido.tono;
       cambiarLoAbierto({
         apertura: { guardado, recuperado },
@@ -191,15 +191,11 @@ export const usarProyecto = create<Estado>()((poner, leer) => {
     trabajo: null,
     error: null,
 
-    elegirCancion: () => abrir((api) => api.importar_cancion()),
+    crear: (cancion, nombre, compas) =>
+      abrir((api) => api.importar_cancion(cancion, compas), { nombre }),
     abrirDemostracion: () => abrir((api) => api.preparar_demostracion()),
     abrirProyecto: () => abrir((api) => api.abrir_proyecto()),
-    recuperarCopia: () => abrir((api) => api.recuperar_copia(), true),
-    vaciar: () => {
-      if (leer().abriendo) return;
-      const apertura = { guardado: null, recuperado: false };
-      cambiarLoAbierto({ ...NADA, apertura, trabajo: null, error: null });
-    },
+    recuperarCopia: () => abrir((api) => api.recuperar_copia(), { recuperado: true }),
 
     cancelar: async () => {
       const { trabajo, abriendo } = leer();

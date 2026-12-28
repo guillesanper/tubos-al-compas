@@ -92,6 +92,11 @@ class Ritmo(Contrato):
     margen: float = Field(gt=0, lt=1)
 
 
+class CompasElegido(Contrato):
+    numerador: int = Field(ge=1, le=32)
+    denominador: int = Field(ge=1, le=32)
+
+
 class Deteccion(StrEnum):
     """Qué ha pasado al buscar el ritmo de una canción."""
 

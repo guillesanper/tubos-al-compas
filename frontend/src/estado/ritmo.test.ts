@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import { Reproductor } from "../audio/reproductor";
 import type { ApiPuente, Escena, Partitura, Proyecto, Ritmo } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { mismoRitmo, moverCompas1, multiplicarTempo } from "../ritmo/cuentas";
 import { usarProyecto } from "./proyecto";
 import { usarRitmo } from "./ritmo";
@@ -30,7 +30,7 @@ const abrir = async (api: Partial<ApiPuente> = {}, abierto = proyecto) => {
     componer_escena: componer,
     ...api,
   });
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
 };
 
 beforeEach(async () => {

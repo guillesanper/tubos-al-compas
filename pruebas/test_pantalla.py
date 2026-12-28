@@ -101,6 +101,9 @@ LEER_GRABADO = """(() => {
 })()"""
 
 
+_SIN_DIALOGO = "!document.querySelector('dialog[open]')"
+
+
 @dataclass
 class Aplicacion:
     pagina: Pagina
@@ -155,20 +158,30 @@ class Aplicacion:
         return onda
 
     def abrir(self, ruta=None):
+        """Crea un proyecto con una canción y pierde lo que hubiera sin guardar."""
         ruta = ruta or self.crear_cancion()
-        self.canciones.append(ruta)
-        self.pagina.pulsar("Elegir otra canción…" if self.hay_cancion() else "Elegir canción…")
-        self.no_guardar()
+        self.pedir_proyecto(ruta)
+        self.pagina.esperar(_SIN_DIALOGO)
         self.pagina.esperar_texto(ruta.stem)
         self.pagina.esperar("!document.querySelector('progress')")
 
+    def pedir_proyecto(self, ruta):
+        """Rellena el formulario y lo envía, sin esperar a que salga bien."""
+        self.pagina.pulsar("Nuevo proyecto…")
+        self.no_guardar()
+        self.elegir_cancion(ruta)
+        self.pagina.pulsar("Crear proyecto")
+
+    def elegir_cancion(self, ruta):
+        self.canciones.append(ruta)
+        self.pagina.pulsar("Elegir canción…")
+        self.esperar_dialogos()
+        self.pagina.esperar_texto(ruta.name)
+
     def no_guardar(self):
         """Si pregunta por los cambios, los pierde."""
-        if self.pagina.evaluar("document.querySelector('dialog[open]') !== null"):
+        if self.pagina.esta("No guardar"):
             self.pagina.pulsar("No guardar")
-
-    def hay_cancion(self):
-        return "Elegir otra canción…" in self.pagina.texto()
 
     def transportar(self, semitonos=2, calidad="Rápida"):
         self.pagina.fijar_tono(semitonos)
@@ -302,17 +315,23 @@ def test_lo_que_se_guarda_es_lo_que_se_oye(aplicacion):
 def test_cerrar_los_dialogos_sin_elegir_no_cambia_nada(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.canciones.append(None)
+    pagina.pulsar("Nuevo proyecto…")
     pagina.pulsar("Elegir canción…")
     app.esperar_dialogos()
     pagina.esperar(f"({_ACTIVO})('Elegir canción…')")
+    assert not pagina.esta("Crear proyecto")
     assert not pagina.evaluar("document.querySelector('.aviso')?.innerText ?? ''")
+    pagina.pulsar("Cancelar", dentro="dialog")
+    pagina.esperar(_SIN_DIALOGO)
     app.abrir()
     app.transportar()
-    app.canciones.append(None)
-    pagina.pulsar("Elegir otra canción…")
+    # Cerrar el formulario tampoco, ni aunque ya se haya elegido la canción.
+    pagina.pulsar("Nuevo proyecto…")
     app.no_guardar()
-    app.esperar_dialogos()
-    pagina.esperar(f"({_ACTIVO})('Elegir otra canción…')")
+    app.elegir_cancion(app.crear_cancion("Otra.wav", segundos=8))
+    pagina.teclear("Escape")
+    pagina.esperar(_SIN_DIALOGO)
+    assert "Otra" not in pagina.texto()
     assert "Transportada (+2" in pagina.texto()
     app.destinos.append(None)
     pagina.pulsar("Guardar el audio transportado…")
@@ -335,10 +354,16 @@ def test_cada_error_se_ve_y_se_puede_seguir(aplicacion, monkeypatch):
     app, pagina = aplicacion, aplicacion.pagina
     mala = app.carpeta / "mala.mp3"
     mala.write_bytes(b"no es musica" * 1000)
-    app.canciones.append(mala)
-    pagina.pulsar("Elegir canción…")
+    app.pedir_proyecto(mala)
     pagina.esperar_texto("«mala.mp3» no es una canción")
-    app.abrir()
+    _capturar_si_se_pide(pagina, "nuevo-con-error.png")
+    # El formulario sigue ahí, para elegir otra.
+    app.canciones.append(app.crear_cancion())
+    pagina.pulsar("Cambiar canción…")
+    pagina.esperar_texto("Canción de prueba.wav")
+    assert "no es una canción" not in pagina.texto()
+    pagina.pulsar("Crear proyecto")
+    pagina.esperar(_SIN_DIALOGO)
     assert "mala.mp3" not in pagina.texto()
 
     with monkeypatch.context() as cambios:
@@ -349,10 +374,11 @@ def test_cada_error_se_ve_y_se_puede_seguir(aplicacion, monkeypatch):
     assert "No está el programa." not in pagina.texto()
 
     # Otra canción que falla no quita la que hay ni su resultado.
-    app.canciones.append(mala)
-    pagina.pulsar("Elegir otra canción…")
-    app.no_guardar()
+    app.pedir_proyecto(mala)
     pagina.esperar_texto("«mala.mp3» no es una canción")
+    pagina.pulsar("Cancelar", dentro="dialog")
+    pagina.esperar(_SIN_DIALOGO)
+    assert "mala.mp3" not in pagina.texto()
     assert "Canción de prueba" in pagina.texto()
     assert "Transportada (+2" in pagina.texto()
 
@@ -406,11 +432,19 @@ def test_cancelar_en_cada_paso(aplicacion, monkeypatch):
     app, pagina = aplicacion, aplicacion.pagina
     with monkeypatch.context() as cambios:
         _frenar(cambios, modulo_puente, "importar_audio")
-        app.canciones.append(app.crear_cancion())
-        pagina.pulsar("Elegir canción…")
-        pagina.pulsar("Cancelar", veces=3)
+        app.pedir_proyecto(app.crear_cancion())
+        pagina.esperar("!!document.querySelector('dialog progress')")
+        _capturar_si_se_pide(pagina, "nuevo-preparando.png")
+        # Con Escape se cancela, pero no se pierde lo escrito.
+        pagina.teclear("Escape")
         pagina.esperar_texto("Importación cancelada.")
-    app.abrir()
+        assert pagina.esta("Crear proyecto")
+        pagina.pulsar("Crear proyecto")
+        pagina.esperar("!!document.querySelector('dialog progress')")
+        pagina.pulsar("Cancelar", dentro="dialog")
+        pagina.esperar_texto("Importación cancelada.")
+    pagina.pulsar("Crear proyecto")
+    pagina.esperar(_SIN_DIALOGO)
     assert "Importación cancelada" not in pagina.texto()
     with monkeypatch.context() as cambios:
         _frenar(cambios, modulo_puente, "transportar_audio")
@@ -457,10 +491,14 @@ def test_al_abrir_el_resultado_no_se_ofrece_cancelar(aplicacion):
 def test_pulsar_muchas_veces_no_repite_nada(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.canciones += [app.crear_cancion()] * 5
+    pagina.pulsar("Nuevo proyecto…", veces=5)
     pagina.pulsar("Elegir canción…", veces=5)
+    pagina.pulsar("Crear proyecto", veces=5)
+    pagina.esperar(_SIN_DIALOGO)
     pagina.esperar_texto("Reproducir")
     pagina.esperar("!document.querySelector('progress')")
-    assert len(app.canciones) == 4
+    # Al cerrarse el diálogo se puede elegir otra, pero no mientras está abierto.
+    assert len(app.canciones) < 5
     pagina.fijar_tono(4)
     pagina.pulsar("Rápida")
     pagina.pulsar("Transportar", veces=5)
@@ -527,9 +565,7 @@ def test_se_guarda_lo_pedido_aunque_se_abra_otra_cancion(aplicacion, monkeypatch
     app.destinos.append(app.carpeta / "de la primera.wav")
     pagina.pulsar("Guardar el audio transportado…")
     pagina.esperar("!!document.querySelector('progress')")
-    app.canciones.append(app.crear_cancion("Otra.wav", segundos=8, semilla=2))
-    pagina.pulsar("Elegir otra canción…")
-    app.no_guardar()
+    app.pedir_proyecto(app.crear_cancion("Otra.wav", segundos=8, semilla=2))
     pagina.esperar_texto("Otra (0:08)")
     pagina.fijar_tono(3)
     pagina.pulsar("Transportar")
@@ -544,9 +580,19 @@ def test_se_guarda_lo_pedido_aunque_se_abra_otra_cancion(aplicacion, monkeypatch
 def test_todo_se_puede_hacer_con_el_teclado(aplicacion):
     app, pagina = aplicacion, aplicacion.pagina
     app.canciones.append(app.crear_cancion())
+    pagina.enfocar("Nuevo proyecto…")
+    pagina.teclear("Enter")
+    # Se empieza en el nombre, y con Intro se crea desde él.
+    assert pagina.evaluar("document.activeElement.type") == "text"
+    pagina.pedir("Input.insertText", text="Con el teclado")
     pagina.enfocar("Elegir canción…")
     pagina.teclear("Enter")
+    pagina.esperar_texto("Canción de prueba.wav")
+    pagina.enfocar("Nombre")
+    pagina.teclear("Enter")
+    pagina.esperar(_SIN_DIALOGO)
     pagina.esperar_texto("Reproducir")
+    assert pagina.evaluar("document.querySelector('.campo input').value") == "Con el teclado"
     pagina.enfocar("Tono")
     pagina.teclear("ArrowUp", 3)
     pagina.teclear("ArrowLeft")
@@ -895,6 +941,34 @@ def test_al_abrir_una_cancion_ya_esta_su_ritmo(aplicacion, buscar_el_ritmo):
     pagina.pulsar("Volver al ritmo detectado")
     pagina.esperar(f"{tempo} === '{antes}'")
     pagina.esperar_texto("Ritmo detectado")
+
+
+def test_se_crea_un_proyecto_con_su_nombre_y_su_compas(aplicacion, buscar_el_ritmo):
+    app, pagina = aplicacion, aplicacion.pagina
+    _capturar_si_se_pide(pagina, "inicio.png")
+    # Al abrir la aplicación ya se puede.
+    assert pagina.esta("Nuevo proyecto…")
+    pagina.pulsar("Nuevo proyecto…")
+    assert not pagina.esta("Crear proyecto")
+    pagina.escribir("Nombre", "El vals de 3.º")
+    assert not pagina.evaluar(_SIN_DIALOGO)
+    _capturar_si_se_pide(pagina, "nuevo-vacio.png")
+    vals = crear("vals", 112, 40, semilla=7)
+    app.elegir_cancion(vals.guardar(app.carpeta / "pista 03.wav"))
+    pagina.pulsar("3/4", dentro="dialog")
+    _capturar_si_se_pide(pagina, "nuevo-lleno.png")
+    pagina.pulsar("Crear proyecto")
+    pagina.esperar(_SIN_DIALOGO)
+    pagina.esperar_texto("Ritmo detectado")
+    assert "pista 03" in pagina.texto()
+    assert pagina.esta("Volver al ritmo detectado") is False
+    elegido = "document.querySelector('[name=compas]:checked').parentElement.innerText"
+    assert pagina.evaluar(elegido) == "3/4"
+    assert pagina.evaluar("document.querySelector('.campo input').value") == "El vals de 3.º"
+    app.destinos.append(None)
+    pagina.pulsar("Guardar…")
+    app.esperar_dialogos()
+    assert app.propuestos == ["El vals de 3.º.tubos"]
 
 
 def test_si_el_tempo_cambia_se_explica(aplicacion, buscar_el_ritmo):
@@ -1439,8 +1513,8 @@ def test_grabar_una_melodia_y_deshacerla(aplicacion, monkeypatch):
     pagina.esperar_texto("Grabando")
     pagina.teclear("g")
     pagina.esperar_texto("Antes.tubos: hay cambios sin guardar")
-    pagina.pulsar("Nuevo")
-    pagina.esperar("document.querySelector('dialog[open]') !== null")
+    pagina.pulsar("Nuevo proyecto…")
+    pagina.esperar_texto("Hay cambios sin guardar")
     pagina.pulsar("Cancelar", dentro="dialog")
     pagina.pulsar("Terminar de grabar")
     pagina.esperar_texto("2 notas.")
@@ -1524,9 +1598,6 @@ def test_exportar_e_importar_midi_devuelve_las_mismas_notas(
     assert "el archivo empieza un compás antes." in pagina.texto()
     _capturar_si_se_pide(pagina, f"midi-exportado-{compas.replace('/', '-')}.png")
 
-    pagina.pulsar("Nuevo")
-    app.no_guardar()
-    pagina.esperar_texto("Elegir canción…")
     app.abrir(app.carpeta / "Canción de prueba.wav")
     pagina.pulsar(compas)
     escribir_tempo(pagina, tempo)
@@ -1763,8 +1834,8 @@ def test_un_proyecto_se_guarda_y_se_abre_igual(aplicacion):
     pagina.esperar_texto("Mi melodía.tubos: guardado")
     assert app.propuestos[-1] == "Canción de prueba.tubos"
 
-    pagina.pulsar("Nuevo")
-    pagina.esperar_texto("Elegir canción…")
+    cargar(pagina, app.direccion)
+    pagina.esperar_texto("pulsa «Nuevo proyecto»")
     assert "Mi melodía" not in pagina.texto()
     assert "2 notas" not in pagina.texto()
     # El proyecto lleva la imagen dentro.
@@ -1782,18 +1853,20 @@ def test_un_proyecto_se_guarda_y_se_abre_igual(aplicacion):
     # Con cambios, pregunta. Cancelar no quita nada y guardar los conserva.
     pagina.pulsar("Oscuro")
     pagina.esperar_texto("hay cambios sin guardar")
-    pagina.pulsar("Nuevo")
+    pagina.pulsar("Nuevo proyecto…")
     pagina.pulsar("Cancelar", dentro="dialog")
     assert "2 notas." in pagina.texto()
-    pagina.pulsar("Nuevo")
+    pagina.pulsar("Nuevo proyecto…")
     pagina.teclear("Escape")
     pagina.esperar("!document.querySelector('dialog[open]')")
     antes = _dibujo(pagina)
-    pagina.pulsar("Nuevo")
+    pagina.pulsar("Nuevo proyecto…")
     if carpeta := os.environ.get("TUBOS_CAPTURAS"):
         _capturar(pagina, Path(carpeta) / "pregunta.png")
     pagina.pulsar("Guardar y seguir")
     pagina.esperar_texto("Elegir canción…")
+    pagina.pulsar("Cancelar", dentro="dialog")
+    cargar(pagina, app.direccion)
     app.proyectos.append(ruta)
     pagina.pulsar("Abrir proyecto…")
     pagina.esperar_texto("Mi melodía.tubos: guardado", 60)

@@ -305,11 +305,13 @@ def test_cancelar_a_medias_no_deja_restos(tmp_path, importar, temporales, nombre
     assert [p for p in temporales.rglob("*") if p.is_file()] == []
 
 
-def test_se_elige_con_el_dialogo_y_llega_por_el_servidor(tmp_path, puente, elegidas):
-    assert puente.importar_cancion.__signature__.parameters.keys() == {"self"}
+def test_se_elige_con_el_dialogo_y_llega_por_el_servidor(
+    tmp_path, puente, elegidas, importar_por_puente
+):
+    assert puente.elegir_cancion.__signature__.parameters.keys() == {"self"}
     ruta = _crear(tmp_path, "cancion.ogg")
     elegidas.append(ruta)
-    job_id = puente.importar_cancion()["datos"]["job_id"]
+    job_id = importar_por_puente()["datos"]["job_id"]
     trabajo = _terminar(lambda: puente._trabajos.consultar(job_id))
     assert trabajo.error is None
     cancion, escena = trabajo.resultado["cancion"], trabajo.resultado["escena"]
@@ -325,11 +327,28 @@ def test_se_elige_con_el_dialogo_y_llega_por_el_servidor(tmp_path, puente, elegi
 
 def test_cerrar_el_dialogo_no_es_un_error(puente, elegidas):
     elegidas.append(None)
-    assert puente.importar_cancion() == {"ok": True, "datos": {"job_id": None}, "error": None}
+    assert puente.elegir_cancion() == {"ok": True, "datos": {"cancion": None}, "error": None}
 
 
-def test_un_archivo_que_ya_no_esta(tmp_path, puente, elegidas):
+def test_un_archivo_que_ya_no_esta(tmp_path, puente, elegidas, importar_por_puente):
     elegidas.append(tmp_path / "borrada.mp3")
-    job_id = puente.importar_cancion()["datos"]["job_id"]
+    job_id = importar_por_puente()["datos"]["job_id"]
     trabajo = _terminar(lambda: puente._trabajos.consultar(job_id))
     assert trabajo.error.codigo == "audio_sin_acceso"
+
+
+def test_solo_se_importa_lo_que_ha_salido_del_dialogo(tmp_path, puente, elegidas):
+    compas = {"numerador": 3, "denominador": 4}
+    ruta = _crear(tmp_path, "cancion.ogg")
+    for inventada in ("", "x", str(ruta)):
+        error = puente.importar_cancion(inventada, compas)["error"]
+        assert error["codigo"] == "cancion_desconocida"
+    elegidas += [ruta, ruta]
+    primera = puente.elegir_cancion()["datos"]["cancion"]
+    assert (primera["nombre"], primera["archivo"]) == ("cancion", "cancion.ogg")
+    segunda = puente.elegir_cancion()["datos"]["cancion"]
+    assert puente.importar_cancion(primera["id"], compas)["error"]
+    assert puente.importar_cancion(segunda["id"], {"numerador": 4, "denominador": 3})["error"]
+    # Si algo falla, se puede volver a intentar con la misma.
+    for _ in range(2):
+        assert puente.importar_cancion(segunda["id"], compas)["ok"]

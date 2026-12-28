@@ -126,7 +126,7 @@ def leer_midi(contexto: ContextoTrabajo, origen: Path) -> ArchivoLeido:
         raise ErrorTubos(
             "no_es_midi",
             f"«{nombre}» no es un archivo MIDI.",
-            "Elige un archivo .mid. Para abrir una canción, usa «Elegir otra canción».",
+            "Elige un archivo .mid. Para abrir una canción, usa «Nuevo proyecto».",
         )
     if len(datos) > TAMANO_MAXIMO:
         raise ErrorTubos(

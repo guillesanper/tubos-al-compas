@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import type { ApiPuente, Escena } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { usarGuardado } from "./guardado";
 import { usarProyecto } from "./proyecto";
 import { leerPosicion, usarReproduccion } from "./reproduccion";
@@ -41,7 +41,7 @@ beforeEach(async () => {
   vi.spyOn(ContextoSimulado.prototype, "decodeAudioData").mockResolvedValue({ duration: 60 });
   vi.stubGlobal("fetch", vi.fn(async () => new Response(new ArrayBuffer(8))));
   preparar({ importacion: PROYECTO });
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   preparar({ importacion: OTRO, transporte: RESULTADO });
 });
 
@@ -82,11 +82,11 @@ test("restaurar vuelve al original sin llamar al backend", async () => {
 test("otra canción empieza de cero, y cerrar el diálogo no cambia nada", async () => {
   await transportar();
   const { resultado } = estado();
-  preparar({}, { importar_cancion: () => bien({ job_id: null }) });
-  await usarProyecto.getState().elegirCancion();
+  preparar({}, { abrir_proyecto: () => bien({ job_id: null }) });
+  await usarProyecto.getState().abrirProyecto();
   expect(estado().resultado).toBe(resultado);
   preparar({ importacion: OTRO });
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   expect(usarProyecto.getState().proyecto).toBe(OTRO);
   expect(estado()).toMatchObject({ resultado: null, version: "original", semitonos: 0 });
 });
@@ -130,7 +130,7 @@ test("un transporte que acaba tarde no cambia la canción que se ha abierto desp
     return consultar_trabajo!(id);
   };
   const transporte = transportar();
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   terminar();
   await transporte;
   expect(usarProyecto.getState().proyecto).toBe(OTRO);

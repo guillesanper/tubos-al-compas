@@ -29,7 +29,7 @@ export function PanelProgramas() {
           Cancelar
         </button>
       ) : (
-        <button type="button" onClick={() => void comprobar()}>
+        <button className="secundario" type="button" onClick={() => void comprobar()}>
           Comprobar programas
         </button>
       )}

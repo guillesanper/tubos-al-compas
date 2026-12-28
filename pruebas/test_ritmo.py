@@ -143,7 +143,9 @@ def test_por_el_puente(puente):
     assert puente.ajustar_tempo(ritmo, 1000)["error"]["codigo"] == "marca_demasiado_lejos"
 
 
-def test_la_onda_llega_con_un_minimo_y_un_maximo_por_tramo(puente, elegidas, tmp_path):
+def test_la_onda_llega_con_un_minimo_y_un_maximo_por_tramo(
+    puente, elegidas, importar_por_puente, tmp_path
+):
     # 1,0125 segundos: el último tramo queda a medias. Un golpe solo en el canal derecho.
     muestras = np.zeros((48_600, 2), "<i2")
     muestras[24_000:24_010, 1] = 25_600
@@ -153,7 +155,7 @@ def test_la_onda_llega_con_un_minimo_y_un_maximo_por_tramo(puente, elegidas, tmp
         archivo.setparams((2, 2, 48_000, 0, "NONE", ""))
         archivo.writeframes(muestras.tobytes())
     elegidas.append(ruta)
-    job_id = puente.importar_cancion()["datos"]["job_id"]
+    job_id = importar_por_puente()["datos"]["job_id"]
     while (trabajo := puente._trabajos.consultar(job_id)).estado in ("pendiente", "en_curso"):
         pass
     onda = trabajo.resultado["onda"]

@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import { Reproductor } from "../audio/reproductor";
 import type { Proyecto } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { usarEscucha } from "./escucha";
 import { usarProyecto } from "./proyecto";
 
@@ -33,7 +33,7 @@ beforeEach(async () => {
     consultar_trabajo: () => bien(trabajo({ estado: "completado", resultado: proyecto })),
     componer_escena: () => bien(escena),
   });
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
 });
 
 test("se oye la canción, las notas o las dos", () => {
@@ -60,6 +60,6 @@ test("las notas siguen al tono y a cada cambio, y otra canción vuelve a oírse 
   usarProyecto.getState().cambiarPartitura({ notas: [] });
   expect(notas).toHaveBeenLastCalledWith([]);
   usarEscucha.getState().elegir("notas");
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   expect(usarEscucha.getState().oir).toBe("las_dos");
 });

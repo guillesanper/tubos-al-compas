@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { ContextoSimulado } from "../audio/contexto.prueba";
 import type { MidiLeido, Nota, NotasMidi, PistaMidi, Proyecto } from "../puente/contratos";
-import { bien, publicar, trabajo } from "../puente/puente.prueba";
+import { bien, NUEVO, publicar, trabajo } from "../puente/puente.prueba";
 import { usarMidi } from "./midi";
 import { leerNotas, usarNotas } from "./notas";
 import { usarProyecto } from "./proyecto";
@@ -67,7 +67,7 @@ beforeEach(async () => {
     elegir_destino_midi: () => bien({ destino: { id: "d", ruta: "C:\\x.mid" } }),
     exportar_midi: exportar,
   });
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
 });
 
 test("propone la primera pista que se puede importar y no toca nada hasta que se decide", async () => {
@@ -168,7 +168,7 @@ test("lo que se lee con otra canción abierta no se enseña", async () => {
   importarMidi.mockImplementation(() => new Promise((lista) => (seguir = lista)));
   const leyendo = estado().elegirArchivo();
   await vi.waitFor(() => expect(importarMidi).toHaveBeenCalled());
-  await usarProyecto.getState().elegirCancion();
+  await usarProyecto.getState().crear(...NUEVO);
   seguir(await bien({ job_id: "midi" }));
   await leyendo;
   expect(estado()).toMatchObject({ leido: null, ocupado: null, error: null });

@@ -291,7 +291,35 @@ input[type="range"] {
   gap: 0.25rem;
 }
 
-.campo span {
+.formulario {
+  display: grid;
+  gap: 1rem;
+  width: 34rem;
+  max-width: 100%;
+}
+
+.formulario p {
+  margin: 0;
+}
+
+/* La ayuda va pegada a lo que explica. */
+.formulario .campo + .ayuda,
+.formulario .formato + .ayuda {
+  margin-top: -0.75rem;
+}
+
+.eleccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.eleccion > span {
+  overflow-wrap: anywhere;
+}
+
+.campo > span {
   font-weight: 600;
 }
 

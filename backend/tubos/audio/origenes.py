@@ -1,7 +1,11 @@
 """Qué canción, qué proyecto, qué archivo MIDI o qué imagen elige el usuario."""
 
+import secrets
 from collections.abc import Callable
 from pathlib import Path
+
+from tubos.contratos import CancionElegida
+from tubos.errores import ErrorTubos
 
 FILTRO = "Canciones (*.mp3;*.wav;*.flac;*.ogg)"
 FILTRO_PROYECTO = "Proyectos de Tubos al compás (*.tubos)"
@@ -29,3 +33,31 @@ class Origenes:
         ruta = elegida.absolute()
         self._carpeta = ruta.parent
         return ruta
+
+
+class CancionesElegidas:
+    """La última canción elegida, que espera a que se cree el proyecto.
+
+    La interfaz solo recibe un identificador, y vale para reintentarlo si algo falla.
+    """
+
+    def __init__(self, origenes: Origenes) -> None:
+        self._origenes = origenes
+        self._ultima: tuple[str, Path] | None = None
+
+    def elegir(self) -> CancionElegida | None:
+        ruta = self._origenes.elegir()
+        if ruta is None:
+            return None
+        identificador = secrets.token_urlsafe(16)
+        self._ultima = (identificador, ruta)
+        return CancionElegida(id=identificador, nombre=ruta.stem, archivo=ruta.name)
+
+    def buscar(self, identificador: str) -> Path:
+        if self._ultima is None or self._ultima[0] != identificador:
+            raise ErrorTubos(
+                "cancion_desconocida",
+                "No se sabe qué canción es.",
+                "Vuelve a elegirla.",
+            )
+        return self._ultima[1]

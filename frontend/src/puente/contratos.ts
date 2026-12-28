@@ -41,6 +41,12 @@ export interface BusquedaCopia {
   copia: CopiaEncontrada | null;
 }
 
+export interface CancionElegida {
+  id: string;
+  nombre: string;
+  archivo: string;
+}
+
 export interface CodificacionIniciada {
   job_id: string;
   direccion: string;
@@ -49,6 +55,11 @@ export interface CodificacionIniciada {
 export interface Compas {
   t: number;
   numero: number;
+}
+
+export interface CompasElegido {
+  numerador: number;
+  denominador: number;
 }
 
 export interface ContenidoProyecto {
@@ -73,6 +84,10 @@ export interface Destino {
 }
 
 export type Deteccion = "encontrado" | "variable" | "sin_pulso";
+
+export interface EleccionCancion {
+  cancion: CancionElegida | null;
+}
 
 export interface EleccionDestino {
   destino: Destino | null;
@@ -290,6 +305,7 @@ export interface ApiPuente {
   consultar_trabajo(job_id: string): Promise<Respuesta<Trabajo>>;
   descartar_copia(): Promise<Respuesta<Hecho>>;
   elegir_archivo_proyecto(titulo: string): Promise<Respuesta<EleccionDestino>>;
+  elegir_cancion(): Promise<Respuesta<EleccionCancion>>;
   elegir_destino(titulo: string): Promise<Respuesta<EleccionDestino>>;
   elegir_destino_audio(titulo: string): Promise<Respuesta<EleccionDestino>>;
   elegir_destino_midi(titulo: string): Promise<Respuesta<EleccionDestino>>;
@@ -299,7 +315,7 @@ export interface ApiPuente {
   guardar_audio(audio: string, destino: string): Promise<Respuesta<TrabajoIniciado>>;
   guardar_copia(audio: string, archivo: string, contenido: ContenidoProyecto): Promise<Respuesta<Hecho>>;
   guardar_proyecto(audio: string, archivo: string, contenido: ContenidoProyecto): Promise<Respuesta<TrabajoIniciado>>;
-  importar_cancion(): Promise<Respuesta<ImportacionIniciada>>;
+  importar_cancion(cancion: string, compas: CompasElegido): Promise<Respuesta<TrabajoIniciado>>;
   importar_midi(): Promise<Respuesta<ImportacionIniciada>>;
   leer_pista_midi(midi: string, pista: number): Promise<Respuesta<NotasMidi>>;
   preparar_demostracion(): Promise<Respuesta<TrabajoIniciado>>;

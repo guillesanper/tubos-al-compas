@@ -811,7 +811,7 @@ Para las fases siguientes:
 
 ### 7C. Guardar y abrir proyectos
 
-Arriba hay **Nuevo**, **Abrir proyecto**, **Guardar** y **Guardar como**, y dice si hay cambios sin guardar.
+Arriba hay **Nuevo** (desde la fase 11, **Nuevo proyecto**), **Abrir proyecto**, **Guardar** y **Guardar como**, y dice si hay cambios sin guardar.
 Antes de quitar algo sin guardar, o de cerrar la ventana, pregunta. El proyecto es un archivo `.tubos` con la
 canción original dentro: se puede llevar a otro equipo.
 
@@ -1072,6 +1072,10 @@ Trabajo en: `audio/ataques.py`, `audio/deteccion.py`, `contratos/escena.py`, `ui
 - Si el tempo cambia o no hay un pulso claro, se dice y no se propone ninguno.
 - Marcar el ritmo a mano sigue igual.
 
+- **Nuevo proyecto…** abre un formulario con el nombre, la canción y el compás. Lo pidió el autor al probarla: antes el
+  proyecto empezaba al elegir la canción, y «Nuevo», que salía apagado, parecía decir que no se podía crear ninguno. Si la
+  canción falla, el formulario se queda abierto con lo escrito. El botón de vaciar ha desaparecido.
+
 **Terminada si:** con una canción de tempo fijo, el metrónomo coincide de principio a fin sin marcar nada, como mucho tras
 pulsar esos botones, y con una de tempo variable no se da un número falso.
 
@@ -1090,7 +1094,7 @@ Cómo lo hace, sin dependencias nuevas ni conexión:
 |---|---|
 | 189 de tempo fijo, 40 s | Tempo exacto en 138 (73 %), doble o mitad en 47 (25 %) y equivocado en 4 (2 %) |
 | De las 138, el pulso que más se separa | 10 ms |
-| De las 138, compás 1 en su sitio | 129. Las 9 que fallan son valses |
+| De las 138, compás 1 en su sitio | Todas, si se dice el compás al crear el proyecto. Con 4/4, falla en 9 de los 24 valses |
 | 63 que aceleran un 6 % y 63 que respiran un 3 %, 45 s | Avisa en 124 de 126 |
 | Una de 10 minutos | 6,7 s y 140 MB. El último pulso, a 1 ms |
 
@@ -1107,11 +1111,13 @@ de música electrónica a más de 150.
 
 - **El acierto con música de verdad no está medido.** Solo se han probado dos canciones con licencia libre, sin saber su
   tempo: han salido 93,000 y 94,001, números redondos como los que se ponen al componer con ordenador. Falta la prueba 4.18.
-- Propone siempre 4/4. En una canción a tres hay que elegir 3/4, y a veces mover el compás 1.
+- El compás no se detecta: lo dice el usuario al crear el proyecto. Si lo cambia después, puede tener que mover el compás 1.
 - Lo que cambia de tempo muy poco puede pasar por fijo. Por eso el mensaje pide escuchar también el final.
 
 Para las fases siguientes:
 
+- `elegir_cancion()` abre el diálogo y da un identificador, y `importar_cancion(cancion, compas)` la prepara. La interfaz
+  sigue sin poder pedir una ruta. El formulario está en `estado/nuevo.ts` y `ui/NuevoProyecto.tsx`.
 - `Proyecto.deteccion` dice cómo ha ido. Es nulo en la demostración y al abrir un proyecto, que ya lleva su ritmo.
 - `herramientas/canciones_con_ritmo.py` inventa canciones de tempo conocido, con músicos que se equivocan unos milisegundos.
 - En las pruebas de la pantalla, `transportar` espera a que no haya ninguna barra de progreso. No vale si hay otra tarea en

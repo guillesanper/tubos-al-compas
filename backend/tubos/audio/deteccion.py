@@ -15,11 +15,11 @@ import numpy as np
 
 from tubos.audio.ataques import POR_SEGUNDO, Ataques, leer_mono, medir_ataques
 from tubos.contratos import Deteccion, Ritmo
+from tubos.musica.compases import TipoCompas
+from tubos.musica.tempo import TICKS_POR_NEGRA
 from tubos.trabajos.contexto import ContextoTrabajo
 
 SEGUNDOS_MINIMOS = 8
-PULSOS_POR_COMPAS = 4
-"""El compás más corriente. Si es otro, lo cambia el usuario."""
 _TEMPO_MINIMO, _TEMPO_MAXIMO = 50, 210
 _TEMPO_CORRIENTE = 115
 _OCTAVAS_CORRIENTES = 0.9
@@ -34,7 +34,10 @@ _FIRMEZA_MINIMA = 0.33
 0,4, y con uno que respira un 3 %, menos de 0,3."""
 
 
-def detectar_ritmo(contexto: ContextoTrabajo, canonico: Path) -> tuple[Ritmo | None, Deteccion]:
+def detectar_ritmo(
+    contexto: ContextoTrabajo, canonico: Path, compas: TipoCompas
+) -> tuple[Ritmo | None, Deteccion]:
+    """El compás lo dice el usuario: del audio solo salen los pulsos."""
     contexto.avanzar(0, "Buscando el ritmo")
     ataques = medir_ataques(contexto, canonico)
     if ataques.segundos < SEGUNDOS_MINIMOS:
@@ -48,15 +51,15 @@ def detectar_ritmo(contexto: ContextoTrabajo, canonico: Path) -> tuple[Ritmo | N
     if claridad * encaja < _FIRMEZA_MINIMA:
         return None, Deteccion.VARIABLE
     contexto.avanzar(0.8, "Buscando el ritmo")
-    primero = _buscar_primer_pulso(contexto, canonico, ataques, periodo)
+    primero = _buscar_primer_pulso(contexto, canonico, ataques, periodo, compas.pulsos)
     instantes = ataques.instante(np.arange(primero, len(ataques.todos), periodo))
     segundos = periodo / POR_SEGUNDO
-    compas_1 = _buscar_compas_1(contexto, canonico, ataques, instantes, segundos)
+    compas_1 = _buscar_compas_1(contexto, canonico, ataques, instantes, segundos, compas.pulsos)
     return (
         Ritmo(
-            negras_por_minuto=60 / segundos,
-            numerador=PULSOS_POR_COMPAS,
-            denominador=4,
+            negras_por_minuto=60 / segundos * compas.ticks_por_pulso / TICKS_POR_NEGRA,
+            numerador=compas.numerador,
+            denominador=compas.denominador,
             compas_1=max(0.0, compas_1),
             margen=margen,
         ),
@@ -173,7 +176,7 @@ def _cima(valores: np.ndarray, i: int) -> float:
 
 
 def _buscar_primer_pulso(
-    contexto: ContextoTrabajo, canonico: Path, ataques: Ataques, periodo: float
+    contexto: ContextoTrabajo, canonico: Path, ataques: Ataques, periodo: float, por_compas: int
 ) -> float:
     """La posición del primer pulso.
 
@@ -199,7 +202,7 @@ def _buscar_primer_pulso(
     instantes = ataques.instante(np.arange(desde, len(ataques.todos), periodo / 2))
     cambios = _cambios(*_leer_armonia(contexto, canonico, instantes, periodo / 2 / POR_SEGUNDO))
     # Cada medio pulso del compás por separado: los acordes no cambian en todos.
-    veces = 2 * PULSOS_POR_COMPAS
+    veces = 2 * por_compas
     medias = np.array([cambios[i::veces].mean() for i in range(veces)]) / (cambios.std() + 1e-9)
     en_el_golpe, en_medio = medias[::2], medias[1::2]
     a_favor += 3 * (en_el_golpe.mean() - en_medio.mean())
@@ -227,6 +230,7 @@ def _buscar_compas_1(
     ataques: Ataques,
     instantes: np.ndarray,
     periodo: float,
+    por_compas: int,
 ) -> float:
     """El primer pulso fuerte desde que empieza la música."""
     alrededor = max(1, round(0.12 * periodo * POR_SEGUNDO))
@@ -239,18 +243,18 @@ def _buscar_compas_1(
 
     armonia, volumen = _leer_armonia(contexto, canonico, instantes, periodo)
     cambios = _cambios(armonia, volumen)
-    peso = np.zeros(PULSOS_POR_COMPAS)
+    peso = np.zeros(por_compas)
     for valores, cuanto in (
         (cambios, 1.0),
         (golpe(ataques.graves), 0.7),
         (golpe(ataques.todos), 0.3),
     ):
-        medias = np.array([valores[i::PULSOS_POR_COMPAS].mean() for i in range(PULSOS_POR_COMPAS)])
+        medias = np.array([valores[i::por_compas].mean() for i in range(por_compas)])
         peso += cuanto * (medias - medias.mean()) / (valores.std() + 1e-9)
     fuerte = int(np.argmax(peso))
     suena = np.flatnonzero(volumen > 0.05 * np.percentile(volumen, 90))
     empieza = int(suena[0]) if len(suena) else 0
-    primero = empieza + (fuerte - empieza) % PULSOS_POR_COMPAS
+    primero = empieza + (fuerte - empieza) % por_compas
     return float(instantes[min(primero, len(instantes) - 1)])
 
 
